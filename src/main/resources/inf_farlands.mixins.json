@@ -1,0 +1,26 @@
+{
+  "required": true,
+  "package": "com.inf.farlands.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "PerlinNoiseMixin",
+    "WorldBorderMixin",
+    "MinecraftServerMixin",
+    "PlayerMixin",
+    "ServerGamePacketListenerImplMixin",
+    "EntityMixin",
+    "AquiferMixin",
+    "WorldGenRegionMixin",
+    "MineshaftPiecesMixin",
+    "BoundingBoxMixin",
+    "LayerLightSectionStorageMixin",
+    "EntitySectionStorageMixin",
+    "LevelBoundsMixin",
+    "ForceLoadCommandMixin",
+    "MineshaftStructureMixin",
+    "ChunkGeneratorMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
