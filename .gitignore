@@ -28,3 +28,4 @@ logs/
 src/generated/
 .nul
 the_log.txt
+stderr.txt
