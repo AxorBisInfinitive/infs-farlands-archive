@@ -16,9 +16,7 @@
     "LayerLightSectionStorageMixin",
     "EntitySectionStorageMixin",
     "LevelBoundsMixin",
-    "ForceLoadCommandMixin",
-    "MineshaftStructureMixin",
-    "ChunkGeneratorMixin"
+    "ForceLoadCommandMixin"
   ],
   "injectors": {
     "defaultRequire": 1
