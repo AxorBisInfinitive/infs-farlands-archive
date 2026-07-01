@@ -75,26 +75,26 @@ class CacheGetLogger extends MethodVisitor {
         String desc,
         boolean itf
     ) {
-        // Look for cache.get(x, z) — INVOKEVIRTUAL StaticCache2D.get
         if (
             opcode == Opcodes.INVOKEVIRTUAL &&
             owner.equals("net/minecraft/util/StaticCache2D") &&
             name.equals("get")
         ) {
-            // After cache.get, stack has: GenerationChunkHolder (or null)
-            // Emit: DUP; ASTORE tmp; System.err.println("cache.get("+x+","+z+")="+holder)
             super.visitMethodInsn(opcode, owner, name, desc, itf);
+            // Stack: GenerationChunkHolder
             mv.visitInsn(Opcodes.DUP);
             mv.visitVarInsn(Opcodes.ASTORE, 6);
-            mv.visitFieldInsn(
-                Opcodes.GETSTATIC,
-                "java/lang/System",
-                "err",
-                "Ljava/io/PrintStream;"
+            // LogUtils.getLogger().warn("cache.get("+x+","+z+") holder="+holder)
+            mv.visitMethodInsn(
+                Opcodes.INVOKESTATIC,
+                "com/mojang/logging/LogUtils",
+                "getLogger",
+                "()Lorg/slf4j/Logger;",
+                false
             );
             mv.visitTypeInsn(Opcodes.NEW, "java/lang/StringBuilder");
             mv.visitInsn(Opcodes.DUP);
-            mv.visitLdcInsn("[DEBUG] cache.get(");
+            mv.visitLdcInsn("[InfFarlands] cache.get(");
             mv.visitMethodInsn(
                 Opcodes.INVOKESPECIAL,
                 "java/lang/StringBuilder",
@@ -150,11 +150,11 @@ class CacheGetLogger extends MethodVisitor {
                 false
             );
             mv.visitMethodInsn(
-                Opcodes.INVOKEVIRTUAL,
-                "java/io/PrintStream",
-                "println",
+                Opcodes.INVOKEINTERFACE,
+                "org/slf4j/Logger",
+                "warn",
                 "(Ljava/lang/String;)V",
-                false
+                true
             );
             mv.visitVarInsn(Opcodes.ALOAD, 6);
             return;

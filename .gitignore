@@ -27,3 +27,4 @@ logs/
 # Dev
 src/generated/
 .nul
+the_log.txt
