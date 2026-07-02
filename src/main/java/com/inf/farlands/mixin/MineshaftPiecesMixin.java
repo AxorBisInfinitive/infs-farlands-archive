@@ -31,6 +31,14 @@ public class MineshaftPiecesMixin {
     protected boolean isInInvalidLocation(LevelAccessor level, BoundingBox bb) {
         try {
             BoundingBox selfBB = (BoundingBox) BB_FIELD.get(this);
+            if (
+                Math.abs((long) selfBB.minX()) > 33_554_432 ||
+                Math.abs((long) selfBB.maxX()) > 33_554_432 ||
+                Math.abs((long) selfBB.minZ()) > 33_554_432 ||
+                Math.abs((long) selfBB.maxZ()) > 33_554_432
+            ) {
+                return true;
+            }
             int i = Math.max(selfBB.minX() - 1, bb.minX());
             int j = Math.max(selfBB.minY() - 1, bb.minY());
             int k = Math.max(selfBB.minZ() - 1, bb.minZ());
