@@ -19,7 +19,8 @@
     "ForceLoadCommandMixin",
     "TreeFeatureMixin",
     "OreFeatureMixin",
-    "ChunkGeneratorMixin"
+    "ChunkGeneratorMixin",
+    "PlacedFeatureMixin"
   ],
   "injectors": {
     "defaultRequire": 1
