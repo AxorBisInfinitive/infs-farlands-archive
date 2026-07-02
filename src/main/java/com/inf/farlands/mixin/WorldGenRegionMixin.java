@@ -3,6 +3,7 @@ package com.inf.farlands.mixin;
 import com.mojang.logging.LogUtils;
 import java.lang.reflect.Field;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicLong;
 import net.minecraft.CrashReport;
 import net.minecraft.CrashReportCategory;
 import net.minecraft.ReportedException;
@@ -28,6 +29,7 @@ import org.spongepowered.asm.mixin.Shadow;
 public abstract class WorldGenRegionMixin {
 
     private static final Logger FARLANDS_LOG = LogUtils.getLogger();
+    private static final AtomicLong NULL_CHUNKSTATUS_COUNT = new AtomicLong();
 
     @Shadow
     @Final
@@ -84,6 +86,21 @@ public abstract class WorldGenRegionMixin {
                 : this.generatingStep.directDependencies().get(i);
         final Object generationchunkholder;
         if (chunkstatus == null) {
+            long count = NULL_CHUNKSTATUS_COUNT.incrementAndGet();
+            long cx = this.center.getPos().x;
+            if ((cx > 10_000_000 || cx < -10_000_000) && count % 10_000 == 1) {
+                FARLANDS_LOG.warn(
+                    "[InfFarlands] chunkstatus=null #{}: requested=({},{}), center=({},{}), " +
+                        "status={}, dist={}",
+                    count,
+                    x,
+                    z,
+                    cx,
+                    this.center.getPos().z,
+                    this.generatingStep.targetStatus(),
+                    i
+                );
+            }
             return this.center;
         }
         Object holder;
