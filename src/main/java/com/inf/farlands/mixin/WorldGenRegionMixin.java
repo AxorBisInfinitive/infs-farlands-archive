@@ -75,29 +75,4 @@ public abstract class WorldGenRegionMixin {
             return new DifficultyInstance(Difficulty.NORMAL, 0L, 0L, 0F);
         }
     }
-
-    @Overwrite
-    public ChunkAccess getChunk(int chunkX, int chunkZ) {
-        // Only log the first call in extreme coords
-        if (
-            (chunkX > 1875000 ||
-                chunkX < -1875000 ||
-                chunkZ > 1875000 ||
-                chunkZ < -1875000) &&
-            !_farlands_logged
-        ) {
-            _farlands_logged = true;
-            com.mojang.logging.LogUtils.getLogger().warn(
-                "[IF] getChunk2 x=" + chunkX + " z=" + chunkZ,
-                new Exception("getChunk2 first call")
-            );
-        }
-        return ((WorldGenRegion) (Object) this).getChunk(
-            chunkX,
-            chunkZ,
-            net.minecraft.world.level.chunk.status.ChunkStatus.EMPTY
-        );
-    }
-
-    private static boolean _farlands_logged = false;
 }
