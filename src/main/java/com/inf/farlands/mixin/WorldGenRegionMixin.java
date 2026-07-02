@@ -1,12 +1,19 @@
 package com.inf.farlands.mixin;
 
 import java.lang.reflect.Field;
+import java.util.Locale;
+import net.minecraft.CrashReport;
+import net.minecraft.CrashReportCategory;
+import net.minecraft.ReportedException;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.WorldGenRegion;
+import net.minecraft.util.StaticCache2D;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.chunk.status.ChunkStep;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
@@ -21,6 +28,14 @@ public abstract class WorldGenRegionMixin {
 
     @Shadow
     private ServerLevel level;
+
+    @Shadow
+    @Final
+    private StaticCache2D<?> cache;
+
+    @Shadow
+    @Final
+    private ChunkStep generatingStep;
 
     private static final Field HAS_CHUNK_GS_FIELD;
     private static final java.lang.reflect.Method HAS_CHUNK_DEPS_METHOD;
@@ -46,6 +61,92 @@ public abstract class WorldGenRegionMixin {
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
+    }
+
+    @Overwrite
+    public ChunkAccess getChunk(
+        int x,
+        int z,
+        ChunkStatus chunkStatus,
+        boolean requireChunk
+    ) {
+        int i = this.center.getPos().getChessboardDistance(x, z);
+        ChunkStatus chunkstatus =
+            i >= this.generatingStep.directDependencies().size()
+                ? null
+                : this.generatingStep.directDependencies().get(i);
+        final Object generationchunkholder;
+        if (chunkstatus != null) {
+            Object holder;
+            try {
+                holder = this.cache.get(x, z);
+            } catch (IllegalArgumentException e) {
+                ChunkAccess fallback = this.level.getChunk(
+                    x,
+                    z,
+                    chunkStatus,
+                    requireChunk
+                );
+                if (fallback != null) {
+                    return fallback;
+                }
+                holder = null;
+            }
+            if (holder != null) {
+                if (chunkStatus.isOrBefore(chunkstatus)) {
+                    ChunkAccess chunkaccess = (
+                        (net.minecraft.server.level.GenerationChunkHolder) holder
+                    ).getChunkIfPresentUnchecked(chunkstatus);
+                    if (chunkaccess != null) {
+                        return chunkaccess;
+                    }
+                }
+            }
+            generationchunkholder = holder;
+        } else {
+            generationchunkholder = null;
+        }
+
+        CrashReport crashreport = CrashReport.forThrowable(
+            new IllegalStateException(
+                "Requested chunk unavailable during world generation"
+            ),
+            "Exception generating new chunk"
+        );
+        CrashReportCategory crashreportcategory = crashreport.addCategory(
+            "Chunk request details"
+        );
+        crashreportcategory.setDetail(
+            "Requested chunk",
+            String.format(Locale.ROOT, "%d, %d", x, z)
+        );
+        crashreportcategory.setDetail("Generating status", () ->
+            this.generatingStep.targetStatus().getName()
+        );
+        crashreportcategory.setDetail("Requested status", chunkStatus::getName);
+        final Object ghForReport = generationchunkholder;
+        crashreportcategory.setDetail("Actual status", () ->
+            ghForReport == null
+                ? "[out of cache bounds]"
+                : (
+                      (net.minecraft.server.level.GenerationChunkHolder) ghForReport
+                  )
+                      .getPersistedStatus()
+                      .getName()
+        );
+        crashreportcategory.setDetail("Maximum allowed status", () ->
+            chunkstatus == null ? "null" : chunkstatus.getName()
+        );
+        crashreportcategory.setDetail(
+            "Dependencies",
+            this.generatingStep.directDependencies()::toString
+        );
+        crashreportcategory.setDetail("Requested distance", i);
+        crashreportcategory.setDetail(
+            "Generating chunk",
+            this.center.getPos()::toString
+        );
+        throw new ReportedException(crashreport);
     }
 
     @Overwrite
