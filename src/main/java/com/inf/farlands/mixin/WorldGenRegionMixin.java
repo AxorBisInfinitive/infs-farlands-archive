@@ -87,40 +87,14 @@ public abstract class WorldGenRegionMixin {
             Object holder;
             try {
                 holder = this.cache.get(x, z);
-                FARLANDS_LOG.warn(
-                    "[InfFarlands] cache hit at ({}, {}) center=({}, {}), " +
-                        "chunkStatus={}, chunkstatus={}",
-                    x,
-                    z,
-                    this.center.getPos().x,
-                    this.center.getPos().z,
-                    chunkStatus,
-                    chunkstatus
-                );
             } catch (IllegalArgumentException e) {
                 holder = (
                     (ServerChunkCache) this.level.getChunkSource()
                 ).chunkMap.getVisibleChunkIfPresent(ChunkPos.asLong(x, z));
-                FARLANDS_LOG.warn(
-                    "[InfFarlands] cache miss at ({}, {}) center=({}, {}), " +
-                        "visibleHolder={}, chunkStatus={}, chunkstatus={}",
-                    x,
-                    z,
-                    this.center.getPos().x,
-                    this.center.getPos().z,
-                    holder != null ? "present" : "null",
-                    chunkStatus,
-                    chunkstatus
-                );
                 if (holder != null && chunkStatus.isOrBefore(chunkstatus)) {
                     ChunkAccess chunkaccess = (
                         (net.minecraft.server.level.GenerationChunkHolder) holder
                     ).getChunkIfPresentUnchecked(chunkstatus);
-                    FARLANDS_LOG.warn(
-                        "[InfFarlands] getChunkIfPresentUnchecked({}) → {}",
-                        chunkstatus,
-                        chunkaccess != null ? "found" : "null"
-                    );
                     if (chunkaccess != null) {
                         return chunkaccess;
                     }
@@ -134,20 +108,6 @@ public abstract class WorldGenRegionMixin {
                     if (chunkaccess != null) {
                         return chunkaccess;
                     }
-                    FARLANDS_LOG.warn(
-                        "[InfFarlands] cache hit but getChunkIfPresentUnchecked({}) → null, " +
-                            "holder persistedStatus={}",
-                        chunkstatus,
-                        (
-                            (net.minecraft.server.level.GenerationChunkHolder) holder
-                        ).getPersistedStatus()
-                    );
-                } else {
-                    FARLANDS_LOG.warn(
-                        "[InfFarlands] cache hit but chunkStatus={} isAfter chunkstatus={}",
-                        chunkStatus,
-                        chunkstatus
-                    );
                 }
             }
             generationchunkholder = holder;
@@ -173,6 +133,33 @@ public abstract class WorldGenRegionMixin {
         );
         crashreportcategory.setDetail("Requested status", chunkStatus::getName);
         final Object ghForReport = generationchunkholder;
+        long cx = this.center.getPos().x;
+        long cz = this.center.getPos().z;
+        if (
+            cx > 10_000_000 ||
+            cx < -10_000_000 ||
+            cz > 10_000_000 ||
+            cz < -10_000_000
+        ) {
+            FARLANDS_LOG.warn(
+                "[InfFarlands] about to crash in getChunk: " +
+                    "requested=({},{}), center=({},{}), chunkStatus={}, chunkstatus={}, " +
+                    "gh={}, dist={}, generatingStatus={}",
+                x,
+                z,
+                cx,
+                cz,
+                chunkStatus,
+                chunkstatus,
+                ghForReport == null
+                    ? "null"
+                    : (
+                          (net.minecraft.server.level.GenerationChunkHolder) ghForReport
+                      ).getPersistedStatus(),
+                i,
+                this.generatingStep.targetStatus()
+            );
+        }
         crashreportcategory.setDetail("Actual status", () ->
             ghForReport == null
                 ? "[out of cache bounds]"
