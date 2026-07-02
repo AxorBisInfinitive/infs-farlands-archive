@@ -4,6 +4,7 @@ import com.mojang.logging.LogUtils;
 import java.util.Collection;
 import java.util.Set;
 import net.minecraft.core.Holder;
+import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -24,7 +25,7 @@ public class ChunkGeneratorMixin {
     private void logChunkPos(
         WorldGenLevel level,
         ChunkAccess chunk,
-        Object structureManager,
+        StructureManager structureManager,
         CallbackInfo ci
     ) {
         int cx = chunk.getPos().x;
