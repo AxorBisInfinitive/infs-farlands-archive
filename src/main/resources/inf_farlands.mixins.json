@@ -20,6 +20,7 @@
     "TreeFeatureMixin",
     "OreFeatureMixin",
     "ChunkGeneratorMixin",
+    "NoiseBasedChunkGeneratorMixin"
     "PlacedFeatureMixin"
   ],
   "injectors": {
