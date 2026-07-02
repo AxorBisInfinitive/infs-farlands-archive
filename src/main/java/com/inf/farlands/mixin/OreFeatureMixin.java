@@ -38,7 +38,7 @@ public class OreFeatureMixin {
                 Math.abs((long) reg.getCenter().z) > 33_554_432
             ) {
                 long skipped = SKIP_COUNT.incrementAndGet();
-                if (skipped % 10_000_000 == 1) {
+                if (skipped % 500_000_000 == 1) {
                     LOG.warn(
                         "[InfFarlands] OreFeature skip #{} / total #{} calls",
                         skipped,
