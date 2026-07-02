@@ -78,9 +78,16 @@ public abstract class WorldGenRegionMixin {
 
     @Overwrite
     public ChunkAccess getChunk(int chunkX, int chunkZ) {
-        com.mojang.logging.LogUtils.getLogger().warn(
-            "[IF] getChunk2 x=" + chunkX + " z=" + chunkZ
-        );
+        if (
+            chunkX > 1875000 ||
+            chunkX < -1875000 ||
+            chunkZ > 1875000 ||
+            chunkZ < -1875000
+        ) {
+            com.mojang.logging.LogUtils.getLogger().warn(
+                "[IF] getChunk2 x=" + chunkX + " z=" + chunkZ
+            );
+        }
         return ((WorldGenRegion) (Object) this).getChunk(
             chunkX,
             chunkZ,
