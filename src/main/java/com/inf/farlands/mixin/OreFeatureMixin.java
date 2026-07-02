@@ -34,7 +34,7 @@ public class OreFeatureMixin {
                 Math.abs((long) reg.getCenter().z) > 33_554_432
             ) {
                 long n = PLACE_COUNT.incrementAndGet();
-                if (n % 10_000_000 == 1) {
+                if (n <= 100) {
                     LOG.warn(
                         "[InfFarlands] OreFeature.place #{} at origin ({}, {}, {})",
                         n,

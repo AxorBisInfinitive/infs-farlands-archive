@@ -7,6 +7,8 @@ import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 import net.minecraft.world.level.levelgen.placement.PlacementContext;
 import org.slf4j.Logger;
@@ -20,15 +22,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public class PlacedFeatureMixin {
 
     private static final Logger LOG = LogUtils.getLogger();
-    private static final AtomicLong FEATURE_COUNT = new AtomicLong();
     private static final AtomicLong STREAM_COUNT = new AtomicLong();
     private static final AtomicLong BIOME_CHECK_COUNT = new AtomicLong();
     private static boolean highCoordinate;
 
     @Inject(method = "placeWithBiomeCheck", at = @At("HEAD"))
     private void onPlaceWithBiomeCheck(
-        net.minecraft.world.level.WorldGenLevel level,
-        net.minecraft.world.level.chunk.ChunkGenerator generator,
+        WorldGenLevel level,
+        ChunkGenerator generator,
         RandomSource random,
         BlockPos pos,
         CallbackInfoReturnable<Boolean> cir
@@ -39,7 +40,7 @@ public class PlacedFeatureMixin {
                 Math.abs((long) reg.getCenter().z) > 33_554_432
             ) {
                 long n = BIOME_CHECK_COUNT.incrementAndGet();
-                if (n % 1_000 == 1) {
+                if (n <= 1_000) {
                     LOG.warn(
                         "[InfFarlands] placeWithBiomeCheck #{}: {}",
                         n,
@@ -89,12 +90,11 @@ public class PlacedFeatureMixin {
         });
         if (highCoordinate) {
             long total = STREAM_COUNT.incrementAndGet();
-            long s = size.get();
-            if (s > 256) {
+            if (total <= 50) {
                 LOG.warn(
                     "[InfFarlands] stream #{} size = {} (feature={})",
                     total,
-                    s,
+                    size.get(),
                     ((PlacedFeature) (Object) this)
                         .feature()
                         .value()
