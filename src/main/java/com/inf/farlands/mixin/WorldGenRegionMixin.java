@@ -95,7 +95,8 @@ public abstract class WorldGenRegionMixin {
                         " z=" +
                         chunkZ +
                         " cache=" +
-                        cache
+                        cache,
+                    new Exception("getChunk2 stacktrace")
                 );
             } catch (Exception ignored) {}
         }
