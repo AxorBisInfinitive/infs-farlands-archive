@@ -1,5 +1,6 @@
 package com.inf.farlands.mixin;
 
+import com.mojang.logging.LogUtils;
 import java.lang.reflect.Field;
 import java.util.Locale;
 import net.minecraft.CrashReport;
@@ -17,6 +18,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.chunk.status.ChunkStep;
+import org.slf4j.Logger;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
@@ -24,6 +26,8 @@ import org.spongepowered.asm.mixin.Shadow;
 
 @Mixin(WorldGenRegion.class)
 public abstract class WorldGenRegionMixin {
+
+    private static final Logger FARLANDS_LOG = LogUtils.getLogger();
 
     @Shadow
     @Final
@@ -87,10 +91,26 @@ public abstract class WorldGenRegionMixin {
                 holder = (
                     (ServerChunkCache) this.level.getChunkSource()
                 ).chunkMap.getVisibleChunkIfPresent(ChunkPos.asLong(x, z));
+                FARLANDS_LOG.warn(
+                    "[InfFarlands] cache miss at ({}, {}) center=({}, {}), " +
+                        "visibleHolder={}, chunkStatus={}, chunkstatus={}",
+                    x,
+                    z,
+                    this.center.getPos().x,
+                    this.center.getPos().z,
+                    holder != null ? "present" : "null",
+                    chunkStatus,
+                    chunkstatus
+                );
                 if (holder != null && chunkStatus.isOrBefore(chunkstatus)) {
                     ChunkAccess chunkaccess = (
                         (net.minecraft.server.level.GenerationChunkHolder) holder
                     ).getChunkIfPresentUnchecked(chunkstatus);
+                    FARLANDS_LOG.warn(
+                        "[InfFarlands] getChunkIfPresentUnchecked({}) → {}",
+                        chunkstatus,
+                        chunkaccess != null ? "found" : "null"
+                    );
                     if (chunkaccess != null) {
                         return chunkaccess;
                     }
