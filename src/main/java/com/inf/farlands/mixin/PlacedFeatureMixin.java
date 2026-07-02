@@ -18,6 +18,7 @@ public class PlacedFeatureMixin {
 
     private static final Logger LOG = LogUtils.getLogger();
     private static final AtomicLong FEATURE_COUNT = new AtomicLong();
+    private static final AtomicLong RAW_COUNT = new AtomicLong();
 
     @Inject(method = "placeWithContext", at = @At("HEAD"))
     private void countPlacedFeatureCalls(
@@ -26,6 +27,17 @@ public class PlacedFeatureMixin {
         BlockPos pos,
         CallbackInfoReturnable<Boolean> cir
     ) {
+        long raw = RAW_COUNT.incrementAndGet();
+        if (raw <= 3) {
+            LOG.warn(
+                "[InfFarlands] raw placeWithContext #{}: level={}, pos=({}, {}, {})",
+                raw,
+                context.getLevel().getClass().getSimpleName(),
+                pos.getX(),
+                pos.getY(),
+                pos.getZ()
+            );
+        }
         if (context.getLevel() instanceof WorldGenRegion reg) {
             if (
                 Math.abs((long) reg.getCenter().x) > 33_554_432 ||
