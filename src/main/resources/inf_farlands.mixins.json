@@ -17,7 +17,8 @@
     "EntitySectionStorageMixin",
     "LevelBoundsMixin",
     "ForceLoadCommandMixin",
-    "TreeFeatureMixin"
+    "TreeFeatureMixin",
+    "OreFeatureMixin"
   ],
   "injectors": {
     "defaultRequire": 1
