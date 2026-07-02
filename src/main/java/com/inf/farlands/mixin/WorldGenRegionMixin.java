@@ -83,40 +83,36 @@ public abstract class WorldGenRegionMixin {
                 ? null
                 : this.generatingStep.directDependencies().get(i);
         final Object generationchunkholder;
-        if (chunkstatus == null && i > 10_000) {
+        if (chunkstatus == null) {
             return this.center;
         }
-        if (chunkstatus != null) {
-            Object holder;
-            try {
-                holder = this.cache.get(x, z);
-            } catch (IllegalArgumentException e) {
-                holder = (
-                    (ServerChunkCache) this.level.getChunkSource()
-                ).chunkMap.getVisibleChunkIfPresent(ChunkPos.asLong(x, z));
-                if (holder != null && chunkStatus.isOrBefore(chunkstatus)) {
-                    ChunkAccess chunkaccess = (
-                        (net.minecraft.server.level.GenerationChunkHolder) holder
-                    ).getChunkIfPresentUnchecked(chunkstatus);
-                    if (chunkaccess != null) {
-                        return chunkaccess;
-                    }
+        Object holder;
+        try {
+            holder = this.cache.get(x, z);
+        } catch (IllegalArgumentException e) {
+            holder = (
+                (ServerChunkCache) this.level.getChunkSource()
+            ).chunkMap.getVisibleChunkIfPresent(ChunkPos.asLong(x, z));
+            if (holder != null && chunkStatus.isOrBefore(chunkstatus)) {
+                ChunkAccess chunkaccess = (
+                    (net.minecraft.server.level.GenerationChunkHolder) holder
+                ).getChunkIfPresentUnchecked(chunkstatus);
+                if (chunkaccess != null) {
+                    return chunkaccess;
                 }
             }
-            if (holder != null) {
-                if (chunkStatus.isOrBefore(chunkstatus)) {
-                    ChunkAccess chunkaccess = (
-                        (net.minecraft.server.level.GenerationChunkHolder) holder
-                    ).getChunkIfPresentUnchecked(chunkstatus);
-                    if (chunkaccess != null) {
-                        return chunkaccess;
-                    }
-                }
-            }
-            generationchunkholder = holder;
-        } else {
-            generationchunkholder = null;
         }
+        if (holder != null) {
+            if (chunkStatus.isOrBefore(chunkstatus)) {
+                ChunkAccess chunkaccess = (
+                    (net.minecraft.server.level.GenerationChunkHolder) holder
+                ).getChunkIfPresentUnchecked(chunkstatus);
+                if (chunkaccess != null) {
+                    return chunkaccess;
+                }
+            }
+        }
+        generationchunkholder = holder;
 
         CrashReport crashreport = CrashReport.forThrowable(
             new IllegalStateException(
