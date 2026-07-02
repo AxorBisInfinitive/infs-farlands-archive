@@ -84,9 +84,20 @@ public abstract class WorldGenRegionMixin {
             chunkZ > 1875000 ||
             chunkZ < -1875000
         ) {
-            com.mojang.logging.LogUtils.getLogger().warn(
-                "[IF] getChunk2 x=" + chunkX + " z=" + chunkZ
-            );
+            try {
+                java.lang.reflect.Field f =
+                    WorldGenRegion.class.getDeclaredField("cache");
+                f.setAccessible(true);
+                Object cache = f.get(this);
+                com.mojang.logging.LogUtils.getLogger().warn(
+                    "[IF] getChunk2 x=" +
+                        chunkX +
+                        " z=" +
+                        chunkZ +
+                        " cache=" +
+                        cache
+                );
+            } catch (Exception ignored) {}
         }
         return ((WorldGenRegion) (Object) this).getChunk(
             chunkX,
