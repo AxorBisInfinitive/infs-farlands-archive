@@ -78,27 +78,19 @@ public abstract class WorldGenRegionMixin {
 
     @Overwrite
     public ChunkAccess getChunk(int chunkX, int chunkZ) {
+        // Only log the first call in extreme coords
         if (
-            chunkX > 1875000 ||
-            chunkX < -1875000 ||
-            chunkZ > 1875000 ||
-            chunkZ < -1875000
+            (chunkX > 1875000 ||
+                chunkX < -1875000 ||
+                chunkZ > 1875000 ||
+                chunkZ < -1875000) &&
+            !_farlands_logged
         ) {
-            try {
-                java.lang.reflect.Field f =
-                    WorldGenRegion.class.getDeclaredField("cache");
-                f.setAccessible(true);
-                Object cache = f.get(this);
-                com.mojang.logging.LogUtils.getLogger().warn(
-                    "[IF] getChunk2 x=" +
-                        chunkX +
-                        " z=" +
-                        chunkZ +
-                        " cache=" +
-                        cache,
-                    new Exception("getChunk2 stacktrace")
-                );
-            } catch (Exception ignored) {}
+            _farlands_logged = true;
+            com.mojang.logging.LogUtils.getLogger().warn(
+                "[IF] getChunk2 x=" + chunkX + " z=" + chunkZ,
+                new Exception("getChunk2 first call")
+            );
         }
         return ((WorldGenRegion) (Object) this).getChunk(
             chunkX,
@@ -106,4 +98,6 @@ public abstract class WorldGenRegionMixin {
             net.minecraft.world.level.chunk.status.ChunkStatus.EMPTY
         );
     }
+
+    private static boolean _farlands_logged = false;
 }
