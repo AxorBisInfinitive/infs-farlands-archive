@@ -44,7 +44,7 @@ public class PlacedFeatureMixin {
                 Math.abs((long) reg.getCenter().z) > 33_554_432
             ) {
                 long n = FEATURE_COUNT.incrementAndGet();
-                if (n % 10_000 == 1) {
+                if (n % 1_000 == 1) {
                     var f = ((PlacedFeature) (Object) this)
                         .feature()
                         .value()
