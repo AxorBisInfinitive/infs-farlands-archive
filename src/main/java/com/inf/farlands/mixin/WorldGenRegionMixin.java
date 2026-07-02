@@ -6,11 +6,14 @@ import net.minecraft.CrashReport;
 import net.minecraft.CrashReportCategory;
 import net.minecraft.ReportedException;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ChunkHolder;
+import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.util.StaticCache2D;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.DifficultyInstance;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.chunk.status.ChunkStep;
@@ -81,16 +84,17 @@ public abstract class WorldGenRegionMixin {
             try {
                 holder = this.cache.get(x, z);
             } catch (IllegalArgumentException e) {
-                ChunkAccess fallback = this.level.getChunk(
-                    x,
-                    z,
-                    chunkStatus,
-                    requireChunk
-                );
-                if (fallback != null) {
-                    return fallback;
+                holder = (
+                    (ServerChunkCache) this.level.getChunkSource()
+                ).chunkMap.getVisibleChunkIfPresent(ChunkPos.asLong(x, z));
+                if (holder != null && chunkStatus.isOrBefore(chunkstatus)) {
+                    ChunkAccess chunkaccess = (
+                        (net.minecraft.server.level.GenerationChunkHolder) holder
+                    ).getChunkIfPresentUnchecked(chunkstatus);
+                    if (chunkaccess != null) {
+                        return chunkaccess;
+                    }
                 }
-                holder = null;
             }
             if (holder != null) {
                 if (chunkStatus.isOrBefore(chunkstatus)) {
