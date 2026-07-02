@@ -9,12 +9,12 @@ import org.objectweb.asm.commons.AdviceAdapter;
 public class WorldGenAgent {
 
     public static void premain(String args, Instrumentation inst) {
-        inst.addTransformer(new CacheLogTransformer(), true);
+        inst.addTransformer(new GetChunkLogger(), true);
         inst.addTransformer(new BoundingBoxTransformer(), true);
     }
 }
 
-class CacheLogTransformer implements ClassFileTransformer {
+class GetChunkLogger implements ClassFileTransformer {
 
     @Override
     public byte[] transform(
@@ -24,10 +24,10 @@ class CacheLogTransformer implements ClassFileTransformer {
         ProtectionDomain pd,
         byte[] buf
     ) {
-        if (!"net/minecraft/util/StaticCache2D".equals(className)) return buf;
-        System.err.println(
-            "[InfFarlands Agent] Patching StaticCache2D.get for logging"
-        );
+        if (
+            !"net/minecraft/server/level/WorldGenRegion".equals(className)
+        ) return buf;
+        System.err.println("[InfFarlands Agent] Patching getChunk for logging");
         ClassReader cr = new ClassReader(buf);
         ClassWriter cw = new ClassWriter(cr, ClassWriter.COMPUTE_FRAMES);
         cr.accept(
@@ -48,10 +48,12 @@ class CacheLogTransformer implements ClassFileTransformer {
                         exs
                     );
                     if (
-                        name.equals("get") &&
-                        desc.equals("(II)Ljava/lang/Object;")
+                        name.equals("getChunk") &&
+                        desc.equals(
+                            "(IILnet/minecraft/world/level/chunk/status/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/ChunkAccess;"
+                        )
                     ) {
-                        return new ContainsLogger(mv, access, name, desc);
+                        return new ChunkLoggerAdapter(mv, access, name, desc);
                     }
                     return mv;
                 }
@@ -62,14 +64,17 @@ class CacheLogTransformer implements ClassFileTransformer {
     }
 }
 
-class ContainsLogger extends AdviceAdapter {
+class ChunkLoggerAdapter extends AdviceAdapter {
 
-    ContainsLogger(MethodVisitor mv, int access, String name, String desc) {
+    ChunkLoggerAdapter(MethodVisitor mv, int access, String name, String desc) {
         super(Opcodes.ASM9, mv, access, name, desc);
     }
 
     @Override
     protected void onMethodEnter() {
+        // Log: getChunk4(x,z) center=pos cache=[minX,minZ] sizexsizeZ
+        // Build: LOGGER.warn("[IF] getChunk("+x+","+z+") c="+center+"
+        //   cache=["+cache.minX+","+cache.minZ+"] "+cache.sizeX+"x"+cache.sizeZ)
         mv.visitMethodInsn(
             Opcodes.INVOKESTATIC,
             "com/mojang/logging/LogUtils",
@@ -79,7 +84,7 @@ class ContainsLogger extends AdviceAdapter {
         );
         mv.visitTypeInsn(Opcodes.NEW, "java/lang/StringBuilder");
         mv.visitInsn(Opcodes.DUP);
-        mv.visitLdcInsn("[InfFarlands] cache.get(");
+        mv.visitLdcInsn("[IF] getChunk(");
         mv.visitMethodInsn(
             Opcodes.INVOKESPECIAL,
             "java/lang/StringBuilder",
@@ -87,6 +92,7 @@ class ContainsLogger extends AdviceAdapter {
             "(Ljava/lang/String;)V",
             false
         );
+        // append x
         mv.visitVarInsn(Opcodes.ILOAD, 1);
         mv.visitMethodInsn(
             Opcodes.INVOKEVIRTUAL,
@@ -103,6 +109,7 @@ class ContainsLogger extends AdviceAdapter {
             "(Ljava/lang/String;)Ljava/lang/StringBuilder;",
             false
         );
+        // append z
         mv.visitVarInsn(Opcodes.ILOAD, 2);
         mv.visitMethodInsn(
             Opcodes.INVOKEVIRTUAL,
@@ -111,7 +118,8 @@ class ContainsLogger extends AdviceAdapter {
             "(I)Ljava/lang/StringBuilder;",
             false
         );
-        mv.visitLdcInsn(") range=[");
+        // ") c=" + center.getPos()
+        mv.visitLdcInsn(") c=");
         mv.visitMethodInsn(
             Opcodes.INVOKEVIRTUAL,
             "java/lang/StringBuilder",
@@ -120,6 +128,43 @@ class ContainsLogger extends AdviceAdapter {
             false
         );
         mv.visitVarInsn(Opcodes.ALOAD, 0);
+        mv.visitFieldInsn(
+            Opcodes.GETFIELD,
+            "net/minecraft/server/level/WorldGenRegion",
+            "center",
+            "Lnet/minecraft/world/level/chunk/ChunkAccess;"
+        );
+        mv.visitMethodInsn(
+            Opcodes.INVOKEVIRTUAL,
+            "net/minecraft/world/level/chunk/ChunkAccess",
+            "getPos",
+            "()Lnet/minecraft/world/level/ChunkPos;",
+            false
+        );
+        mv.visitMethodInsn(
+            Opcodes.INVOKEVIRTUAL,
+            "java/lang/StringBuilder",
+            "append",
+            "(Ljava/lang/Object;)Ljava/lang/StringBuilder;",
+            false
+        );
+        // " cache=["
+        mv.visitLdcInsn(" cache=[");
+        mv.visitMethodInsn(
+            Opcodes.INVOKEVIRTUAL,
+            "java/lang/StringBuilder",
+            "append",
+            "(Ljava/lang/String;)Ljava/lang/StringBuilder;",
+            false
+        );
+        // cache.minX
+        mv.visitVarInsn(Opcodes.ALOAD, 0);
+        mv.visitFieldInsn(
+            Opcodes.GETFIELD,
+            "net/minecraft/server/level/WorldGenRegion",
+            "cache",
+            "Lnet/minecraft/util/StaticCache2D;"
+        );
         mv.visitFieldInsn(
             Opcodes.GETFIELD,
             "net/minecraft/util/StaticCache2D",
@@ -141,7 +186,14 @@ class ContainsLogger extends AdviceAdapter {
             "(Ljava/lang/String;)Ljava/lang/StringBuilder;",
             false
         );
+        // cache.minZ
         mv.visitVarInsn(Opcodes.ALOAD, 0);
+        mv.visitFieldInsn(
+            Opcodes.GETFIELD,
+            "net/minecraft/server/level/WorldGenRegion",
+            "cache",
+            "Lnet/minecraft/util/StaticCache2D;"
+        );
         mv.visitFieldInsn(
             Opcodes.GETFIELD,
             "net/minecraft/util/StaticCache2D",
@@ -155,7 +207,7 @@ class ContainsLogger extends AdviceAdapter {
             "(I)Ljava/lang/StringBuilder;",
             false
         );
-        mv.visitLdcInsn("] size=");
+        mv.visitLdcInsn("] ");
         mv.visitMethodInsn(
             Opcodes.INVOKEVIRTUAL,
             "java/lang/StringBuilder",
@@ -163,7 +215,14 @@ class ContainsLogger extends AdviceAdapter {
             "(Ljava/lang/String;)Ljava/lang/StringBuilder;",
             false
         );
+        // cache.sizeX
         mv.visitVarInsn(Opcodes.ALOAD, 0);
+        mv.visitFieldInsn(
+            Opcodes.GETFIELD,
+            "net/minecraft/server/level/WorldGenRegion",
+            "cache",
+            "Lnet/minecraft/util/StaticCache2D;"
+        );
         mv.visitFieldInsn(
             Opcodes.GETFIELD,
             "net/minecraft/util/StaticCache2D",
@@ -185,7 +244,14 @@ class ContainsLogger extends AdviceAdapter {
             "(Ljava/lang/String;)Ljava/lang/StringBuilder;",
             false
         );
+        // cache.sizeZ
         mv.visitVarInsn(Opcodes.ALOAD, 0);
+        mv.visitFieldInsn(
+            Opcodes.GETFIELD,
+            "net/minecraft/server/level/WorldGenRegion",
+            "cache",
+            "Lnet/minecraft/util/StaticCache2D;"
+        );
         mv.visitFieldInsn(
             Opcodes.GETFIELD,
             "net/minecraft/util/StaticCache2D",
@@ -199,6 +265,7 @@ class ContainsLogger extends AdviceAdapter {
             "(I)Ljava/lang/StringBuilder;",
             false
         );
+        // toString + warn
         mv.visitMethodInsn(
             Opcodes.INVOKEVIRTUAL,
             "java/lang/StringBuilder",
