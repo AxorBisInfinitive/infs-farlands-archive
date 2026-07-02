@@ -83,6 +83,9 @@ public abstract class WorldGenRegionMixin {
                 ? null
                 : this.generatingStep.directDependencies().get(i);
         final Object generationchunkholder;
+        if (chunkstatus == null && i > 10_000) {
+            return this.center;
+        }
         if (chunkstatus != null) {
             Object holder;
             try {
