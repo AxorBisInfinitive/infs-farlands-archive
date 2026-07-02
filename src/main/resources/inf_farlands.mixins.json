@@ -21,7 +21,8 @@
     "OreFeatureMixin",
     "ChunkGeneratorMixin",
     "NoiseBasedChunkGeneratorMixin",
-    "PlacedFeatureMixin"
+    "PlacedFeatureMixin",
+    "LevelMixin"
   ],
   "injectors": {
     "defaultRequire": 1
