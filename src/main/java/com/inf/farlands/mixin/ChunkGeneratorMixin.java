@@ -33,6 +33,11 @@ public class ChunkGeneratorMixin {
         if (
             Math.abs((long) cx) > 33_554_432 || Math.abs((long) cz) > 33_554_432
         ) {
+            LOG.warn(
+                "[InfFarlands] applyBiomeDecoration at chunk ({}, {})",
+                cx,
+                cz
+            );
             waitingForLog = true;
         } else {
             waitingForLog = false;
