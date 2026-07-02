@@ -22,7 +22,38 @@ public class PlacedFeatureMixin {
     private static final Logger LOG = LogUtils.getLogger();
     private static final AtomicLong FEATURE_COUNT = new AtomicLong();
     private static final AtomicLong STREAM_COUNT = new AtomicLong();
+    private static final AtomicLong BIOME_CHECK_COUNT = new AtomicLong();
     private static boolean highCoordinate;
+
+    @Inject(method = "placeWithBiomeCheck", at = @At("HEAD"))
+    private void onPlaceWithBiomeCheck(
+        net.minecraft.world.level.WorldGenLevel level,
+        net.minecraft.world.level.chunk.ChunkGenerator generator,
+        RandomSource random,
+        BlockPos pos,
+        CallbackInfoReturnable<Boolean> cir
+    ) {
+        if (level instanceof WorldGenRegion reg) {
+            if (
+                Math.abs((long) reg.getCenter().x) > 33_554_432 ||
+                Math.abs((long) reg.getCenter().z) > 33_554_432
+            ) {
+                long n = BIOME_CHECK_COUNT.incrementAndGet();
+                if (n % 1_000 == 1) {
+                    LOG.warn(
+                        "[InfFarlands] placeWithBiomeCheck #{}: {}",
+                        n,
+                        ((PlacedFeature) (Object) this)
+                            .feature()
+                            .value()
+                            .feature()
+                            .getClass()
+                            .getSimpleName()
+                    );
+                }
+            }
+        }
+    }
 
     @Inject(method = "placeWithContext", at = @At("HEAD"))
     private void onPlaceWithContext(
