@@ -20,6 +20,7 @@ public class ChunkGeneratorMixin {
 
     private static final Logger LOG = LogUtils.getLogger();
     private static boolean waitingForLog = true;
+    private static int highChunkCx;
 
     @Inject(method = "applyBiomeDecoration", at = @At("HEAD"))
     private void logChunkPos(
@@ -39,9 +40,30 @@ public class ChunkGeneratorMixin {
                 cz
             );
             waitingForLog = true;
+            highChunkCx = cx;
         } else {
             waitingForLog = false;
+            highChunkCx = 0;
         }
+    }
+
+    @org.spongepowered.asm.mixin.injection.Redirect(
+        method = "applyBiomeDecoration",
+        at = @At(
+            value = "INVOKE",
+            target = "Lit/unimi/dsi/fastutil/ints/IntSet;toIntArray()[I"
+        )
+    )
+    private int[] logIntSetSize(it.unimi.dsi.fastutil.ints.IntSet intset) {
+        int[] arr = intset.toIntArray();
+        if (highChunkCx != 0) {
+            LOG.warn(
+                "[InfFarlands] chunk {} step feature count = {}",
+                highChunkCx,
+                arr.length
+            );
+        }
+        return arr;
     }
 
     @org.spongepowered.asm.mixin.injection.Redirect(
