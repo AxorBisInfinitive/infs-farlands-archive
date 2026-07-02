@@ -11,7 +11,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class NoiseBasedChunkGeneratorMixin {
 
     @Inject(method = "spawnOriginalMobs", at = @At("HEAD"), cancellable = true)
-    private void skipInFarlands(WorldGenRegion level, CallbackInfo ci) {
+    private void skipInFarlands(
+        net.minecraft.server.level.WorldGenRegion level,
+        CallbackInfo ci
+    ) {
         int cx = level.getCenter().x;
         int cz = level.getCenter().z;
         if (
