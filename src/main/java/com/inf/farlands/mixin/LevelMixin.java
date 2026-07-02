@@ -16,21 +16,17 @@ import org.spongepowered.asm.mixin.Shadow;
 public abstract class LevelMixin {
 
     @Shadow
-    public abstract boolean isOutsideBuildHeight(BlockPos pos);
-
-    @Shadow
     public abstract LevelChunk getChunk(int x, int z);
 
     @Overwrite
     public BlockState getBlockState(BlockPos pos) {
-        if (this.isOutsideBuildHeight(pos)) {
+        if (pos.getY() < -128 || pos.getY() >= 512) {
             return Blocks.VOID_AIR.defaultBlockState();
         }
         int cx = SectionPos.blockToSectionCoord(pos.getX());
         int cz = SectionPos.blockToSectionCoord(pos.getZ());
         if (
-            Math.abs((long) cx) > 33_554_432 ||
-            Math.abs((long) cz) > 33_554_432
+            Math.abs((long) cx) > 33_554_432 || Math.abs((long) cz) > 33_554_432
         ) {
             long ux = pos.getX() & 0xFFFFFFFFL;
             long uz = pos.getZ() & 0xFFFFFFFFL;
@@ -47,14 +43,13 @@ public abstract class LevelMixin {
 
     @Overwrite
     public FluidState getFluidState(BlockPos pos) {
-        if (this.isOutsideBuildHeight(pos)) {
+        if (pos.getY() < -128 || pos.getY() >= 512) {
             return Fluids.EMPTY.defaultFluidState();
         }
         int cx = SectionPos.blockToSectionCoord(pos.getX());
         int cz = SectionPos.blockToSectionCoord(pos.getZ());
         if (
-            Math.abs((long) cx) > 33_554_432 ||
-            Math.abs((long) cz) > 33_554_432
+            Math.abs((long) cx) > 33_554_432 || Math.abs((long) cz) > 33_554_432
         ) {
             long ux = pos.getX() & 0xFFFFFFFFL;
             long uz = pos.getZ() & 0xFFFFFFFFL;
