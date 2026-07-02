@@ -87,6 +87,16 @@ public abstract class WorldGenRegionMixin {
             Object holder;
             try {
                 holder = this.cache.get(x, z);
+                FARLANDS_LOG.warn(
+                    "[InfFarlands] cache hit at ({}, {}) center=({}, {}), " +
+                        "chunkStatus={}, chunkstatus={}",
+                    x,
+                    z,
+                    this.center.getPos().x,
+                    this.center.getPos().z,
+                    chunkStatus,
+                    chunkstatus
+                );
             } catch (IllegalArgumentException e) {
                 holder = (
                     (ServerChunkCache) this.level.getChunkSource()
@@ -124,6 +134,20 @@ public abstract class WorldGenRegionMixin {
                     if (chunkaccess != null) {
                         return chunkaccess;
                     }
+                    FARLANDS_LOG.warn(
+                        "[InfFarlands] cache hit but getChunkIfPresentUnchecked({}) → null, " +
+                            "holder persistedStatus={}",
+                        chunkstatus,
+                        (
+                            (net.minecraft.server.level.GenerationChunkHolder) holder
+                        ).getPersistedStatus()
+                    );
+                } else {
+                    FARLANDS_LOG.warn(
+                        "[InfFarlands] cache hit but chunkStatus={} isAfter chunkstatus={}",
+                        chunkStatus,
+                        chunkstatus
+                    );
                 }
             }
             generationchunkholder = holder;
