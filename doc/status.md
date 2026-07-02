@@ -6,23 +6,22 @@
 
 Inf's Farlands 是一个 NeoForge 1.21.1 mod，在现代 Minecraft 中恢复 beta 1.7.3 风格的边境之地（Far Lands）地形异常。
 
-**版本：** 1.0.0 | **协议：** MIT | **包名：** `com.inf.farlands` | **仓库：** `ssh://inf@192.168.1.75/home/inf/inf_farlands/inf_farlands.git`
+**版本：** 1.0.0 | **协议：** MIT | **包名：** `com.inf.farlands`
 
 ## 有效范围
 
-| 范围 | 地形 | 实体 | 光照 | 方块操作 | 渲染 |
-|---|---|---|---|---|---|
-| 0–33.5M | ✅ | ✅ | ✅ | ✅ | ✅ |
-| 33.5M–2.14B | ✅ | ❌ | ❌ | ❌ | ✅ |
-| 2.14B | 💥 | — | — | — | — |
+| 范围 | 地形 | 实体 | 光照 | 方块操作 | 渲染 | 地物 |
+|---|---|---|---|---|---|---|---|
+| 0–33.5M | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| 33.5M–2.14B | ✅ | ❌ | ❌ | ❌ | ✅ | ❌ |
 
 - 33.5M 是 `BlockPos.asLong()` packed long 截断线，硬件极限，不可修改
-- 2.14B 是 `StaticCache2D` 跨任务缓存边界崩溃，根因已确认但仍待修复
-- 详细分析见 `doc/result.md` 和 `doc/crash_2.14b_surface_generation.md`
+- 33.5M 以上所有地物、生物、结构被禁用（`applyBiomeDecoration` + `spawnOriginalMobs` skip）
+- 2.14B 坐标通过环面拓扑映射正常工作（`Level.getChunk` 溢出坐标自动映射回正端）
 
 ## 代码清单
 
-### Mixin (14)
+### Mixin (18)
 
 | 文件 | 目标 | 方式 | 作用 |
 |---|---|---|---|
@@ -30,16 +29,21 @@ Inf's Farlands 是一个 NeoForge 1.21.1 mod，在现代 Minecraft 中恢复 bet
 | `WorldBorderMixin` | `WorldBorder` | `@Inject` | 边界扩展到 INT_MAX |
 | `MinecraftServerMixin` | `MinecraftServer` | `@Overwrite` | `getAbsoluteMaxWorldSize` → 配置 |
 | `PlayerMixin` | `Player` | `@Redirect` ×2 | 移除 X/Z clamp |
-| `EntityMixin` | `Entity` | `@Overwrite` | `absMoveTo` 去钳制 |
+| `EntityMixin` | `Entity` | `@Overwrite` + `@Inject` | `absMoveTo` 去钳制 + `checkInsideBlocks` 高坐标 skip |
 | `ServerGamePacketListenerImplMixin` | `ServerGamePacketListenerImpl` | `@Inject cancellable` | 绕过 `clampHorizontal` |
 | `AquiferMixin` | `Aquifer.NoiseBasedAquifer` | `@Overwrite` | long 索引防溢出 |
-| `WorldGenRegionMixin` | `WorldGenRegion` | `@Overwrite` ×2 | `hasChunk` long 溢出修复 + `getCurrentDifficultyAt` fallback |
-| `MineshaftPiecesMixin` | `MineshaftPieces$MineShaftPiece` | `@Overwrite` | 矿井极端坐标异常捕获 |
+| `WorldGenRegionMixin` | `WorldGenRegion` | `@Overwrite` ×3 | `getChunk` chunkstatus=null fallback + `hasChunk` + `getCurrentDifficultyAt` |
+| `MineshaftPiecesMixin` | `MineshaftPieces$MineShaftPiece` | `@Overwrite` | 矿井 33M 坐标阈值拒绝 |
 | `BoundingBoxMixin` | `BoundingBox` | `@Inject cancellable` | `moved()` 溢出返回 self |
 | `LayerLightSectionStorageMixin` | `LayerLightSectionStorage` | `@Overwrite` ×2 | 光照 DataLayer null guard |
 | `EntitySectionStorageMixin` | `EntitySectionStorage` | `@Overwrite` + `@Redirect` | tailSet 替代 subSet + safeSubSet |
 | `LevelBoundsMixin` | `Level` | `@Overwrite` | `isInWorldBoundsHorizontal` 30M→配置 |
 | `ForceLoadCommandMixin` | `ForceLoadCommand` | `@ModifyConstant` ×2 | `/forceload` 30M→配置 |
+| `TreeFeatureMixin` | `TreeFeature` | `@Redirect` ×2 | `updateLeaves` 中 safeFill + safeIsFull |
+| `OreFeatureMixin` | `OreFeature` | `@Inject cancellable` | 33M 以上跳过矿脉生成 |
+| `ChunkGeneratorMixin` | `ChunkGenerator` | `@Inject cancellable` | 33M 以上跳过整个 FEATURES |
+| `NoiseBasedChunkGeneratorMixin` | `NoiseBasedChunkGenerator` | `@Inject cancellable` | 33M 以上跳过 SPAWN |
+| `LevelMixin` | `Level` | `@ModifyVariable` ×2 | 环面拓扑：溢出 chunk 坐标映射回正端 |
 
 ### Agent (1)
 
@@ -81,10 +85,21 @@ Inf's Farlands 是一个 NeoForge 1.21.1 mod，在现代 Minecraft 中恢复 bet
 | `doc/result.md` | 2.14B 崩溃完整分析 |
 | `doc/crash_2.14b_surface_generation.md` | 初步崩溃报告 |
 | `doc/C2ME_COMPATIBILITY_REPORT.md` | C2ME 兼容性分析 |
+| `doc/fix_plan_2.14b_cache_miss.md` | 2.14B 修复方案 |
+| `doc/todo_feature_boundary_config.md` | 分界线配置化待办 |
+| `doc/bugs.md` | 已知 Bug 和限制 |
 | `specification.md` | 开发规范 |
 
 ## 已知问题
 
 1. **33.5M+** — `BlockPos.asLong()` 截断，block-level 操作全部失效。202 处引用，65 个文件。硬件极限，不可修改。
-2. **2.14B** — `StaticCache2D` 跨任务缓存边界崩溃。`STRUCTURE_REFERENCES` 阶段。根因已确认，待修复。
-3. **C2ME 不兼容** — 双方 `@Overwrite` 同一方法，Mixin 无优先级仲裁。
+2. **C2ME 不兼容** — 双方 `@Overwrite` 同一方法，Mixin 无优先级仲裁。
+3. **重进世界回弹** — 玩家在 2.14B 退出重进后位置被重置到约 30M。
+4. **边界区块透明** — 紧挨世界边界的区块客户端不渲染最外圈方块（原版 bug）。
+
+## 已知限制
+
+- 33.5M 以上所有地物（矿石、树木、花草）不生成
+- 33.5M 以上不生成生物
+- 33.5M 以上没有矿井等结构
+- 33.5M 以上实体与光照不工作（`BlockPos` int 截断）
