@@ -1,7 +1,6 @@
 package com.inf.farlands.mixin;
 
-import net.minecraft.world.level.WorldGenLevel;
-import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -12,16 +11,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class NoiseBasedChunkGeneratorMixin {
 
     @Inject(method = "spawnOriginalMobs", at = @At("HEAD"), cancellable = true)
-    private void skipInFarlands(
-        WorldGenLevel level,
-        ChunkAccess chunk,
-        CallbackInfo ci
-    ) {
-        int cx = chunk.getPos().x;
-        int cz = chunk.getPos().z;
+    private void skipInFarlands(WorldGenRegion level, CallbackInfo ci) {
+        int cx = level.getCenter().x;
+        int cz = level.getCenter().z;
         if (
-            Math.abs((long) cx) > 33_554_432 ||
-            Math.abs((long) cz) > 33_554_432
+            Math.abs((long) cx) > 33_554_432 || Math.abs((long) cz) > 33_554_432
         ) {
             ci.cancel();
         }
