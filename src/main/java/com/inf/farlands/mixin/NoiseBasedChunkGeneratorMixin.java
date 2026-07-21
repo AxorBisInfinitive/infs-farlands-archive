@@ -4,12 +4,15 @@ import com.inf.farlands.FarLandsConstants;
 import net.minecraft.core.Holder;
 import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
+import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.WorldgenRandom;
 import net.minecraft.world.level.levelgen.RandomSupport;
 import net.minecraft.world.level.levelgen.LegacyRandomSource;
+import net.minecraft.world.level.levelgen.blending.Blender;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
@@ -24,7 +27,7 @@ public class NoiseBasedChunkGeneratorMixin {
     private net.minecraft.core.Holder<net.minecraft.world.level.levelgen.NoiseGeneratorSettings> settings;
 
     @Inject(method = "doFill", at = @At("HEAD"))
-    private void captureChunk(ChunkAccess chunk, CallbackInfoReturnable<ChunkAccess> cir) {
+    private void captureChunk(Blender blender, StructureManager sm, RandomState rs, ChunkAccess chunk, int minCellY, int cellCountY, CallbackInfoReturnable<ChunkAccess> cir) {
         NoiseChunkMixin.CURRENT_CHUNK.set(chunk);
     }
 
