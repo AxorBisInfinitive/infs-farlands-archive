@@ -4,12 +4,15 @@ import com.inf.farlands.HashUtil;
 import com.inf.farlands.IntBlockPos;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import org.slf4j.Logger;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 
 @Mixin(BlockPos.class)
 public abstract class BlockPosMixin {
+
+    private static final Logger LOGGER = org.slf4j.LoggerFactory.getLogger("FarLandsBlockPos");
 
     @Shadow
     private static int PACKED_X_LENGTH;
@@ -35,8 +38,6 @@ public abstract class BlockPosMixin {
     @Overwrite
     public static long asLong(int x, int y, int z) {
         long key = HashUtil.hashPos((long)x, (long)y, (long)z);
-        // Leak is acceptable here — aquifer uses low volume; LightEngine
-        // uses a different path (checkBlock / offset) for registration.
         HashUtil.blockLookup.put(key, new IntBlockPos(x, y, z));
         return key;
     }
@@ -72,7 +73,12 @@ public abstract class BlockPosMixin {
         IntBlockPos pos = HashUtil.blockLookup.get(packedPos);
         int nx, ny, nz;
         if (pos != null) { nx = pos.x + dx; ny = pos.y + dy; nz = pos.z + dz; }
-        else { nx = getX(packedPos) + dx; ny = getY(packedPos) + dy; nz = getZ(packedPos) + dz; }
+        else {
+            nx = getX(packedPos) + dx; ny = getY(packedPos) + dy; nz = getZ(packedPos) + dz;
+            LOGGER.warn(
+                "[FARLANDS-DEBUG] BlockPos.offset MISS  key={}  fallback=({},{},{})  + ({},{},{})  = ({},{},{})",
+                packedPos, nx - dx, ny - dy, nz - dz, dx, dy, dz, nx, ny, nz);
+        }
         long key = HashUtil.hashPos((long)nx, (long)ny, (long)nz);
         HashUtil.blockLookup.put(key, new IntBlockPos(nx, ny, nz));
         return key;
