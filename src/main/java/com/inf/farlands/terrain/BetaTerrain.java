@@ -1,5 +1,7 @@
 package com.inf.farlands.terrain;
 
+import net.minecraft.world.level.chunk.ChunkAccess;
+
 /**
  * Singleton holder for {@link BetaTerrainNoise}.
  * <p>
@@ -9,6 +11,7 @@ package com.inf.farlands.terrain;
 public final class BetaTerrain {
 
     private static volatile BetaTerrainNoise instance;
+    private static final ThreadLocal<ChunkAccess> CURRENT_CHUNK = new ThreadLocal<>();
 
     private BetaTerrain() {}
 
@@ -21,4 +24,7 @@ public final class BetaTerrain {
     public static BetaTerrainNoise get() {
         return instance;
     }
+
+    public static void setCurrentChunk(ChunkAccess c) { CURRENT_CHUNK.set(c); }
+    static ChunkAccess getCurrentChunk() { return CURRENT_CHUNK.get(); }
 }

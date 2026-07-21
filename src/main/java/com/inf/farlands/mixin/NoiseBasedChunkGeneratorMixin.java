@@ -1,6 +1,7 @@
 package com.inf.farlands.mixin;
 
 import com.inf.farlands.FarLandsConstants;
+import com.inf.farlands.terrain.BetaTerrain;
 import net.minecraft.core.Holder;
 import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.world.level.ChunkPos;
@@ -28,7 +29,7 @@ public class NoiseBasedChunkGeneratorMixin {
 
     @Inject(method = "doFill", at = @At("HEAD"))
     private void captureChunk(Blender blender, StructureManager sm, RandomState rs, ChunkAccess chunk, int minCellY, int cellCountY, CallbackInfoReturnable<ChunkAccess> cir) {
-        NoiseChunkMixin.setCurrentChunk(chunk);
+        BetaTerrain.setCurrentChunk(chunk);
     }
 
     @Overwrite

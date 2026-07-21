@@ -1,6 +1,5 @@
 package com.inf.farlands.terrain;
 
-import com.inf.farlands.mixin.NoiseChunkMixin;
 import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
 import net.minecraft.util.KeyDispatchDataCodec;
@@ -23,7 +22,7 @@ public class BetaDensityFunction implements DensityFunction.SimpleFunction {
         int z = context.blockZ();
 
         double temp = 0.5, hum = 0.5;
-        ChunkAccess chunk = NoiseChunkMixin.getCurrentChunk();
+        ChunkAccess chunk = BetaTerrain.getCurrentChunk();
         if (chunk != null) {
             Holder<Biome> holder = chunk.getNoiseBiome(
                 QuartPos.fromBlock(x), QuartPos.fromBlock(y), QuartPos.fromBlock(z));
