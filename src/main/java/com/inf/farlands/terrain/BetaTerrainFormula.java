@@ -12,10 +12,8 @@ public final class BetaTerrainFormula {
     private static final double CELL_V = 8.0;
     private static final double MID_Y = 64.0;
     private static final double MID_Y_CELL = MID_Y / CELL_V;
-    /** Precomputed: = worldHeight / 65536. */
-    static double heightScale = 384.0 / 65536.0;
-
-    public static void setHeightScale(double h) { heightScale = h / 65536.0; }
+    /** Precomputed: = 256 / 65536 */
+    static final double heightScale = 256.0 / 65536.0;
 
     private BetaTerrainFormula() {}
 
