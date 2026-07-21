@@ -31,13 +31,14 @@ public final class BetaTerrainFormula {
         double cy = blockY / CELL_V;
         double cz = blockZ / CELL_H;
 
-        // Integer cell coords for channels 0/1 — prevents sub-cell-width Far Lands features.
-        // Channel 2 uses floating cx/cz (low freq, safe from overflow) for smooth lerp.
+        // Integer cell coords for channels 0/1 — matches beta's cell-grid sampling.
+        // Channel 2 uses floating (low freq) for smooth lerp transitions.
         int cellX = Math.floorDiv(blockX, (int)CELL_H);
+        int cellY = Math.floorDiv(blockY, (int)CELL_V);
         int cellZ = Math.floorDiv(blockZ, (int)CELL_H);
 
-        double lower  = noise.sample(0, (double)cellX, cy, (double)cellZ);
-        double upper  = noise.sample(1, (double)cellX, cy, (double)cellZ);
+        double lower  = noise.sample(0, (double)cellX, (double)cellY, (double)cellZ);
+        double upper  = noise.sample(1, (double)cellX, (double)cellY, (double)cellZ);
         double blend  = noise.sample(2, cx, cy, cz) / 20.0 + 0.5;
 
         double height = lerp(lower, upper, blend) * heightScale;
@@ -59,7 +60,7 @@ public final class BetaTerrainFormula {
         if (cy < yMidCell) bias *= 4.0;
 
         if (++callCounter % LOG_INTERVAL == 0) {
-            double rawOctave0 = noise.sampleRawInput(0, (double)cellX, cy, (double)cellZ);
+            double rawOctave0 = noise.sampleRawInput(0, (double)cellX, (double)cellY, (double)cellZ);
             LOGGER.info(String.format(
                 "[BetaTerrainFormula] block=(%d,%d,%d) cell=(%.1f,%.1f,%.1f) lower=%.1f upper=%.1f height=%.1f bias=%.1f density=%.1f oct0input=%.0f",
                 blockX, blockY, blockZ, cx, cy, cz, lower, upper, height, bias, height - bias, rawOctave0));
