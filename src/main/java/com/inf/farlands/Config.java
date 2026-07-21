@@ -24,22 +24,13 @@ public class Config {
             Integer.MAX_VALUE
         );
 
-    private static final ModConfigSpec.IntValue VERTICAL_VIEW_DISTANCE =
-        BUILDER.comment(
-            "Vertical cube loading radius (in cubes, 1 cube = 16 blocks).",
-            "Only cubes within this vertical distance of a player are loaded for ticking.",
-            "Default 8 (128 blocks)."
-        ).defineInRange("verticalViewDistance", 8, 1, 64);
-
     static final ModConfigSpec SPEC = BUILDER.build();
 
     public static boolean betaTerrain = true;
     public static int borderAbsoluteMax = Integer.MAX_VALUE;
-    public static int verticalViewDistance = 8;
 
     static void onLoad(final ModConfigEvent event) {
         betaTerrain = BETA_TERRAIN.get();
         borderAbsoluteMax = BORDER_ABSOLUTE_MAX.get();
-        verticalViewDistance = VERTICAL_VIEW_DISTANCE.get();
     }
 }

@@ -52,7 +52,6 @@ public class FarlandsCommand {
         src.sendSuccess(() -> Component.literal(
             "Config: betaTerrain=" + Config.betaTerrain +
             " borderAbsoluteMax=" + Config.borderAbsoluteMax +
-            " verticalViewDistance=" + Config.verticalViewDistance +
             "\nWorldBorder: size=" + border.getSize() +
             " absMax=" + border.getAbsoluteMaxSize() +
             " minX=" + border.getMinX() + " maxX=" + border.getMaxX()
