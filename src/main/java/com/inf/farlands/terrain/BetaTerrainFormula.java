@@ -31,9 +31,14 @@ public final class BetaTerrainFormula {
         double cy = blockY / CELL_V;
         double cz = blockZ / CELL_H;
 
-        double lower  = noise.sample(0, cx, cy, cz);
-        double upper  = noise.sample(1, cx, cy, cz);
-        double blend  = noise.sample(2, cx, cy, cz) / 20.0 + 0.5;
+        // Integer cell coords for 3D noise — ensures all blocks within a cell
+        // share the same noise value, preventing sub-cell-width features.
+        int cellX = Math.floorDiv(blockX, (int)CELL_H);
+        int cellZ = Math.floorDiv(blockZ, (int)CELL_H);
+
+        double lower  = noise.sample(0, (double)cellX, cy, (double)cellZ);
+        double upper  = noise.sample(1, (double)cellX, cy, (double)cellZ);
+        double blend  = noise.sample(2, (double)cellX, cy, (double)cellZ) / 20.0 + 0.5;
 
         double height = lerp(lower, upper, blend) * heightScale;
 
@@ -54,7 +59,7 @@ public final class BetaTerrainFormula {
         if (cy < yMidCell) bias *= 4.0;
 
         if (++callCounter % LOG_INTERVAL == 0) {
-            double rawOctave0 = noise.sampleRawInput(0, cx, cy, cz);
+            double rawOctave0 = noise.sampleRawInput(0, (double)cellX, cy, (double)cellZ);
             LOGGER.info(String.format(
                 "[BetaTerrainFormula] block=(%d,%d,%d) cell=(%.1f,%.1f,%.1f) lower=%.1f upper=%.1f height=%.1f bias=%.1f density=%.1f oct0input=%.0f",
                 blockX, blockY, blockZ, cx, cy, cz, lower, upper, height, bias, height - bias, rawOctave0));
