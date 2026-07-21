@@ -25,8 +25,8 @@ public class BetaDensityFunction implements DensityFunction.SimpleFunction {
         if (this.sampler != null) {
             Climate.TargetPoint tp = this.sampler.sample(
                 QuartPos.fromBlock(x), QuartPos.fromBlock(y), QuartPos.fromBlock(z));
-            temp = tp.temperature();
-            hum = tp.humidity();
+            temp = Math.max(0.0, Math.min(1.0, tp.temperature()));
+            hum  = Math.max(0.0, Math.min(1.0, tp.humidity()));
         }
 
         return BetaTerrainFormula.density(x, y, z, noise, temp, hum);
