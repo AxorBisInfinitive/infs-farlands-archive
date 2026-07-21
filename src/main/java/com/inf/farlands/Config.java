@@ -45,6 +45,12 @@ public class Config {
             "Default 8 (128 blocks)."
         ).defineInRange("verticalViewDistance", 8, 1, 64);
 
+    private static final ModConfigSpec.BooleanValue BETA_TERRAIN =
+        BUILDER.comment(
+            "Use beta 1.7.3 terrain density function instead of vanilla noise.",
+            "When enabled, overrides enableFarLands for terrain generation."
+        ).define("betaTerrain", false);
+
     static final ModConfigSpec SPEC = BUILDER.build();
 
     public static boolean enableFarLands = true;
@@ -52,6 +58,7 @@ public class Config {
     public static double accelMultiplier = 4.0;
     public static int borderAbsoluteMax = Integer.MAX_VALUE;
     public static int verticalViewDistance = 8;
+    public static boolean betaTerrain = false;
 
     static void onLoad(final ModConfigEvent event) {
         enableFarLands = ENABLE_FAR_LANDS.get();
@@ -59,5 +66,6 @@ public class Config {
         accelMultiplier = ACCEL_MULTIPLIER.get();
         borderAbsoluteMax = BORDER_ABSOLUTE_MAX.get();
         verticalViewDistance = VERTICAL_VIEW_DISTANCE.get();
+        betaTerrain = BETA_TERRAIN.get();
     }
 }
