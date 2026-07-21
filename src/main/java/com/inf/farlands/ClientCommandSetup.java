@@ -26,10 +26,11 @@ public class ClientCommandSetup {
         if (mc.player == null || mc.player.connection == null) return;
         CommandDispatcher dispatcher = (CommandDispatcher) mc.player.connection.getCommands();
         dispatcher.register(
-            net.minecraft.commands.Commands.literal("checkrender").executes(ctx -> {
-                doCheckRender();
-                return 1;
-            })
+            net.minecraft.commands.Commands.literal("farlands")
+                .then(net.minecraft.commands.Commands.literal("checkrender").executes(ctx -> {
+                    doCheckRender();
+                    return 1;
+                }))
         );
         registered = true;
     }
