@@ -38,6 +38,7 @@
     "LevelReaderMixin",
     "NaturalSpawnerMixin",
     "ClimateSamplerMixin",
+    "ListenerMixin",
     "SoundEngineMixin"
   ],
   "injectors": {
