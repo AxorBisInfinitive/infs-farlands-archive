@@ -1,5 +1,6 @@
 package com.inf.farlands;
 
+import com.inf.farlands.mixin.CompiledSectionAccessor;
 import com.inf.farlands.mixin.LevelRendererAccessor;
 import com.inf.farlands.mixin.ViewAreaAccessor;
 import com.mojang.brigadier.CommandDispatcher;
@@ -60,7 +61,7 @@ public class ClientCommandSetup {
                 BlockPos o = sec.getOrigin();
                 boolean compiled = sec.getCompiled() != null;
                 int blockTypes = 0;
-                if (compiled) blockTypes = sec.getCompiled().hasBlocks.size();
+                if (compiled) blockTypes = ((CompiledSectionAccessor)(Object)sec.getCompiled()).getHasBlocks().size();
                 sb.append(String.format("  gy=%d  origin=(%d,%d,%d)  compiled=%s  dirty=%s  hasNeighbors=%s  blockTypes=%d\n",
                     gy, o.getX(), o.getY(), o.getZ(),
                     compiled, sec.isDirty(), sec.hasAllNeighbors(), blockTypes));
