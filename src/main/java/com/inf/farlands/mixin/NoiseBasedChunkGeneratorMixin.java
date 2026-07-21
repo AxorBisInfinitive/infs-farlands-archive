@@ -28,7 +28,7 @@ public class NoiseBasedChunkGeneratorMixin {
         int cx = chunkpos.x;
         int cz = chunkpos.z;
         int max = FarLandsConstants.MAX_CHUNK;
-        if (cx > max || cx < -max || cz > max || cz < -max) return;
+        if (cx > max || cx < -(max + 1) || cz > max || cz < -(max + 1)) return;
 
         ChunkAccess chunk = level.getChunk(cx, cz);
         int minY = level.getMinBuildHeight();
