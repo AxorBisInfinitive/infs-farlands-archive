@@ -64,7 +64,9 @@ configurations {
 dependencies {
     implementation "net.neoforged:neoforge:${neo_version}"
     implementation 'org.ow2.asm:asm:9.5'
-    localRuntime 'spark:spark:1.10.124-neoforge'
+    if (project.hasProperty('includeSpark') && includeSpark == 'true') {
+        localRuntime 'spark:spark:1.10.124-neoforge'
+    }
 
 }
 
