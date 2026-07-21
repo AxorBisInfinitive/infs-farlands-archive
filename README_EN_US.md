@@ -18,7 +18,7 @@ Restores the Far Lands in 1.21.1 NeoForge.
 ./gradlew build
 ```
 
-Output: `build/libs/inf_farlands-1.0.2.jar`
+Output: `build/libs/inf_farlands-1.x.x.jar`
 
 ## Features
 
@@ -49,7 +49,7 @@ Known incompatibilities:
 
 The mod includes a non-critical Java Agent that helps with
 structure generation. To enable it, add the JVM argument:
-`-javaagent:inf_farlands-1.0.2.jar`.
+`-javaagent:inf_farlands-1.x.x.jar`.
 
 ---
 

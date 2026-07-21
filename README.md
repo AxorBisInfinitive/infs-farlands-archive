@@ -20,7 +20,7 @@
 ./gradlew build
 ```
 
-产物：`build/libs/inf_farlands-1.0.2.jar`
+产物：`build/libs/inf_farlands-1.x.x.jar`
 
 ## 特性
 
@@ -45,7 +45,7 @@
 
 - **C2ME**
 
-模组内有一个非核心功能的 Java Agent，对结构生成有一定帮助。若您想要启用它，请增加一个 JVM 参数： `-javaagent:inf_farlands-1.0.2.jar`。
+模组内有一个非核心功能的 Java Agent，对结构生成有一定帮助。若您想要启用它，请增加一个 JVM 参数： `-javaagent:inf_farlands-1.x.x.jar`。
 
 ---
 
