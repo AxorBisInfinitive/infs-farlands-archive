@@ -158,6 +158,8 @@ Inf's Farlands 是一个 NeoForge 1.21.1 mod，在现代 Minecraft 中恢复 bet
 
 ## 已知问题
 
+**日期：** 2026-07-21
+
 ### 已修复 ✅
 
 1. **重进世界回弹** — `EntityMixin` 跳过 `Mth.clamp` in `load()`
@@ -167,10 +169,16 @@ Inf's Farlands 是一个 NeoForge 1.21.1 mod，在现代 Minecraft 中恢复 bet
 5. **高坐标实体声音静音** — `EntityMixin` 实体包 + 6 个 `*SoundInstanceMixin` precision 修复
 6. **高坐标攻击音效静音** — `PlayerMixin` 实体包
 7. **高坐标墙碰撞客户端抖动** — `VoxelShapeMixin` 自适应浮点 epsilon
+8. **振幅八度反写** — `BetaTerrainNoise.sample()` `/ freq` 替代 `* freq`
+9. **3int side-channel 随机清理导致光照崩溃** — TTL tick 访问标记替代随机删一半
+10. **tFactor 缺温度噪声调制和基线** — `BetaTerrainFormula` 补全
 
 ### 未修复 ❌
 
-1. **边境之地地形不完全符合 beta 1.7.3** — 观感问题，部分坐标下形状不一致。需翻 beta 1.7.3 源码对比噪声算法
+1. **高空陆地停止渲染** — 飞到 Y=190 后下方陆地（Y≈146）不渲染。触发阈值不固定。疑与 `CacheAllInCell` 的 Y cell 填充有关
+2. **地下群系生成在地表** — 滴水石锥洞穴、繁茂洞穴等地表可见
+3. **预加载世界时首批 chunk 是原版地形** — `LevelEvent.Load` 添加后待验证
+4. **边境之地地形与 beta 1.7.3 仍有差异** — 公式已对齐，待全面验证
 
 ### 已知不修 ⚠️
 
