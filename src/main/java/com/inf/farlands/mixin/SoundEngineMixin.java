@@ -34,8 +34,8 @@ public abstract class SoundEngineMixin {
     @ModifyVariable(
         method = "play",
         at = @At(
-            value = "INVOKE_ASSIGN",
-            target = "Lnet/minecraft/world/phys/Vec3;<init>(DDD)V"
+            value = "INVOKE",
+            target = "Lcom/mojang/blaze3d/audio/Listener;getGain()F"
         )
     )
     private Vec3 makePlayRelative(Vec3 original) {
@@ -45,8 +45,9 @@ public abstract class SoundEngineMixin {
     @ModifyVariable(
         method = "tickNonPaused",
         at = @At(
-            value = "INVOKE_ASSIGN",
-            target = "Lnet/minecraft/world/phys/Vec3;<init>(DDD)V"
+            value = "INVOKE",
+            target = "Ljava/util/Map;get(Ljava/lang/Object;)Ljava/lang/Object;",
+            ordinal = 0
         )
     )
     private Vec3 makeTickRelative(Vec3 original) {
