@@ -22,11 +22,12 @@ Output: `build/libs/inf_farlands-1.x.x.jar`
 
 ## Features
 
-Pushes the x/z world border to ±2,147,483,647 blocks while keeping
-the game playable.
+- Pushes the x/z world border to ±2,147,483,647 blocks.
 
-Fixes terrain generation, entities, and lighting at extreme coordinates
-as much as possible.
+- Fixes features, entities, and lighting at extreme coordinates as much as
+  possible.
+
+- Ports Beta 1.7.3 noise; toggleable via config option.
 
 ---
 
