@@ -13,12 +13,20 @@ import net.minecraft.world.level.levelgen.LegacyRandomSource;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(NoiseBasedChunkGenerator.class)
 public class NoiseBasedChunkGeneratorMixin {
 
     @Shadow
     private net.minecraft.core.Holder<net.minecraft.world.level.levelgen.NoiseGeneratorSettings> settings;
+
+    @Inject(method = "doFill", at = @At("HEAD"))
+    private void captureChunk(ChunkAccess chunk, CallbackInfoReturnable<ChunkAccess> cir) {
+        NoiseChunkMixin.CURRENT_CHUNK.set(chunk);
+    }
 
     @Overwrite
     public void spawnOriginalMobs(WorldGenRegion level) {

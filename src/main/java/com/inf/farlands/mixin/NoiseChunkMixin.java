@@ -4,6 +4,7 @@ import com.inf.farlands.Config;
 import com.inf.farlands.terrain.BetaDensityFunction;
 import java.util.Collections;
 import net.minecraft.world.level.biome.Climate;
+import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.levelgen.NoiseChunk;
 import net.minecraft.world.level.levelgen.NoiseRouter;
@@ -17,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 public abstract class NoiseChunkMixin {
 
     @Unique
-    Climate.Sampler betaClimateSampler;
+    public static final ThreadLocal<ChunkAccess> CURRENT_CHUNK = new ThreadLocal<>();
 
     @Shadow
     protected abstract DensityFunction wrap(DensityFunction df);
@@ -32,17 +33,7 @@ public abstract class NoiseChunkMixin {
     private DensityFunction replaceFinalDensity(NoiseRouter router) {
         DensityFunction original = router.finalDensity();
         if (!Config.betaTerrain) return original;
-        this.betaClimateSampler = new Climate.Sampler(
-            router.temperature().mapAll(this::wrap),
-            router.vegetation().mapAll(this::wrap),
-            router.continents().mapAll(this::wrap),
-            router.erosion().mapAll(this::wrap),
-            router.depth().mapAll(this::wrap),
-            router.ridges().mapAll(this::wrap),
-            Collections.emptyList()
-        );
         BetaDensityFunction df = new BetaDensityFunction();
-        df.sampler = this.betaClimateSampler;
         return df;
     }
 }

@@ -1,16 +1,17 @@
 package com.inf.farlands.terrain;
 
+import com.inf.farlands.mixin.NoiseChunkMixin;
+import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
 import net.minecraft.util.KeyDispatchDataCodec;
-import net.minecraft.world.level.biome.Climate;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.DensityFunction;
 
 public class BetaDensityFunction implements DensityFunction.SimpleFunction {
 
     private static final double MIN = -2000.0;
     private static final double MAX = 2000.0;
-
-    public Climate.Sampler sampler;
 
     @Override
     public double compute(FunctionContext context) {
@@ -22,11 +23,16 @@ public class BetaDensityFunction implements DensityFunction.SimpleFunction {
         int z = context.blockZ();
 
         double temp = 0.5, hum = 0.5;
-        if (this.sampler != null) {
-            Climate.TargetPoint tp = this.sampler.sample(
+        ChunkAccess chunk = NoiseChunkMixin.CURRENT_CHUNK.get();
+        if (chunk != null) {
+            Holder<Biome> holder = chunk.getNoiseBiome(
                 QuartPos.fromBlock(x), QuartPos.fromBlock(y), QuartPos.fromBlock(z));
-            temp = Math.max(0.0, Math.min(1.0, tp.temperature()));
-            hum  = Math.max(0.0, Math.min(1.0, tp.humidity()));
+            if (holder != null) {
+                Biome biome = holder.value();
+                Biome.ClimateSettings cs = biome.getModifiedClimateSettings();
+                temp = cs.temperature();
+                hum = cs.downfall();
+            }
         }
 
         return BetaTerrainFormula.density(x, y, z, noise, temp, hum);
