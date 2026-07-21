@@ -11,7 +11,7 @@ public class Config {
     private static final ModConfigSpec.BooleanValue BETA_TERRAIN =
         BUILDER.comment(
             "Use beta 1.7.3 terrain density function instead of vanilla noise."
-        ).define("betaTerrain", false);
+        ).define("betaTerrain", true);
 
     private static final ModConfigSpec.IntValue BORDER_ABSOLUTE_MAX =
         BUILDER.comment(
@@ -33,7 +33,7 @@ public class Config {
 
     static final ModConfigSpec SPEC = BUILDER.build();
 
-    public static boolean betaTerrain = false;
+    public static boolean betaTerrain = true;
     public static int borderAbsoluteMax = Integer.MAX_VALUE;
     public static int verticalViewDistance = 8;
 
