@@ -45,7 +45,8 @@
     "MinecartSoundInstanceMixin",
     "ElytraOnPlayerSoundInstanceMixin",
     "GuardianAttackSoundInstanceMixin",
-    "SnifferSoundInstanceMixin"
+    "SnifferSoundInstanceMixin",
+    "VoxelShapeMixin"
   ],
   "injectors": {
     "defaultRequire": 1
