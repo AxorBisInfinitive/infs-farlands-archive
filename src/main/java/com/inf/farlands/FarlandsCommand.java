@@ -50,9 +50,7 @@ public class FarlandsCommand {
     private static void showInfo(CommandSourceStack src) {
         WorldBorder border = src.getLevel().getWorldBorder();
         src.sendSuccess(() -> Component.literal(
-            "Config: enableFarLands=" + Config.enableFarLands +
-            " octaveAccelThreshold=" + Config.octaveAccelThreshold +
-            " accelMultiplier=" + Config.accelMultiplier +
+            "Config: betaTerrain=" + Config.betaTerrain +
             " borderAbsoluteMax=" + Config.borderAbsoluteMax +
             " verticalViewDistance=" + Config.verticalViewDistance +
             "\nWorldBorder: size=" + border.getSize() +
