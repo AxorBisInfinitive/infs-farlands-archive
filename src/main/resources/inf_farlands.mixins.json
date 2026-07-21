@@ -37,7 +37,8 @@
     "PathNavigationRegionMixin",
     "LevelReaderMixin",
     "NaturalSpawnerMixin",
-    "ClimateSamplerMixin"
+    "ClimateSamplerMixin",
+    "ChunkLoadDiagnosticMixin"
   ],
   "injectors": {
     "defaultRequire": 1
