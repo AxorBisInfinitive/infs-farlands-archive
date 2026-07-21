@@ -16,8 +16,8 @@ public class Config {
     private static final ModConfigSpec.DoubleValue BETA_AMP =
         BUILDER.comment(
             "Height amplification for beta terrain. 1.0 = beta-accurate (~128 blocks).",
-            "Default 4.0."
-        ).defineInRange("betaAmplification", 4.0, 0.25, 32.0);
+            "Default 2.5 (matches 1.21.1 320-block world height)."
+        ).defineInRange("betaAmplification", 2.5, 0.25, 32.0);
 
     private static final ModConfigSpec.IntValue BORDER_ABSOLUTE_MAX =
         BUILDER.comment(
@@ -33,7 +33,7 @@ public class Config {
     static final ModConfigSpec SPEC = BUILDER.build();
 
     public static boolean betaTerrain = true;
-    public static double betaAmplification = 4.0;
+    public static double betaAmplification = 2.5;
     public static int borderAbsoluteMax = Integer.MAX_VALUE;
 
     static void onLoad(final ModConfigEvent event) {
