@@ -1,5 +1,8 @@
 package com.inf.farlands.terrain;
 
+import com.mojang.logging.LogUtils;
+import org.slf4j.Logger;
+
 /**
  * Translates beta 1.7.3 {@code ChunkProviderGenerate.func_4061_a}
  * into a per-cell density function.
@@ -7,6 +10,8 @@ package com.inf.farlands.terrain;
  * Positive density → stone, negative → air.
  */
 public final class BetaTerrainFormula {
+
+    private static final Logger LOGGER = LogUtils.getLogger();
 
     private static final double CELL_H = 4.0;
     private static final double CELL_V = 8.0;
@@ -50,8 +55,9 @@ public final class BetaTerrainFormula {
 
         if (++callCounter % LOG_INTERVAL == 0) {
             double rawOctave0 = noise.sampleRawInput(0, cx, cy, cz);
-            System.out.printf("[BetaTerrainFormula] block=(%d,%d,%d) cell=(%.1f,%.1f,%.1f) lower=%.1f upper=%.1f height=%.1f bias=%.1f density=%.1f oct0input=%.0f%n",
-                blockX, blockY, blockZ, cx, cy, cz, lower, upper, height, bias, height - bias, rawOctave0);
+            LOGGER.info(String.format(
+                "[BetaTerrainFormula] block=(%d,%d,%d) cell=(%.1f,%.1f,%.1f) lower=%.1f upper=%.1f height=%.1f bias=%.1f density=%.1f oct0input=%.0f",
+                blockX, blockY, blockZ, cx, cy, cz, lower, upper, height, bias, height - bias, rawOctave0));
         }
 
         return height - bias;
