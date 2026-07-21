@@ -38,14 +38,15 @@ public final class BetaTerrainFormula {
         tFactor = tFactor * tFactor;
         tFactor = tFactor * tFactor;
         tFactor = 1.0 - tFactor;
-        tFactor = clamp(tFactor, 0.0, 1.0);
+        double noiseFactor = noise.sample(3, blockX, 0.0, blockZ) / 512.0 + 0.5;
+        noiseFactor = clamp(noiseFactor, 0.0, 1.0);
+        tFactor = tFactor * noiseFactor + 0.5;
 
         double hSea = humidity;
         hSea = adjustHumiditySeaLevel(hSea);
         double yMidCell = MID_Y_CELL + hSea * 4.0 / CELL_V;
 
         double bias = (cy - yMidCell) * 12.0;
-        if (tFactor < 1.0E-7) tFactor = 1.0E-7;
         bias /= tFactor;
         if (cy < yMidCell) bias *= 4.0;
 
