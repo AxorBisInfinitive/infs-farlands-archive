@@ -38,12 +38,6 @@ public abstract class SoundEngineMixin {
     private boolean tickSoundWasRelative;
 
     @Unique
-    private int playCaptureCount;
-
-    @Unique
-    private int playModifyCount;
-
-    @Unique
     private int tickCaptureCount;
 
     @Unique
@@ -71,10 +65,6 @@ public abstract class SoundEngineMixin {
     )
     private boolean capturePlayFlag(boolean flag) {
         this.playSoundWasRelative = flag;
-        if (++this.playCaptureCount % 20 == 1) {
-            LOGGER.info("[FarLands] play capturePlayFlag #{}, relative={}",
-                this.playCaptureCount, flag);
-        }
         return flag;
     }
 
@@ -86,11 +76,6 @@ public abstract class SoundEngineMixin {
         )
     )
     private Vec3 makePlayRelative(Vec3 original) {
-        this.playModifyCount++;
-        if (this.playModifyCount % 20 == 1) {
-            LOGGER.info("[FarLands] play makePlayRelative #{}, wasRelative={}",
-                this.playModifyCount, this.playSoundWasRelative);
-        }
         if (this.playSoundWasRelative) {
             return original;
         }
