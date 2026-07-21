@@ -12,6 +12,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
@@ -28,6 +29,7 @@ public class InfFarlands {
     public InfFarlands(IEventBus modBus, ModContainer container) {
         container.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
         modBus.addListener(this::registerPayloads);
+        NeoForge.EVENT_BUS.addListener(this::onServerAboutToStart);
         NeoForge.EVENT_BUS.addListener(this::onServerTick);
         NeoForge.EVENT_BUS.addListener(this::onClientTick);
     }
@@ -47,11 +49,12 @@ public class InfFarlands {
 
     }
 
+    private void onServerAboutToStart(ServerAboutToStartEvent event) {
+        BetaTerrain.initialize(event.getServer().overworld().getSeed());
+    }
+
     private void onServerTick(ServerTickEvent.Post event) {
-        if (++tickCounter == 1) {
-            BetaTerrain.initialize(event.getServer().overworld().getSeed());
-        }
-        if (tickCounter % TRIM_INTERVAL == 0) HashUtil.trimLookups();
+        if (++tickCounter % TRIM_INTERVAL == 0) HashUtil.trimLookups();
     }
 
     private void onClientTick(ClientTickEvent.Post event) {
