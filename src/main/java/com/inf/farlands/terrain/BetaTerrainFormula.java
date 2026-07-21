@@ -31,14 +31,14 @@ public final class BetaTerrainFormula {
         double cy = blockY / CELL_V;
         double cz = blockZ / CELL_H;
 
-        // Integer cell coords for 3D noise — ensures all blocks within a cell
-        // share the same noise value, preventing sub-cell-width features.
+        // Integer cell coords for channels 0/1 — prevents sub-cell-width Far Lands features.
+        // Channel 2 uses floating cx/cz (low freq, safe from overflow) for smooth lerp.
         int cellX = Math.floorDiv(blockX, (int)CELL_H);
         int cellZ = Math.floorDiv(blockZ, (int)CELL_H);
 
         double lower  = noise.sample(0, (double)cellX, cy, (double)cellZ);
         double upper  = noise.sample(1, (double)cellX, cy, (double)cellZ);
-        double blend  = noise.sample(2, (double)cellX, cy, (double)cellZ) / 20.0 + 0.5;
+        double blend  = noise.sample(2, cx, cy, cz) / 20.0 + 0.5;
 
         double height = lerp(lower, upper, blend) * heightScale;
 
