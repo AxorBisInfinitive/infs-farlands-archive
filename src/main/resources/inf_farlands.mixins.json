@@ -50,7 +50,8 @@
     "SectionOcclusionGraphMixin",
     "LevelRendererAccessor",
     "ViewAreaAccessor",
-    "CompiledSectionAccessor"
+    "CompiledSectionAccessor",
+    "LevelRendererRenderMixin"
   ],
   "injectors": {
     "defaultRequire": 1
