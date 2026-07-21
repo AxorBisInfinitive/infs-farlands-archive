@@ -1,5 +1,6 @@
 package com.inf.farlands.mixin;
 
+import com.inf.farlands.BiomeNoiseFlag;
 import com.inf.farlands.Config;
 import it.unimi.dsi.fastutil.doubles.DoubleList;
 import net.minecraft.world.level.levelgen.synth.ImprovedNoise;
