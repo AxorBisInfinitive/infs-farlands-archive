@@ -37,7 +37,8 @@
     "PathNavigationRegionMixin",
     "LevelReaderMixin",
     "NaturalSpawnerMixin",
-    "ClimateSamplerMixin"
+    "ClimateSamplerMixin",
+    "SoundEngineMixin"
   ],
   "injectors": {
     "defaultRequire": 1
