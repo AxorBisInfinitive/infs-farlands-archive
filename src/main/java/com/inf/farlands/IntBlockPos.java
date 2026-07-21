@@ -5,7 +5,6 @@ import net.minecraft.core.Direction;
 
 public class IntBlockPos {
     public final int x, y, z;
-    volatile long lastAccess;
     public IntBlockPos(int x, int y, int z) { this.x = x; this.y = y; this.z = z; }
     public IntBlockPos(BlockPos pos) { this(pos.getX(), pos.getY(), pos.getZ()); }
     public IntBlockPos offset(Direction d) { return new IntBlockPos(x + d.getStepX(), y + d.getStepY(), z + d.getStepZ()); }
