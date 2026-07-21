@@ -12,6 +12,13 @@ public class BetaDensityFunction implements DensityFunction.SimpleFunction {
     private static final double MIN = -2000.0;
     private static final double MAX = 2000.0;
 
+    // Cache the 8 corner densities for the current cell.
+    // CacheAllInCell calls compute() 128 times per cell with the same
+    // cellX0/cy0/cz0 — we compute corners once and interpolate 128 times.
+    private long cachedCellKey = Long.MIN_VALUE;
+    private final double[] cachedCorners = new double[8];
+    private double cachedTemp, cachedHum;
+
     @Override
     public double compute(FunctionContext context) {
         BetaTerrainNoise noise = BetaTerrain.get();
@@ -21,42 +28,48 @@ public class BetaDensityFunction implements DensityFunction.SimpleFunction {
         int y = context.blockY();
         int z = context.blockZ();
 
-        double temp = 0.5, hum = 0.5;
-        ChunkAccess chunk = BetaTerrain.getCurrentChunk();
-        if (chunk != null) {
-            Holder<Biome> holder = chunk.getNoiseBiome(
-                QuartPos.fromBlock(x), QuartPos.fromBlock(y), QuartPos.fromBlock(z));
-            if (holder != null) {
-                Biome biome = holder.value();
-                Biome.ClimateSettings cs = biome.getModifiedClimateSettings();
-                temp = cs.temperature();
-                hum = cs.downfall();
-            }
-        }
-
-        // Compute density at 8 surrounding cell corners and trilinear interpolate.
-        // This matches beta's 5×17×5 cell grid → trilinear → 16×128×16 block pipeline.
         int cx0 = Math.floorDiv(x, 4);
         int cy0 = Math.floorDiv(y, 8);
         int cz0 = Math.floorDiv(z, 4);
-        int x0 = cx0 * 4;
-        int y0 = cy0 * 8;
-        int z0 = cz0 * 4;
 
-        double fx = (double)(x - x0) / 4.0;
-        double fy = (double)(y - y0) / 8.0;
-        double fz = (double)(z - z0) / 4.0;
+        long cellKey = ((long)cx0 << 42) | ((long)cy0 << 21) | (long)cz0;
 
-        double d000 = BetaTerrainFormula.density(x0,      y0,      z0,      noise, temp, hum);
-        double d100 = BetaTerrainFormula.density(x0 + 4,  y0,      z0,      noise, temp, hum);
-        double d010 = BetaTerrainFormula.density(x0,      y0 + 8,  z0,      noise, temp, hum);
-        double d110 = BetaTerrainFormula.density(x0 + 4,  y0 + 8,  z0,      noise, temp, hum);
-        double d001 = BetaTerrainFormula.density(x0,      y0,      z0 + 4,  noise, temp, hum);
-        double d101 = BetaTerrainFormula.density(x0 + 4,  y0,      z0 + 4,  noise, temp, hum);
-        double d011 = BetaTerrainFormula.density(x0,      y0 + 8,  z0 + 4,  noise, temp, hum);
-        double d111 = BetaTerrainFormula.density(x0 + 4,  y0 + 8,  z0 + 4,  noise, temp, hum);
+        if (cellKey != cachedCellKey) {
+            cachedCellKey = cellKey;
 
-        return lerp3(d000, d100, d010, d110, d001, d101, d011, d111, fx, fy, fz);
+            ChunkAccess chunk = BetaTerrain.getCurrentChunk();
+            if (chunk != null) {
+                Holder<Biome> holder = chunk.getNoiseBiome(
+                    QuartPos.fromBlock(x), QuartPos.fromBlock(y), QuartPos.fromBlock(z));
+                if (holder != null) {
+                    Biome biome = holder.value();
+                    Biome.ClimateSettings cs = biome.getModifiedClimateSettings();
+                    cachedTemp = cs.temperature();
+                    cachedHum = cs.downfall();
+                }
+            }
+
+            int x0 = cx0 * 4;
+            int y0 = cy0 * 8;
+            int z0 = cz0 * 4;
+
+            cachedCorners[0] = BetaTerrainFormula.density(x0,      y0,      z0,      noise, cachedTemp, cachedHum);
+            cachedCorners[1] = BetaTerrainFormula.density(x0 + 4,  y0,      z0,      noise, cachedTemp, cachedHum);
+            cachedCorners[2] = BetaTerrainFormula.density(x0,      y0 + 8,  z0,      noise, cachedTemp, cachedHum);
+            cachedCorners[3] = BetaTerrainFormula.density(x0 + 4,  y0 + 8,  z0,      noise, cachedTemp, cachedHum);
+            cachedCorners[4] = BetaTerrainFormula.density(x0,      y0,      z0 + 4,  noise, cachedTemp, cachedHum);
+            cachedCorners[5] = BetaTerrainFormula.density(x0 + 4,  y0,      z0 + 4,  noise, cachedTemp, cachedHum);
+            cachedCorners[6] = BetaTerrainFormula.density(x0,      y0 + 8,  z0 + 4,  noise, cachedTemp, cachedHum);
+            cachedCorners[7] = BetaTerrainFormula.density(x0 + 4,  y0 + 8,  z0 + 4,  noise, cachedTemp, cachedHum);
+        }
+
+        double fx = (double)(x - cx0 * 4) / 4.0;
+        double fy = (double)(y - cy0 * 8) / 8.0;
+        double fz = (double)(z - cz0 * 4) / 4.0;
+
+        return lerp3(cachedCorners[0], cachedCorners[1], cachedCorners[2], cachedCorners[3],
+                     cachedCorners[4], cachedCorners[5], cachedCorners[6], cachedCorners[7],
+                     fx, fy, fz);
     }
 
     private static double lerp3(double c000, double c100, double c010, double c110,
