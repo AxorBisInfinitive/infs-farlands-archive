@@ -40,8 +40,7 @@
     "ClimateSamplerMixin",
     "ListenerMixin",
     "SoundEngineMixin",
-    "ServerLevelMixin",
-    "PlayerListMixin"
+    "ServerLevelMixin"
   ],
   "injectors": {
     "defaultRequire": 1
