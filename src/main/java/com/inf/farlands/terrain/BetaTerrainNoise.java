@@ -1,7 +1,6 @@
 package com.inf.farlands.terrain;
 
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.levelgen.synth.ImprovedNoise;
 
 /**
  * Replicates beta 1.7.3's five-channel octave noise used in
@@ -22,11 +21,11 @@ public final class BetaTerrainNoise {
     private static final int O_BLEND = 8;
     private static final int O_TEMP = 10;
 
-    private final ImprovedNoise[][] octaves;
+    private final LegacyPerlinNoise[][] octaves;
 
     public BetaTerrainNoise(long seed) {
         RandomSource random = RandomSource.create(seed);
-        this.octaves = new ImprovedNoise[][] {
+        this.octaves = new LegacyPerlinNoise[][] {
             createOctaves(random, O_LIMIT),   // 0: lower limit
             createOctaves(random, O_LIMIT),   // 1: upper limit
             createOctaves(random, O_BLEND),   // 2: blend weight
@@ -35,10 +34,10 @@ public final class BetaTerrainNoise {
         };
     }
 
-    private static ImprovedNoise[] createOctaves(RandomSource random, int count) {
-        ImprovedNoise[] arr = new ImprovedNoise[count];
+    private static LegacyPerlinNoise[] createOctaves(RandomSource random, int count) {
+        LegacyPerlinNoise[] arr = new LegacyPerlinNoise[count];
         for (int i = 0; i < count; i++) {
-            arr[i] = new ImprovedNoise(random);
+            arr[i] = new LegacyPerlinNoise(random);
         }
         return arr;
     }
@@ -76,8 +75,8 @@ public final class BetaTerrainNoise {
 
         double sum = 0.0;
         double freq = 1.0;
-        for (ImprovedNoise noise : this.octaves[channel]) {
-            sum += noise.noise(x * fx * freq, y * fy * freq, z * fz * freq) / freq;
+        for (LegacyPerlinNoise noise : this.octaves[channel]) {
+            sum += noise.generateNoise(x * fx * freq, y * fy * freq, z * fz * freq) / freq;
             freq /= 2.0;
         }
         return sum;
