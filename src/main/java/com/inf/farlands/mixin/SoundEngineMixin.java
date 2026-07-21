@@ -1,32 +1,30 @@
 package com.inf.farlands.mixin;
 
-import com.mojang.blaze3d.audio.Listener;
+import net.minecraft.client.Camera;
 import net.minecraft.client.resources.sounds.TickableSoundInstance;
 import net.minecraft.client.sounds.SoundEngine;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Makes sound source positions listener-relative before they reach OpenAL.
  * <p>
- * Without this, OpenAL receives absolute world coordinates as float values.
- * Beyond ~268M, float's 23-bit mantissa cannot distinguish adjacent sound
- * sources (spacing ≥32 blocks), causing all audio to go silent.
- * <p>
- * The fix subtracts the listener position <i>before</i> the double→float
- * cast inside {@code Channel.setSelfPosition}, and sets
- * {@code AL_SOURCE_RELATIVE = true} so OpenAL interprets the result as
- * a listener-relative offset.
+ * Combines with {@link ListenerMixin} (which moves the OpenAL listener
+ * to the origin).  Sources are shifted by the camera position, keeping
+ * all coordinates within audible range where float precision is adequate.
+ * The original {@code isRelative()} flag is left untouched so OpenAL
+ * spatialisation still applies listener orientation correctly.
  */
 @Mixin(SoundEngine.class)
 public abstract class SoundEngineMixin {
 
-    @Shadow
-    private Listener listener;
+    @Unique
+    private Vec3 cachedListenerPos = Vec3.ZERO;
 
     @Unique
     private boolean playSoundWasRelative;
@@ -34,9 +32,14 @@ public abstract class SoundEngineMixin {
     @Unique
     private boolean tickSoundWasRelative;
 
+    @Inject(method = "updateSource", at = @At("HEAD"))
+    private void captureListenerPosition(Camera renderInfo, CallbackInfo ci) {
+        this.cachedListenerPos = renderInfo.getPosition();
+    }
+
     @Unique
     private Vec3 makeRelative(Vec3 absolute) {
-        return absolute.subtract(this.listener.getTransform().position());
+        return absolute.subtract(this.cachedListenerPos);
     }
 
     // ---- play() ----
@@ -51,7 +54,7 @@ public abstract class SoundEngineMixin {
     )
     private boolean capturePlayFlag(boolean flag) {
         this.playSoundWasRelative = flag;
-        return true;
+        return flag;
     }
 
     @ModifyVariable(
