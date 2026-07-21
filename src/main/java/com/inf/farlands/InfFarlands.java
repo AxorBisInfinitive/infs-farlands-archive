@@ -2,6 +2,7 @@ package com.inf.farlands;
 
 
 import com.inf.farlands.network.FarLandsSectionBlocksUpdatePacket;
+import com.inf.farlands.terrain.BetaTerrain;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 
@@ -47,7 +48,10 @@ public class InfFarlands {
     }
 
     private void onServerTick(ServerTickEvent.Post event) {
-        if (++tickCounter % TRIM_INTERVAL == 0) HashUtil.trimLookups();
+        if (++tickCounter == 1) {
+            BetaTerrain.initialize(event.getServer().overworld().getSeed());
+        }
+        if (tickCounter % TRIM_INTERVAL == 0) HashUtil.trimLookups();
     }
 
     private void onClientTick(ClientTickEvent.Post event) {

@@ -1,6 +1,7 @@
 package com.inf.farlands.mixin;
 
 import com.inf.farlands.FarLandsConstants;
+import com.inf.farlands.terrain.BetaTerrain;
 import net.minecraft.core.Holder;
 import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.world.level.ChunkPos;
@@ -13,12 +14,20 @@ import net.minecraft.world.level.levelgen.LegacyRandomSource;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(NoiseBasedChunkGenerator.class)
 public class NoiseBasedChunkGeneratorMixin {
 
     @Shadow
     private net.minecraft.core.Holder<net.minecraft.world.level.levelgen.NoiseGeneratorSettings> settings;
+
+    @Inject(method = "doFill", at = @At("HEAD"))
+    private void initBetaTerrain(CallbackInfo ci) {
+        BetaTerrain.ensureInitialized();
+    }
 
     @Overwrite
     public void spawnOriginalMobs(WorldGenRegion level) {
