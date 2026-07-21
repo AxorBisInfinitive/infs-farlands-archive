@@ -46,8 +46,6 @@
     "SnifferSoundInstanceMixin",
     "VoxelShapeMixin",
     "NoiseChunkMixin",
-    "ViewAreaMixin",
-    "SectionOcclusionGraphMixin",
     "LevelRendererAccessor",
     "ViewAreaAccessor",
     "CompiledSectionAccessor"
