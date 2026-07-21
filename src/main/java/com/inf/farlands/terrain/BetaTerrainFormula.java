@@ -1,5 +1,8 @@
 package com.inf.farlands.terrain;
 
+import com.mojang.logging.LogUtils;
+import org.slf4j.Logger;
+
 /**
  * Translates beta 1.7.3 {@code ChunkProviderGenerate.func_4061_a}
  * into a per-block density function.
@@ -12,6 +15,9 @@ package com.inf.farlands.terrain;
  * original coefficients produce the same density field.
  */
 public final class BetaTerrainFormula {
+
+    private static final Logger LOGGER = LogUtils.getLogger();
+    private static int diagCount;
 
     /** 4 blocks per horizontal cell in beta. */
     private static final double CELL_H = 4.0;
@@ -52,6 +58,13 @@ public final class BetaTerrainFormula {
         bias /= tFactor;
         if (cy < yMidCell) bias *= 4.0;
 
+        if (++diagCount % 2000 == 1) {
+            LOGGER.info("[FarLands] density #{} x={} y={} z={} lower={} upper={} blend={} height={} bias={} density={}",
+                diagCount, blockX, blockY, blockZ,
+                String.format("%.4f", lower), String.format("%.4f", upper),
+                String.format("%.4f", blend), String.format("%.6f", height),
+                String.format("%.4f", bias), String.format("%.4f", height - bias));
+        }
         return height - bias;
     }
 
