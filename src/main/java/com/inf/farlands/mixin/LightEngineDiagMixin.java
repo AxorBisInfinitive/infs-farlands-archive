@@ -16,11 +16,11 @@ public class LightEngineDiagMixin {
     private static final Logger LOG = LogUtils.getLogger();
 
     @Inject(method = "lightOnInSection", at = @At("RETURN"))
-    private void logLightCheck(long packed, CallbackInfoReturnable<Boolean> cir) {
-        int sx = SectionPos.x(packed);
+    private void logLightCheck(SectionPos pos, CallbackInfoReturnable<Boolean> cir) {
+        int sx = pos.x();
         if (sx < -1000 || sx > 1000000) {
             LOG.info("[FarLands] lightOnInSection({},{},{}) -> {}",
-                sx, SectionPos.y(packed), SectionPos.z(packed), cir.getReturnValue());
+                sx, pos.y(), pos.z(), cir.getReturnValue());
         }
     }
 }
