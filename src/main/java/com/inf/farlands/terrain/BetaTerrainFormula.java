@@ -22,7 +22,7 @@ public final class BetaTerrainFormula {
         double blend = noise.sample(2, x, y, z) / 10.0 + 1.0;
         blend = clamp(blend / 2.0, 0.0, 1.0);
 
-        double height = lerp(lower, upper, blend) / 512.0;
+        double height = lerp(lower, upper, blend) * 10.0;
 
         double temp = noise.sample(3, x, 0.0, z);
         double hum  = noise.sample(4, x, 0.0, z);
@@ -32,7 +32,7 @@ public final class BetaTerrainFormula {
         hSea = adjustHumiditySeaLevel(hSea);
         double yMid = MID_Y + hSea * 4.0;
 
-        double bias = (y - yMid) * 12.0;
+        double bias = (y - yMid) * 0.5;
         if (tFactor < 1.0E-7) tFactor = 1.0E-7;
         bias /= tFactor;
         if (y < yMid) bias *= 4.0;
