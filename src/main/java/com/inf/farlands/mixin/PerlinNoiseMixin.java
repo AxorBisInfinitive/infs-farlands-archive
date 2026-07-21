@@ -8,34 +8,22 @@ import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(PerlinNoise.class)
 public class PerlinNoiseMixin {
 
-    @Shadow
-    @Final
-    private ImprovedNoise[] noiseLevels;
+    @Shadow @Final private ImprovedNoise[] noiseLevels;
+    @Shadow @Final private DoubleList amplitudes;
+    @Shadow private double lowestFreqInputFactor;
+    @Shadow private double lowestFreqValueFactor;
 
-    @Shadow
-    @Final
-    private DoubleList amplitudes;
+    /** Set by ClimateSamplerMixin during biome queries. */
+    public static final ThreadLocal<Boolean> IN_BIOME_QUERY = ThreadLocal.withInitial(() -> false);
 
-    @Shadow
-    private double lowestFreqInputFactor;
-
-    @Shadow
-    private double lowestFreqValueFactor;
-
-    /**
-     * 3-parameter getValue: no wrapping, configurable octave acceleration.
-     */
     @Overwrite
     public double getValue(double x, double y, double z) {
         double sum = 0.0;
-        if (!Config.enableFarLands) {
+        if (!Config.enableFarLands || IN_BIOME_QUERY.get()) {
             double fi = this.lowestFreqInputFactor;
             double fv = this.lowestFreqValueFactor;
             for (int i = 0; i < this.noiseLevels.length; i++) {
@@ -69,7 +57,7 @@ public class PerlinNoiseMixin {
 
     @Overwrite
     public double getValue(double x, double y, double z, double yScale, double yMax, boolean useFixedY) {
-        if (!Config.enableFarLands) {
+        if (!Config.enableFarLands || IN_BIOME_QUERY.get()) {
             double fi = this.lowestFreqInputFactor;
             double fv = this.lowestFreqValueFactor;
             double sum = 0.0;
@@ -107,10 +95,5 @@ public class PerlinNoiseMixin {
             valueFactor /= 2.0;
         }
         return sum;
-    }
-
-    @Inject(method = "wrap", at = @At("TAIL"), cancellable = true)
-    private static void undoFarlandsPatch(double value, CallbackInfoReturnable<Double> cir) {
-        if (Config.enableFarLands) cir.setReturnValue(value);
     }
 }
