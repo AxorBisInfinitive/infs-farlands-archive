@@ -1,9 +1,11 @@
 package com.inf.farlands.mixin;
 
+import com.mojang.logging.LogUtils;
 import net.minecraft.client.Camera;
 import net.minecraft.client.resources.sounds.TickableSoundInstance;
 import net.minecraft.client.sounds.SoundEngine;
 import net.minecraft.world.phys.Vec3;
+import org.slf4j.Logger;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -24,6 +26,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class SoundEngineMixin {
 
     @Unique
+    private static final Logger LOGGER = LogUtils.getLogger();
+
+    @Unique
     private Vec3 cachedListenerPos = Vec3.ZERO;
 
     @Unique
@@ -31,6 +36,12 @@ public abstract class SoundEngineMixin {
 
     @Unique
     private boolean tickSoundWasRelative;
+
+    @Unique
+    private int tickCaptureCount;
+
+    @Unique
+    private int tickModifyCount;
 
     @Inject(method = "updateSource", at = @At("HEAD"))
     private void captureListenerPosition(Camera renderInfo, CallbackInfo ci) {
@@ -84,6 +95,10 @@ public abstract class SoundEngineMixin {
     )
     private TickableSoundInstance captureTickFlag(TickableSoundInstance tsi) {
         this.tickSoundWasRelative = tsi.isRelative();
+        if (++this.tickCaptureCount % 200 == 1) {
+            LOGGER.info("[FarLands] tickNonPaused captureTickFlag #{}, relative={}, class={}",
+                this.tickCaptureCount, this.tickSoundWasRelative, tsi.getClass().getSimpleName());
+        }
         return tsi;
     }
 
@@ -96,6 +111,10 @@ public abstract class SoundEngineMixin {
         )
     )
     private Vec3 makeTickRelative(Vec3 original) {
+        this.tickModifyCount++;
+        if (this.tickModifyCount % 200 == 1) {
+            LOGGER.info("[FarLands] tickNonPaused makeTickRelative #{}", this.tickModifyCount);
+        }
         if (this.tickSoundWasRelative) {
             return original;
         }
