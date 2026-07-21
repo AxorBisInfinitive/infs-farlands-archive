@@ -39,7 +39,9 @@
     "NaturalSpawnerMixin",
     "ClimateSamplerMixin",
     "ListenerMixin",
-    "SoundEngineMixin"
+    "SoundEngineMixin",
+    "ServerLevelMixin",
+    "PlayerListMixin"
   ],
   "injectors": {
     "defaultRequire": 1
