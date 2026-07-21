@@ -14,6 +14,9 @@ public final class BetaTerrainFormula {
     private static final double MID_Y_CELL = MID_Y / CELL_V;
     private static final double heightScale = 256.0 / 65536.0;
 
+    private static int callCounter = 0;
+    private static final int LOG_INTERVAL = 2000;
+
     private BetaTerrainFormula() {}
 
     public static double density(int blockX, int blockY, int blockZ,
@@ -44,6 +47,12 @@ public final class BetaTerrainFormula {
         double bias = (cy - yMidCell) * 12.0;
         bias /= tFactor;
         if (cy < yMidCell) bias *= 4.0;
+
+        if (++callCounter % LOG_INTERVAL == 0) {
+            double rawOctave0 = noise.sampleRawInput(0, cx, cy, cz);
+            System.out.printf("[BetaTerrainFormula] block=(%d,%d,%d) cell=(%.1f,%.1f,%.1f) lower=%.1f upper=%.1f height=%.1f bias=%.1f density=%.1f oct0input=%.0f%n",
+                blockX, blockY, blockZ, cx, cy, cz, lower, upper, height, bias, height - bias, rawOctave0);
+        }
 
         return height - bias;
     }

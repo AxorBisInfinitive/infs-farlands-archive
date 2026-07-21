@@ -81,4 +81,16 @@ public final class BetaTerrainNoise {
         }
         return sum;
     }
+
+    /** Returns the raw input fed to octave 0's generateNoise, for overflow diagnostics. */
+    public double sampleRawInput(int channel, double x, double y, double z) {
+        double fx, fy, fz;
+        switch (channel) {
+            case 2: fy = FREQ_XZ / 160.0; fx = FREQ_XZ / 80.0; fz = FREQ_XZ / 80.0; break;
+            case 3: fy = 0.0; fx = 1.121; fz = 1.121; break;
+            case 4: fy = 0.0; fx = 200.0; fz = 200.0; break;
+            default: fy = FREQ_XZ; fx = FREQ_XZ; fz = FREQ_XZ; break;
+        }
+        return x * fx;  // octave 0 freq=1.0, input = x * fx
+    }
 }
