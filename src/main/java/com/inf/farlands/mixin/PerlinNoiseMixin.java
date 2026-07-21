@@ -17,13 +17,10 @@ public class PerlinNoiseMixin {
     @Shadow private double lowestFreqInputFactor;
     @Shadow private double lowestFreqValueFactor;
 
-    /** Set by ClimateSamplerMixin during biome queries. */
-    public static final ThreadLocal<Boolean> IN_BIOME_QUERY = ThreadLocal.withInitial(() -> false);
-
     @Overwrite
     public double getValue(double x, double y, double z) {
         double sum = 0.0;
-        if (!Config.enableFarLands || IN_BIOME_QUERY.get()) {
+        if (!Config.enableFarLands || BiomeNoiseFlag.IN_BIOME_QUERY.get()) {
             double fi = this.lowestFreqInputFactor;
             double fv = this.lowestFreqValueFactor;
             for (int i = 0; i < this.noiseLevels.length; i++) {
@@ -57,7 +54,7 @@ public class PerlinNoiseMixin {
 
     @Overwrite
     public double getValue(double x, double y, double z, double yScale, double yMax, boolean useFixedY) {
-        if (!Config.enableFarLands || IN_BIOME_QUERY.get()) {
+        if (!Config.enableFarLands || BiomeNoiseFlag.IN_BIOME_QUERY.get()) {
             double fi = this.lowestFreqInputFactor;
             double fv = this.lowestFreqValueFactor;
             double sum = 0.0;

@@ -16,11 +16,11 @@ public class ClimateSamplerMixin {
 
     @Inject(method = "sample", at = @At("HEAD"))
     private void beforeSample(int x, int y, int z, CallbackInfoReturnable<Climate.TargetPoint> cir) {
-        PerlinNoiseMixin.IN_BIOME_QUERY.set(true);
+        BiomeNoiseFlag.IN_BIOME_QUERY.set(true);
     }
 
     @Inject(method = "sample", at = @At("RETURN"))
     private void afterSample(int x, int y, int z, CallbackInfoReturnable<Climate.TargetPoint> cir) {
-        PerlinNoiseMixin.IN_BIOME_QUERY.set(false);
+        BiomeNoiseFlag.IN_BIOME_QUERY.set(false);
     }
 }
