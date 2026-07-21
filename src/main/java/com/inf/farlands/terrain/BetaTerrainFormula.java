@@ -6,36 +6,51 @@ package com.inf.farlands.terrain;
  * <p>
  * Positive density → stone, negative → air.
  * Y &lt; 0 is reserved for vanilla cave generation.
+ * <p>
+ * Coordinates are converted from block space to beta cell space
+ * (4 blocks/cell horizontally, 8 blocks/cell vertically) so the
+ * original coefficients produce the same density field.
  */
 public final class BetaTerrainFormula {
 
+    /** 4 blocks per horizontal cell in beta. */
+    private static final double CELL_H = 4.0;
+    /** 8 blocks per vertical cell in beta. */
+    private static final double CELL_V = 8.0;
+    /** Sea-level Y in block coordinates. */
     private static final double MID_Y = 64.0;
+    /** Sea-level Y in cell coordinates. */
+    private static final double MID_Y_CELL = MID_Y / CELL_V;
 
     private BetaTerrainFormula() {}
 
     /**
      * @return positive = solid, negative = air
      */
-    public static double density(int x, int y, int z, BetaTerrainNoise noise) {
-        double lower = noise.sample(0, x, y, z);
-        double upper = noise.sample(1, x, y, z);
-        double blend = noise.sample(2, x, y, z) / 10.0 + 1.0;
+    public static double density(int blockX, int blockY, int blockZ, BetaTerrainNoise noise) {
+        double cx = blockX / CELL_H;
+        double cy = blockY / CELL_V;
+        double cz = blockZ / CELL_H;
+
+        double lower = noise.sample(0, cx, cy, cz);
+        double upper = noise.sample(1, cx, cy, cz);
+        double blend = noise.sample(2, cx, cy, cz) / 10.0 + 1.0;
         blend = clamp(blend / 2.0, 0.0, 1.0);
 
-        double height = lerp(lower, upper, blend) * 10.0;
+        double height = lerp(lower, upper, blend) / 512.0;
 
-        double temp = noise.sample(3, x, 0.0, z);
-        double hum  = noise.sample(4, x, 0.0, z);
+        double temp = noise.sample(3, blockX, 0.0, blockZ);
+        double hum  = noise.sample(4, blockX, 0.0, blockZ);
 
         double tFactor = clamp((temp + 256.0) / 512.0, 0.0, 1.0);
         double hSea = hum / 8000.0;
         hSea = adjustHumiditySeaLevel(hSea);
-        double yMid = MID_Y + hSea * 4.0;
+        double yMidCell = MID_Y_CELL + hSea * 4.0 / CELL_V;
 
-        double bias = (y - yMid) * 0.5;
+        double bias = (cy - yMidCell) * 12.0;
         if (tFactor < 1.0E-7) tFactor = 1.0E-7;
         bias /= tFactor;
-        if (y < yMid) bias *= 4.0;
+        if (cy < yMidCell) bias *= 4.0;
 
         return height - bias;
     }
