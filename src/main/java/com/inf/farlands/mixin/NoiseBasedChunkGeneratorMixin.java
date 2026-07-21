@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(NoiseBasedChunkGenerator.class)
 public class NoiseBasedChunkGeneratorMixin {
@@ -25,7 +25,7 @@ public class NoiseBasedChunkGeneratorMixin {
     private net.minecraft.core.Holder<net.minecraft.world.level.levelgen.NoiseGeneratorSettings> settings;
 
     @Inject(method = "doFill", at = @At("HEAD"))
-    private void initBetaTerrain(CallbackInfo ci) {
+    private void initBetaTerrain(CallbackInfoReturnable<ChunkAccess> cir) {
         BetaTerrain.ensureInitialized();
     }
 
