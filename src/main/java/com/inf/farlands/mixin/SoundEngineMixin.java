@@ -95,7 +95,7 @@ public abstract class SoundEngineMixin {
     )
     private TickableSoundInstance captureTickFlag(TickableSoundInstance tsi) {
         this.tickSoundWasRelative = tsi.isRelative();
-        if (++this.tickCaptureCount % 200 == 1) {
+        if (++this.tickCaptureCount % 20 == 1) {
             LOGGER.info("[FarLands] tickNonPaused captureTickFlag #{}, relative={}, class={}",
                 this.tickCaptureCount, this.tickSoundWasRelative, tsi.getClass().getSimpleName());
         }
@@ -112,7 +112,7 @@ public abstract class SoundEngineMixin {
     )
     private Vec3 makeTickRelative(Vec3 original) {
         this.tickModifyCount++;
-        if (this.tickModifyCount % 200 == 1) {
+        if (this.tickModifyCount % 20 == 1) {
             LOGGER.info("[FarLands] tickNonPaused makeTickRelative #{}", this.tickModifyCount);
         }
         if (this.tickSoundWasRelative) {
