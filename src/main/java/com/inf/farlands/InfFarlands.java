@@ -23,8 +23,12 @@ public class InfFarlands {
 
     public static final String MODID = "inf_farlands";
 
-    private int tickCounter = 0;
+    private static volatile int tickCounter = 0;
     private static final int TRIM_INTERVAL = 200;
+
+    public static long getServerTickCount() {
+        return tickCounter;
+    }
 
     public InfFarlands(IEventBus modBus, ModContainer container) {
         container.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
@@ -54,10 +58,10 @@ public class InfFarlands {
     }
 
     private void onServerTick(ServerTickEvent.Post event) {
-        if (++tickCounter % TRIM_INTERVAL == 0) HashUtil.trimLookups();
+        if (++tickCounter % TRIM_INTERVAL == 0) HashUtil.trimLookups(tickCounter);
     }
 
     private void onClientTick(ClientTickEvent.Post event) {
-        if (tickCounter % TRIM_INTERVAL == 0) HashUtil.trimLookups();
+        if (++tickCounter % TRIM_INTERVAL == 0) HashUtil.trimLookups(tickCounter);
     }
 }
