@@ -12,10 +12,9 @@ public class BetaDensityFunction implements DensityFunction.SimpleFunction {
     private static final double MIN = -2000.0;
     private static final double MAX = 2000.0;
 
-    // Cache the 8 corner densities for the current cell.
-    // CacheAllInCell calls compute() 128 times per cell with the same
-    // cellX0/cy0/cz0 — we compute corners once and interpolate 128 times.
-    private long cachedCellKey = Long.MIN_VALUE;
+    private int cachedCx = Integer.MIN_VALUE;
+    private int cachedCy;
+    private int cachedCz;
     private final double[] cachedCorners = new double[8];
     private double cachedTemp, cachedHum;
 
@@ -32,10 +31,10 @@ public class BetaDensityFunction implements DensityFunction.SimpleFunction {
         int cy0 = Math.floorDiv(y, 8);
         int cz0 = Math.floorDiv(z, 4);
 
-        long cellKey = ((long)cx0 << 42) | ((long)cy0 << 21) | (long)cz0;
-
-        if (cellKey != cachedCellKey) {
-            cachedCellKey = cellKey;
+        if (cx0 != cachedCx || cy0 != cachedCy || cz0 != cachedCz) {
+            cachedCx = cx0;
+            cachedCy = cy0;
+            cachedCz = cz0;
 
             ChunkAccess chunk = BetaTerrain.getCurrentChunk();
             if (chunk != null) {
