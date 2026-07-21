@@ -39,7 +39,8 @@
     "NaturalSpawnerMixin",
     "ClimateSamplerMixin",
     "ChunkPacketDiagMixin",
-    "RenderChunkInitDiagMixin"
+    "RenderChunkInitDiagMixin",
+    "LightEngineDiagMixin"
   ],
   "injectors": {
     "defaultRequire": 1
