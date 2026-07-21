@@ -40,7 +40,8 @@
     "ClimateSamplerMixin",
     "ListenerMixin",
     "SoundEngineMixin",
-    "ServerLevelMixin"
+    "ServerLevelMixin",
+    "EntityBoundSoundInstanceMixin"
   ],
   "injectors": {
     "defaultRequire": 1
