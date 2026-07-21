@@ -40,7 +40,12 @@
     "ClimateSamplerMixin",
     "ListenerMixin",
     "SoundEngineMixin",
-    "EntityBoundSoundInstanceMixin"
+    "EntityBoundSoundInstanceMixin",
+    "BeeSoundInstanceMixin",
+    "MinecartSoundInstanceMixin",
+    "ElytraOnPlayerSoundInstanceMixin",
+    "GuardianAttackSoundInstanceMixin",
+    "SnifferSoundInstanceMixin"
   ],
   "injectors": {
     "defaultRequire": 1
