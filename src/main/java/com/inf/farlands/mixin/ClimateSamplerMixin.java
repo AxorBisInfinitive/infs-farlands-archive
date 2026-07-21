@@ -1,5 +1,6 @@
 package com.inf.farlands.mixin;
 
+import com.inf.farlands.BiomeNoiseFlag;
 import net.minecraft.world.level.biome.Climate;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
