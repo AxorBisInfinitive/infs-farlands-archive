@@ -2,6 +2,7 @@ package com.inf.farlands.mixin;
 
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.Camera;
+import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.resources.sounds.TickableSoundInstance;
 import net.minecraft.client.sounds.SoundEngine;
 import net.minecraft.world.phys.Vec3;
@@ -38,6 +39,9 @@ public abstract class SoundEngineMixin {
     private boolean tickSoundWasRelative;
 
     @Unique
+    private int playDiagCount;
+
+    @Unique
     private int tickCaptureCount;
 
     @Unique
@@ -54,6 +58,22 @@ public abstract class SoundEngineMixin {
     }
 
     // ---- play() ----
+
+    @ModifyVariable(
+        method = "play",
+        at = @At(
+            value = "INVOKE",
+            target = "Lcom/mojang/blaze3d/audio/Listener;getGain()F"
+        ),
+        ordinal = 0
+    )
+    private SoundInstance diagPlayClass(SoundInstance si) {
+        if (++this.playDiagCount % 20 == 1) {
+            LOGGER.info("[FarLands] play #{}, relative={}, class={}",
+                this.playDiagCount, si.isRelative(), si.getClass().getSimpleName());
+        }
+        return si;
+    }
 
     @ModifyVariable(
         method = "play",
