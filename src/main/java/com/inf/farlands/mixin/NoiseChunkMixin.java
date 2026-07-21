@@ -3,30 +3,38 @@ package com.inf.farlands.mixin;
 import com.inf.farlands.Config;
 import com.inf.farlands.terrain.BetaTerrain;
 import com.inf.farlands.terrain.BetaTerrainFormula;
-import com.inf.farlands.terrain.BetaTerrainNoise;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.DensityFunction;
+import net.minecraft.world.level.levelgen.material.MaterialRuleList;
 import net.minecraft.world.level.levelgen.NoiseChunk;
 import net.minecraft.world.level.material.FluidState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.spongepowered.asm.mixin.injection.Redirect;
 
 @Mixin(NoiseChunk.class)
 public abstract class NoiseChunkMixin {
 
-    @ModifyVariable(method = "getInterpolatedState", at = @At("TAIL"))
-    private BlockState overrideBeta(BlockState original) {
+    @Redirect(
+        method = "getInterpolatedState",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/world/level/levelgen/material/MaterialRuleList;calculate(Lnet/minecraft/world/level/levelgen/DensityFunction$FunctionContext;)Lnet/minecraft/world/level/block/state/BlockState;"
+        )
+    )
+    private BlockState overrideBeta(MaterialRuleList rule, DensityFunction.FunctionContext context) {
+        BlockState original = rule.calculate(context);
         if (!Config.betaTerrain) return original;
-        BetaTerrainNoise noise = BetaTerrain.get();
-        if (noise == null) return original;
+        if (BetaTerrain.get() == null) return original;
 
-        int y = ((NoiseChunk) (Object) this).blockY();
+        NoiseChunk nc = (NoiseChunk) context;
+        int y = nc.blockY();
         if (y < 0) return original;
 
-        int x = ((NoiseChunk) (Object) this).blockX();
-        int z = ((NoiseChunk) (Object) this).blockZ();
-        double d = BetaTerrainFormula.density(x, y, z, noise);
+        int x = nc.blockX();
+        int z = nc.blockZ();
+        double d = BetaTerrainFormula.density(x, y, z, BetaTerrain.get());
 
         if (d > 0.0) return Blocks.STONE.defaultBlockState();
 
