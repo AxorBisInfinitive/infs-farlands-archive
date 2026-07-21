@@ -26,7 +26,7 @@ public abstract class SectionOcclusionGraphMixin {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final int LOG_Y_MIN = 128;
     private static final int LOG_Y_MAX = 207;
-    private static final int FRUSTUM_LOG_INTERVAL = 200;
+    private static final int FRUSTUM_LOG_INTERVAL = 20;
 
     @Shadow
     @Nullable
