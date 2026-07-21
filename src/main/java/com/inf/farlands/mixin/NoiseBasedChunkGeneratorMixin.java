@@ -28,7 +28,7 @@ public class NoiseBasedChunkGeneratorMixin {
 
     @Inject(method = "doFill", at = @At("HEAD"))
     private void captureChunk(Blender blender, StructureManager sm, RandomState rs, ChunkAccess chunk, int minCellY, int cellCountY, CallbackInfoReturnable<ChunkAccess> cir) {
-        NoiseChunkMixin.CURRENT_CHUNK.set(chunk);
+        NoiseChunkMixin.setCurrentChunk(chunk);
     }
 
     @Overwrite

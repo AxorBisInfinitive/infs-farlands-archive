@@ -18,7 +18,10 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 public abstract class NoiseChunkMixin {
 
     @Unique
-    public static final ThreadLocal<ChunkAccess> CURRENT_CHUNK = new ThreadLocal<>();
+    private static final ThreadLocal<ChunkAccess> CURRENT_CHUNK = new ThreadLocal<>();
+
+    public static ChunkAccess getCurrentChunk() { return CURRENT_CHUNK.get(); }
+    public static void setCurrentChunk(ChunkAccess c) { CURRENT_CHUNK.set(c); }
 
     @Shadow
     protected abstract DensityFunction wrap(DensityFunction df);

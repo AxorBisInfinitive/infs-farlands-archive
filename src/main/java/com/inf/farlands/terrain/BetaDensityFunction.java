@@ -23,7 +23,7 @@ public class BetaDensityFunction implements DensityFunction.SimpleFunction {
         int z = context.blockZ();
 
         double temp = 0.5, hum = 0.5;
-        ChunkAccess chunk = NoiseChunkMixin.CURRENT_CHUNK.get();
+        ChunkAccess chunk = NoiseChunkMixin.getCurrentChunk();
         if (chunk != null) {
             Holder<Biome> holder = chunk.getNoiseBiome(
                 QuartPos.fromBlock(x), QuartPos.fromBlock(y), QuartPos.fromBlock(z));
