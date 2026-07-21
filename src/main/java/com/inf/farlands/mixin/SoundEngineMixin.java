@@ -1,7 +1,6 @@
 package com.inf.farlands.mixin;
 
 import com.mojang.blaze3d.audio.Listener;
-import com.mojang.blaze3d.audio.ListenerTransform;
 import net.minecraft.client.resources.sounds.TickableSoundInstance;
 import net.minecraft.client.sounds.SoundEngine;
 import net.minecraft.world.phys.Vec3;
@@ -14,12 +13,14 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 /**
  * Makes sound source positions listener-relative before they reach OpenAL.
  * <p>
- * Sources are shifted by the original listener position, and the listener is
- * moved to the origin via {@link ListenerMixin}.  OpenAL receives all
- * coordinates within audible range, keeping float precision adequate.
+ * Without this, OpenAL receives absolute world coordinates as float values.
+ * Beyond ~268M, float's 23-bit mantissa cannot distinguish adjacent sound
+ * sources (spacing ≥32 blocks), causing all audio to go silent.
  * <p>
- * The original {@code isRelative()} flag is left untouched so OpenAL
- * spatialisation (orientation-aware panning) still works correctly.
+ * The fix subtracts the listener position <i>before</i> the double→float
+ * cast inside {@code Channel.setSelfPosition}, and sets
+ * {@code AL_SOURCE_RELATIVE = true} so OpenAL interprets the result as
+ * a listener-relative offset.
  */
 @Mixin(SoundEngine.class)
 public abstract class SoundEngineMixin {
@@ -50,7 +51,7 @@ public abstract class SoundEngineMixin {
     )
     private boolean capturePlayFlag(boolean flag) {
         this.playSoundWasRelative = flag;
-        return flag;
+        return true;
     }
 
     @ModifyVariable(
