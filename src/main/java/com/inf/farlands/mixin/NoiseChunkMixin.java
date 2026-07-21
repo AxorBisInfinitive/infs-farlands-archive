@@ -2,6 +2,7 @@ package com.inf.farlands.mixin;
 
 import com.inf.farlands.Config;
 import com.inf.farlands.terrain.BetaDensityFunction;
+import com.inf.farlands.terrain.BetaTerrainFormula;
 import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.levelgen.NoiseChunk;
 import net.minecraft.world.level.levelgen.NoiseRouter;
@@ -34,6 +35,6 @@ public abstract class NoiseChunkMixin {
 
     @Inject(method = "<init>", at = @At("TAIL"))
     private void captureHeight(NoiseSettings noiseSettings, CallbackInfo ci) {
-        BetaDensityFunction.worldHeight = noiseSettings.height();
+        BetaTerrainFormula.setHeightScale(noiseSettings.height());
     }
 }

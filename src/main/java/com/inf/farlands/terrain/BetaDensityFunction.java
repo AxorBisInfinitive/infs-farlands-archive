@@ -12,8 +12,6 @@ public class BetaDensityFunction implements DensityFunction.SimpleFunction {
     private static final double MIN = -2000.0;
     private static final double MAX = 2000.0;
 
-    public static double worldHeight = 384.0;
-
     @Override
     public double compute(FunctionContext context) {
         BetaTerrainNoise noise = BetaTerrain.get();
@@ -36,7 +34,7 @@ public class BetaDensityFunction implements DensityFunction.SimpleFunction {
             }
         }
 
-        return BetaTerrainFormula.density(x, y, z, noise, temp, hum, worldHeight);
+        return BetaTerrainFormula.density(x, y, z, noise, temp, hum);
     }
 
     @Override

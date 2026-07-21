@@ -12,18 +12,16 @@ public final class BetaTerrainFormula {
     private static final double CELL_V = 8.0;
     private static final double MID_Y = 64.0;
     private static final double MID_Y_CELL = MID_Y / CELL_V;
-    /** Beta world height, used to scale the formula to other heights. */
-    private static final double BETA_HEIGHT = 128.0;
+    /** Precomputed: = worldHeight / 65536. */
+    static double heightScale = 384.0 / 65536.0;
+
+    public static void setHeightScale(double h) { heightScale = h / 65536.0; }
 
     private BetaTerrainFormula() {}
 
-    /**
-     * @param worldHeight the world's total vertical block count (e.g. 384 for 1.21.1)
-     */
     public static double density(int blockX, int blockY, int blockZ,
                                   BetaTerrainNoise noise,
-                                  double temperature, double humidity,
-                                  double worldHeight) {
+                                  double temperature, double humidity) {
         double cx = blockX / CELL_H;
         double cy = blockY / CELL_V;
         double cz = blockZ / CELL_H;
@@ -33,7 +31,8 @@ public final class BetaTerrainFormula {
         double blend  = noise.sample(2, cx, cy, cz) / 10.0 + 1.0;
         blend = clamp(blend / 2.0, 0.0, 1.0);
 
-        double height = lerp(lower, upper, blend) / 512.0 * (worldHeight / BETA_HEIGHT);
+        // noise / 512 * (worldHeight / 128) = noise * (worldHeight / 65536)
+        double height = lerp(lower, upper, blend) * heightScale;
 
         double tFactor = 1.0 - humidity * temperature;
         tFactor = tFactor * tFactor;
