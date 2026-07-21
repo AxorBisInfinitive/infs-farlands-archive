@@ -24,7 +24,6 @@ public abstract class NoiseChunkMixin {
     )
     private BlockState overrideBeta(NoiseChunk.BlockStateFiller rule, DensityFunction.FunctionContext context) {
         BlockState original = rule.calculate(context);
-        if (original == null) return null;
         if (!Config.betaTerrain) return original;
         if (BetaTerrain.get() == null) return original;
 
@@ -37,6 +36,7 @@ public abstract class NoiseChunkMixin {
         double d = BetaTerrainFormula.density(x, y, z, BetaTerrain.get());
 
         if (d > 0.0) return Blocks.STONE.defaultBlockState();
+        if (original == null) return Blocks.AIR.defaultBlockState();
 
         FluidState fluid = original.getFluidState();
         return fluid.isEmpty()
