@@ -1,10 +1,8 @@
 package com.inf.farlands.mixin;
 
-import com.mojang.logging.LogUtils;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
-import org.slf4j.Logger;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -22,9 +20,7 @@ public class ClientPacketListenerMixin {
         int z = pos.getZ();
         if (x >= Integer.MAX_VALUE - 1 || x <= Integer.MIN_VALUE + 1 ||
             z >= Integer.MAX_VALUE - 1 || z <= Integer.MIN_VALUE + 1) {
-            LOGGER.warn("[FarLands] Skipping block update at edge: ({},{},{})", x, pos.getY(), z);
             ci.cancel();
-            return;
         }
     }
 }
