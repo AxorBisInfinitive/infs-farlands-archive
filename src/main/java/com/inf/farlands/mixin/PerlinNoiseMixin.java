@@ -35,11 +35,34 @@ public class PerlinNoiseMixin {
     @Overwrite
     public double getValue(double x, double y, double z) {
         double sum = 0.0;
+        if (!Config.enableFarLands) {
+            // Vanilla behaviour with wrapping
+            double fi = this.lowestFreqInputFactor;
+            double fv = this.lowestFreqValueFactor;
+            for (int i = 0; i < this.noiseLevels.length; i++) {
+                ImprovedNoise n = this.noiseLevels[i];
+                if (n != null) {
+                    sum +=
+                        this.amplitudes.getDouble(i) *
+                        fv *
+                        n.noise(
+                            PerlinNoise.wrap(x * fi),
+                            PerlinNoise.wrap(y * fi),
+                            PerlinNoise.wrap(z * fi),
+                            0.0,
+                            0.0
+                        );
+                }
+                fi *= 2.0;
+                fv /= 2.0;
+            }
+            return sum;
+        }
+
         double inputFactor = this.lowestFreqInputFactor;
         double valueFactor = this.lowestFreqValueFactor;
         int threshold = Config.octaveAccelThreshold;
         double multiplier = Config.accelMultiplier;
-        boolean farLands = Config.enableFarLands && this.noiseLevels.length >= threshold;
 
         for (int i = 0; i < this.noiseLevels.length; i++) {
             ImprovedNoise noise = this.noiseLevels[i];
@@ -48,14 +71,14 @@ public class PerlinNoiseMixin {
                     this.amplitudes.getDouble(i) *
                     valueFactor *
                     noise.noise(
-                        farLands ? x * inputFactor : PerlinNoise.wrap(x * inputFactor),
-                        farLands ? y * inputFactor : PerlinNoise.wrap(y * inputFactor),
-                        farLands ? z * inputFactor : PerlinNoise.wrap(z * inputFactor),
+                        x * inputFactor,
+                        y * inputFactor,
+                        z * inputFactor,
                         0.0,
                         0.0
                     );
             }
-            inputFactor *= farLands && i >= threshold ? multiplier : 2.0;
+            inputFactor *= i < threshold ? 2.0 : multiplier;
             valueFactor /= 2.0;
         }
         return sum;
@@ -73,12 +96,35 @@ public class PerlinNoiseMixin {
         double yMax,
         boolean useFixedY
     ) {
+        if (!Config.enableFarLands) {
+            double fi = this.lowestFreqInputFactor;
+            double fv = this.lowestFreqValueFactor;
+            double sum = 0.0;
+            for (int i = 0; i < this.noiseLevels.length; i++) {
+                ImprovedNoise n = this.noiseLevels[i];
+                if (n != null) {
+                    sum +=
+                        this.amplitudes.getDouble(i) *
+                        fv *
+                        n.noise(
+                            PerlinNoise.wrap(x * fi),
+                            useFixedY ? -n.yo : PerlinNoise.wrap(y * fi),
+                            PerlinNoise.wrap(z * fi),
+                            yScale * fi,
+                            yMax * fi
+                        );
+                }
+                fi *= 2.0;
+                fv /= 2.0;
+            }
+            return sum;
+        }
+
         double inputFactor = this.lowestFreqInputFactor;
         double valueFactor = this.lowestFreqValueFactor;
         int threshold = Config.octaveAccelThreshold;
         double multiplier = Config.accelMultiplier;
         double sum = 0.0;
-        boolean farLands = Config.enableFarLands && this.noiseLevels.length >= threshold;
 
         for (int i = 0; i < this.noiseLevels.length; i++) {
             ImprovedNoise noise = this.noiseLevels[i];
@@ -87,16 +133,14 @@ public class PerlinNoiseMixin {
                     this.amplitudes.getDouble(i) *
                     valueFactor *
                     noise.noise(
-                        farLands ? x * inputFactor : PerlinNoise.wrap(x * inputFactor),
-                        farLands
-                            ? (useFixedY ? -noise.yo : y * inputFactor)
-                            : (useFixedY ? -noise.yo : PerlinNoise.wrap(y * inputFactor)),
-                        farLands ? z * inputFactor : PerlinNoise.wrap(z * inputFactor),
+                        x * inputFactor,
+                        useFixedY ? -noise.yo : y * inputFactor,
+                        z * inputFactor,
                         yScale * inputFactor,
                         yMax * inputFactor
                     );
             }
-            inputFactor *= farLands && i >= threshold ? multiplier : 2.0;
+            inputFactor *= i < threshold ? 2.0 : multiplier;
             valueFactor /= 2.0;
         }
         return sum;
@@ -107,5 +151,8 @@ public class PerlinNoiseMixin {
         double value,
         CallbackInfoReturnable<Double> cir
     ) {
+        if (Config.enableFarLands) {
+            cir.setReturnValue(value);
+        }
     }
 }
