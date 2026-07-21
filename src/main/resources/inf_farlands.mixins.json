@@ -45,7 +45,9 @@
     "GuardianAttackSoundInstanceMixin",
     "SnifferSoundInstanceMixin",
     "VoxelShapeMixin",
-    "NoiseChunkMixin"
+    "NoiseChunkMixin",
+    "ViewAreaMixin",
+    "SectionOcclusionGraphMixin"
   ],
   "injectors": {
     "defaultRequire": 1
