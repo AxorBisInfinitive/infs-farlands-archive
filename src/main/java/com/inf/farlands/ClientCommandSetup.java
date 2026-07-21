@@ -53,7 +53,7 @@ public class ClientCommandSetup {
         int pz = mc.player.blockPosition().getZ();
         int minY = va.getLevel().getMinBuildHeight();
 
-        for (int gy = 8; gy <= 13; gy++) {
+        for (int gy = 0; gy <= 15; gy++) {
             int originY = minY + gy * 16;
             BlockPos pos = new BlockPos(px, originY + 8, pz);
             SectionRenderDispatcher.RenderSection sec = va.callGetRenderSectionAt(pos);
