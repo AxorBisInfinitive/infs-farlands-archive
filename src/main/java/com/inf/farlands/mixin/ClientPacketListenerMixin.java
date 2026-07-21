@@ -11,8 +11,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ClientPacketListener.class)
 public class ClientPacketListenerMixin {
 
-    private static final Logger LOGGER = LogUtils.getLogger();
-
     @Inject(method = "handleBlockUpdate", at = @At("HEAD"), cancellable = true)
     private void filterBlockUpdate(ClientboundBlockUpdatePacket packet, CallbackInfo ci) {
         BlockPos pos = packet.getPos();
