@@ -27,7 +27,8 @@ Output: `build/libs/inf_farlands-1.x.x.jar`
 - Fixes features, entities, and lighting at extreme coordinates as much as
   possible.
 
-- Ports Beta 1.7.3 noise; toggleable via config option.
+- Ports Beta 1.7.3 noise as accurately as possible; toggleable via config
+  option.
 
 ---
 
