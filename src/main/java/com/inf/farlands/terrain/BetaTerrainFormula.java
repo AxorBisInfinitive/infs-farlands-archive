@@ -20,22 +20,24 @@ public final class BetaTerrainFormula {
     private static final double heightScale = 256.0 / 65536.0;
 
     private static int callCounter = 0;
-    private static final int LOG_INTERVAL = 2000;
+    private static final int LOG_INTERVAL = 20000;
 
     private BetaTerrainFormula() {}
 
     public static double density(int blockX, int blockY, int blockZ,
                                   BetaTerrainNoise noise,
                                   double temperature, double humidity) {
-        double cx = blockX / CELL_H;
-        double cy = blockY / CELL_V;
-        double cz = blockZ / CELL_H;
-
-        double lower  = noise.sample(0, cx, cy, cz);
-        double upper  = noise.sample(1, cx, cy, cz);
-        double blend  = noise.sample(2, cx, cy, cz) / 20.0 + 0.5;
+        // noise uses block coordinates (matching beta's func_805_a input)
+        double lower  = noise.sample(0, (double)blockX, (double)blockY, (double)blockZ);
+        double upper  = noise.sample(1, (double)blockX, (double)blockY, (double)blockZ);
+        double blend  = noise.sample(2, (double)blockX, (double)blockY, (double)blockZ) / 20.0 + 0.5;
 
         double height = lerp(lower, upper, blend) * heightScale;
+
+        // cell coordinates for bias and 2D channels
+        double cy = blockY / CELL_V;
+        double cx = blockX / CELL_H;
+        double cz = blockZ / CELL_H;
 
         double tFactor = 1.0 - humidity * temperature;
         tFactor = tFactor * tFactor;
@@ -54,7 +56,7 @@ public final class BetaTerrainFormula {
         if (cy < yMidCell) bias *= 4.0;
 
         if (++callCounter % LOG_INTERVAL == 0) {
-            double rawOctave0 = noise.sampleRawInput(0, cx, cy, cz);
+            double rawOctave0 = noise.sampleRawInput(0, (double)blockX, (double)blockY, (double)blockZ);
             LOGGER.info(String.format(
                 "[BetaTerrainFormula] block=(%d,%d,%d) cell=(%.1f,%.1f,%.1f) lower=%.1f upper=%.1f height=%.1f bias=%.1f density=%.1f oct0input=%.0f",
                 blockX, blockY, blockZ, cx, cy, cz, lower, upper, height, bias, height - bias, rawOctave0));
