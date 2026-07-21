@@ -12,8 +12,7 @@ public final class BetaTerrainFormula {
     private static final double CELL_V = 8.0;
     private static final double MID_Y = 64.0;
     private static final double MID_Y_CELL = MID_Y / CELL_V;
-    /** Precomputed: = 256 / 65536 */
-    static final double heightScale = 256.0 / 65536.0;
+    private static final double heightScale = 256.0 / 65536.0;
 
     private BetaTerrainFormula() {}
 
@@ -26,23 +25,21 @@ public final class BetaTerrainFormula {
 
         double lower  = noise.sample(0, cx, cy, cz);
         double upper  = noise.sample(1, cx, cy, cz);
-        double blend  = noise.sample(2, cx, cy, cz) / 10.0 + 1.0;
-        blend = clamp(blend / 2.0, 0.0, 1.0);
+        double blend  = noise.sample(2, cx, cy, cz) / 20.0 + 0.5;
 
-        // noise / 512 * (worldHeight / 128) = noise * (worldHeight / 65536)
         double height = lerp(lower, upper, blend) * heightScale;
 
         double tFactor = 1.0 - humidity * temperature;
         tFactor = tFactor * tFactor;
         tFactor = tFactor * tFactor;
         tFactor = 1.0 - tFactor;
-        double noiseFactor = noise.sample(3, blockX, 0.0, blockZ) / 512.0 + 0.5;
+        double noiseFactor = noise.sample(3, cx, 0.0, cz) / 512.0 + 0.5;
         noiseFactor = clamp(noiseFactor, 0.0, 1.0);
         tFactor = tFactor * noiseFactor + 0.5;
 
         double hSea = humidity;
         hSea = adjustHumiditySeaLevel(hSea);
-        double yMidCell = MID_Y_CELL + hSea * 4.0 / CELL_V;
+        double yMidCell = MID_Y_CELL + hSea * 0.5;
 
         double bias = (cy - yMidCell) * 12.0;
         bias /= tFactor;
