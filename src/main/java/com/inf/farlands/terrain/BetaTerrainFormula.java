@@ -1,7 +1,5 @@
 package com.inf.farlands.terrain;
 
-import com.inf.farlands.Config;
-
 /**
  * Translates beta 1.7.3 {@code ChunkProviderGenerate.func_4061_a}
  * into a per-cell density function.
@@ -14,12 +12,18 @@ public final class BetaTerrainFormula {
     private static final double CELL_V = 8.0;
     private static final double MID_Y = 64.0;
     private static final double MID_Y_CELL = MID_Y / CELL_V;
+    /** Beta world height, used to scale the formula to other heights. */
+    private static final double BETA_HEIGHT = 128.0;
 
     private BetaTerrainFormula() {}
 
+    /**
+     * @param worldHeight the world's total vertical block count (e.g. 384 for 1.21.1)
+     */
     public static double density(int blockX, int blockY, int blockZ,
                                   BetaTerrainNoise noise,
-                                  double temperature, double humidity) {
+                                  double temperature, double humidity,
+                                  double worldHeight) {
         double cx = blockX / CELL_H;
         double cy = blockY / CELL_V;
         double cz = blockZ / CELL_H;
@@ -29,7 +33,7 @@ public final class BetaTerrainFormula {
         double blend  = noise.sample(2, cx, cy, cz) / 10.0 + 1.0;
         blend = clamp(blend / 2.0, 0.0, 1.0);
 
-        double height = lerp(lower, upper, blend) / 512.0 * Config.betaAmplification;
+        double height = lerp(lower, upper, blend) / 512.0 * (worldHeight / BETA_HEIGHT);
 
         double tFactor = 1.0 - humidity * temperature;
         tFactor = tFactor * tFactor;
