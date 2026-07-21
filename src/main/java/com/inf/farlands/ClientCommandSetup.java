@@ -59,9 +59,11 @@ public class ClientCommandSetup {
             if (sec != null) {
                 BlockPos o = sec.getOrigin();
                 boolean compiled = sec.getCompiled() != null;
-                sb.append(String.format("  gy=%d  origin=(%d,%d,%d)  compiled=%s  dirty=%s  hasNeighbors=%s\n",
+                int blockTypes = 0;
+                if (compiled) blockTypes = sec.getCompiled().hasBlocks.size();
+                sb.append(String.format("  gy=%d  origin=(%d,%d,%d)  compiled=%s  dirty=%s  hasNeighbors=%s  blockTypes=%d\n",
                     gy, o.getX(), o.getY(), o.getZ(),
-                    compiled, sec.isDirty(), sec.hasAllNeighbors()));
+                    compiled, sec.isDirty(), sec.hasAllNeighbors(), blockTypes));
             } else {
                 sb.append(String.format("  gy=%d  -> NULL\n", gy));
             }
