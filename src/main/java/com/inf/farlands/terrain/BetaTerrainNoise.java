@@ -77,7 +77,7 @@ public final class BetaTerrainNoise {
         double sum = 0.0;
         double freq = 1.0;
         for (ImprovedNoise noise : this.octaves[channel]) {
-            sum += noise.noise(x * fx * freq, y * fy * freq, z * fz * freq) * freq;
+            sum += noise.noise(x * fx * freq, y * fy * freq, z * fz * freq) / freq;
             freq /= 2.0;
         }
         return sum;
