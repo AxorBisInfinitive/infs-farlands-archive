@@ -6,32 +6,28 @@ import com.mojang.brigadier.CommandDispatcher;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ViewArea;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
 
 @EventBusSubscriber(modid = InfFarlands.MODID, value = Dist.CLIENT)
 public class ClientCommandSetup {
 
-    private static boolean registered;
-
-    @SuppressWarnings({"unchecked", "rawtypes"})
     @SubscribeEvent
-    public static void onClientTick(ClientTickEvent.Post event) {
-        if (registered) return;
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.player.connection == null) return;
-        CommandDispatcher dispatcher = (CommandDispatcher) mc.player.connection.getCommands();
+    public static void onRegisterClientCommands(RegisterClientCommandsEvent event) {
+        CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
         dispatcher.register(
-            net.minecraft.commands.Commands.literal("farchk").executes(ctx -> {
-                doCheckRender();
-                return 1;
-            })
+            Commands.literal("farlands")
+                .then(Commands.literal("checkrender").executes(ctx -> {
+                    doCheckRender();
+                    return 1;
+                }))
         );
-        registered = true;
     }
 
     private static void doCheckRender() {
@@ -42,11 +38,11 @@ public class ClientCommandSetup {
         }
         LevelRendererAccessor accessor = (LevelRendererAccessor) mc.levelRenderer;
         ViewArea viewArea = accessor.getViewArea();
-        ViewAreaAccessor va = (ViewAreaAccessor) viewArea;
         if (viewArea == null) {
             send("ViewArea is null");
             return;
         }
+        ViewAreaAccessor va = (ViewAreaAccessor) viewArea;
 
         StringBuilder sb = new StringBuilder();
         sb.append(String.format("viewDist=%d  gridSizeY=%d  sectionsLen=%d\n",
