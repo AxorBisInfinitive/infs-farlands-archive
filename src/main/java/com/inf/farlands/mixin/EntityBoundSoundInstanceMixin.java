@@ -1,6 +1,10 @@
 package com.inf.farlands.mixin;
 
+import net.minecraft.client.resources.sounds.AbstractSoundInstance;
 import net.minecraft.client.resources.sounds.EntityBoundSoundInstance;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -8,29 +12,16 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/**
- * Fixes float precision loss in the entity-to-sound position chain.
- * <p>
- * {@code EntityBoundSoundInstance} stores position as
- * {@code (double)((float)entity.getX())}, which loses mantissa bits
- * at coordinates above ~16M.  This replaces the degraded values with
- * the raw {@code double} from the entity, both in the constructor
- * and in {@code tick()}.
- */
 @Mixin(EntityBoundSoundInstance.class)
-public abstract class EntityBoundSoundInstanceMixin {
+public abstract class EntityBoundSoundInstanceMixin extends AbstractSoundInstance {
 
     @Shadow
     private Entity entity;
 
-    @Shadow
-    double x;
-
-    @Shadow
-    double y;
-
-    @Shadow
-    double z;
+    @SuppressWarnings("DataFlowIssue")
+    protected EntityBoundSoundInstanceMixin() {
+        super((ResourceLocation) null, null, RandomSource.create());
+    }
 
     @Inject(method = "<init>", at = @At("RETURN"))
     private void fixPrecision(CallbackInfo ci) {
