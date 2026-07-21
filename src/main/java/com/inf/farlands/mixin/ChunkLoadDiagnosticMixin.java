@@ -19,7 +19,9 @@ public class ChunkLoadDiagnosticMixin {
     private void logChunkLoad(int cx, int cz, ChunkStatus status, boolean require,
                               CallbackInfoReturnable<net.minecraft.world.level.chunk.ChunkAccess> cir) {
         var chunk = cir.getReturnValue();
-        if (cx < 0 || cz < 0) {
+        int absX = cx < 0 ? -cx : cx;
+        int absZ = cz < 0 ? -cz : cz;
+        if (absX > 1000000 || absZ > 1000000 || cx < -1000 || cz < -1000) {
             LOG.info("[FarLands] getChunk({},{}) status={} require={} -> {}",
                 cx, cz, status, require,
                 chunk != null ? "LOADED sections=" + chunk.getSections().length : "NULL");
