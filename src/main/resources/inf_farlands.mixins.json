@@ -38,7 +38,8 @@
     "LevelReaderMixin",
     "NaturalSpawnerMixin",
     "ClimateSamplerMixin",
-    "ChunkPacketDiagMixin"
+    "ChunkPacketDiagMixin",
+    "RenderChunkInitDiagMixin"
   ],
   "injectors": {
     "defaultRequire": 1
