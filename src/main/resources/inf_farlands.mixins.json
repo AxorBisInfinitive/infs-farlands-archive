@@ -44,7 +44,8 @@
     "ElytraOnPlayerSoundInstanceMixin",
     "GuardianAttackSoundInstanceMixin",
     "SnifferSoundInstanceMixin",
-    "VoxelShapeMixin"
+    "VoxelShapeMixin",
+    "NoiseChunkMixin"
   ],
   "injectors": {
     "defaultRequire": 1
