@@ -47,7 +47,9 @@
     "VoxelShapeMixin",
     "NoiseChunkMixin",
     "ViewAreaMixin",
-    "SectionOcclusionGraphMixin"
+    "SectionOcclusionGraphMixin",
+    "LevelRendererAccessor",
+    "ViewAreaAccessor"
   ],
   "injectors": {
     "defaultRequire": 1
