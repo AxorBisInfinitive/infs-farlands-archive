@@ -12,6 +12,9 @@ import net.minecraft.world.level.lighting.LightEngine;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(LightEngine.class)
 public abstract class LightEngineMixin {
@@ -26,6 +29,15 @@ public abstract class LightEngineMixin {
     protected abstract int propagateDecreases();
     @Shadow
     protected abstract void checkNode(long packedPos);
+
+    /**
+     * Refresh side-channel TTL before the lighting engine uses a section position.
+     * Prevents TTL cleanup from deleting entries queued in the async lighting pipeline.
+     */
+    @Inject(method = "updateSectionStatus", at = @At("HEAD"))
+    private void refreshSectionLastAccess(long sectionPos, boolean decreaseNeighborLevels, int levelOffset, CallbackInfo ci) {
+        SectionPos.x(sectionPos); // triggers lastAccess refresh in SectionPosMixin
+    }
 
     @Overwrite
     public void checkBlock(BlockPos pos) {
