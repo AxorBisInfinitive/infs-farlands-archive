@@ -432,7 +432,7 @@ public abstract class SkyLightEngineMixin {
     private static final java.lang.reflect.Method M_GET_BOTTOM_SECTION_Y;
     static {
         try {
-            M_SET_LIGHT_ENABLED = SkyLightSectionStorage.class.getDeclaredMethod("setLightEnabled", Long.TYPE, Boolean.TYPE); M_SET_LIGHT_ENABLED.setAccessible(true);
+            M_SET_LIGHT_ENABLED = LayerLightSectionStorage.class.getDeclaredMethod("setLightEnabled", Long.TYPE, Boolean.TYPE); M_SET_LIGHT_ENABLED.setAccessible(true);
             M_GET_TOP_SECTION_Y = SkyLightSectionStorage.class.getDeclaredMethod("getTopSectionY", Long.TYPE); M_GET_TOP_SECTION_Y.setAccessible(true);
             M_GET_BOTTOM_SECTION_Y = SkyLightSectionStorage.class.getDeclaredMethod("getBottomSectionY"); M_GET_BOTTOM_SECTION_Y.setAccessible(true);
         } catch (Exception e) { throw new RuntimeException(e); }
