@@ -8,12 +8,22 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.DataLayer;
+import net.minecraft.world.level.chunk.LightChunk;
+import net.minecraft.world.level.chunk.LightChunkGetter;
+import net.minecraft.world.level.lighting.ChunkSkyLightSources;
 import net.minecraft.world.level.lighting.LightEngine;
 import net.minecraft.world.level.lighting.SkyLightEngine;
 import net.minecraft.world.level.lighting.SkyLightSectionStorage;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.LightChunk;
+import net.minecraft.world.level.lighting.ChunkSkyLightSources;
 
 @Mixin(SkyLightEngine.class)
 public abstract class SkyLightEngineMixin {
@@ -404,5 +414,78 @@ public abstract class SkyLightEngineMixin {
                 }
             }
         }
+    }
+
+    // === propagateLightSources: explicit CHM put for chunk init sky light ===
+    @Shadow private net.minecraft.world.level.chunk.LightChunkGetter chunkSource;
+    @Shadow private ChunkSkyLightSources emptyChunkSources;
+
+    // --- Additional reflection bridges for propagateLightSources ---
+    private static final java.lang.reflect.Method M_SET_LIGHT_ENABLED;
+    private static final java.lang.reflect.Method M_GET_TOP_SECTION_Y;
+    private static final java.lang.reflect.Method M_GET_BOTTOM_SECTION_Y;
+    static {
+        try {
+            M_SET_LIGHT_ENABLED = SkyLightSectionStorage.class.getDeclaredMethod("setLightEnabled", Long.TYPE, Boolean.TYPE); M_SET_LIGHT_ENABLED.setAccessible(true);
+            M_GET_TOP_SECTION_Y = SkyLightSectionStorage.class.getDeclaredMethod("getTopSectionY", Long.TYPE); M_GET_TOP_SECTION_Y.setAccessible(true);
+            M_GET_BOTTOM_SECTION_Y = SkyLightSectionStorage.class.getDeclaredMethod("getBottomSectionY"); M_GET_BOTTOM_SECTION_Y.setAccessible(true);
+        } catch (Exception e) { throw new RuntimeException(e); }
+    }
+    private void storageSetLightEnabled(long s, boolean b) { try { M_SET_LIGHT_ENABLED.invoke(refStorage(), s, b); } catch (Exception e) { throw new RuntimeException(e); } }
+    private int storageGetTopSectionY(long s) { try { return (int) M_GET_TOP_SECTION_Y.invoke(refStorage(), s); } catch (Exception e) { throw new RuntimeException(e); } }
+    private int storageGetBottomSectionY() { try { return (int) M_GET_BOTTOM_SECTION_Y.invoke(refStorage()); } catch (Exception e) { throw new RuntimeException(e); } }
+
+    @Overwrite
+    public void propagateLightSources(net.minecraft.world.level.ChunkPos chunkPos) {
+        long i = SectionPos.getZeroNode(chunkPos.x, chunkPos.z);
+        storageSetLightEnabled(i, true);
+        net.minecraft.world.level.lighting.ChunkSkyLightSources s0 = getChunkSourcesOrEmpty(chunkPos.x, chunkPos.z);
+        net.minecraft.world.level.lighting.ChunkSkyLightSources s1 = getChunkSourcesOrEmpty(chunkPos.x, chunkPos.z - 1);
+        net.minecraft.world.level.lighting.ChunkSkyLightSources s2 = getChunkSourcesOrEmpty(chunkPos.x, chunkPos.z + 1);
+        net.minecraft.world.level.lighting.ChunkSkyLightSources s3 = getChunkSourcesOrEmpty(chunkPos.x - 1, chunkPos.z);
+        net.minecraft.world.level.lighting.ChunkSkyLightSources s4 = getChunkSourcesOrEmpty(chunkPos.x + 1, chunkPos.z);
+        int j = storageGetTopSectionY(i);
+        int k = storageGetBottomSectionY();
+        int l = SectionPos.sectionToBlockCoord(chunkPos.x);
+        int i1 = SectionPos.sectionToBlockCoord(chunkPos.z);
+        for (int j1 = j - 1; j1 >= k; j1--) {
+            long k1 = SectionPos.asLong(chunkPos.x, j1, chunkPos.z);
+            DataLayer dl = callGetDLToWrite(k1);
+            if (dl != null) {
+                int l1 = SectionPos.sectionToBlockCoord(j1); int i2 = l1 + 15; boolean flag = false;
+                for (int j2 = 0; j2 < 16; j2++) { for (int k2 = 0; k2 < 16; k2++) {
+                    int l2 = s0.getLowestSourceY(k2, j2);
+                    if (l2 <= i2) {
+                        int i3 = j2 == 0 ? s1.getLowestSourceY(k2, 15) : s0.getLowestSourceY(k2, j2 - 1);
+                        int j3 = j2 == 15 ? s2.getLowestSourceY(k2, 0) : s0.getLowestSourceY(k2, j2 + 1);
+                        int k3 = k2 == 0 ? s3.getLowestSourceY(15, j2) : s0.getLowestSourceY(k2 - 1, j2);
+                        int l3 = k2 == 15 ? s4.getLowestSourceY(0, j2) : s0.getLowestSourceY(k2 + 1, j2);
+                        int i4 = Math.max(Math.max(i3, j3), Math.max(k3, l3));
+                        for (int j4 = i2; j4 >= Math.max(l1, l2); j4--) {
+                            dl.set(k2, SectionPos.sectionRelative(j4), j2, 15);
+                            if (j4 == l2 || j4 < i4) {
+                                int bx = l + k2, by = j4, bz = i1 + j2;
+                                long k4 = BlockPos.asLong(bx, by, bz);
+                                HashUtil.putBlock(k4, new IntBlockPos(bx, by, bz));
+                                callEnqueueInc(k4, LightEngine.QueueEntry.increaseSkySourceInDirections(j4 == l2, j4 < i3, j4 < j3, j4 < k3, j4 < l3));
+                            }
+                        }
+                        if (l2 < l1) flag = true;
+                    }
+                }}
+                if (!flag) break;
+            }
+        }
+    }
+    private net.minecraft.world.level.lighting.ChunkSkyLightSources getChunkSourcesOrEmpty(int cx, int cz) {
+        net.minecraft.world.level.chunk.LightChunk lc = chunkSource.getChunkForLighting(cx, cz);
+        return lc != null ? lc.getSkyLightSources() : emptyChunkSources;
+    }
+    private DataLayer callGetDLToWrite(long sec) {
+        try {
+            java.lang.reflect.Method m = net.minecraft.world.level.lighting.SkyLightSectionStorage.class.getDeclaredMethod("getDataLayerToWrite", Long.TYPE);
+            m.setAccessible(true);
+            return (DataLayer) m.invoke(refStorage(), sec);
+        } catch (Exception e) { throw new RuntimeException(e); }
     }
 }
