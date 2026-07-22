@@ -20,7 +20,7 @@ public abstract class SkyLightEngineMixin {
 
     @Shadow private BlockPos.MutableBlockPos mutablePos;
     @Shadow protected abstract int getLowestSourceY(int x, int z, int defaultReturnValue);
-    @Shadow private static void updateSourcesInColumn(int x, int z, int lowestY) {}
+    @Shadow private void updateSourcesInColumn(int x, int z, int lowestY) {}
     @Shadow private static boolean crossedSectionEdge(Direction direction, int x, int z) { return false; }
     @Shadow private static long REMOVE_SKY_SOURCE_ENTRY;
     @Shadow private static long ADD_SKY_SOURCE_ENTRY;
