@@ -1,7 +1,8 @@
 package com.inf.farlands;
 
-import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.lang.reflect.Method;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.lighting.LayerLightSectionStorage;
 
@@ -21,37 +22,27 @@ public class HashUtil {
         return h;
     }
 
-    // --- FastUtil tables + volatile swap (A+D: no ConcurrentHashMap, no Long boxing) ---
-    public static volatile Long2ObjectOpenHashMap<IntBlockPos> blockLookup = new Long2ObjectOpenHashMap<>();
-    public static volatile Long2ObjectOpenHashMap<IntSectionPos> sectionLookup = new Long2ObjectOpenHashMap<>();
+    // --- ConcurrentHashMap (correctness + no-sync overhead) ---
+    public static final Map<Long, IntBlockPos> blockLookup = new ConcurrentHashMap<>();
+    public static final Map<Long, IntSectionPos> sectionLookup = new ConcurrentHashMap<>();
 
-    public static synchronized void putBlock(long key, IntBlockPos val) {
-        synchronized (blockLookup) { blockLookup.put(key, val); }
+    public static void putBlock(long key, IntBlockPos val) {
+        blockLookup.put(key, val);
     }
     public static IntBlockPos getBlock(long key) {
-        Long2ObjectOpenHashMap<IntBlockPos> tbl = blockLookup;
-        synchronized (tbl) { return tbl.get(key); }
+        return blockLookup.get(key);
     }
-    public static synchronized void putSection(long key, IntSectionPos val) {
-        synchronized (sectionLookup) { sectionLookup.put(key, val); }
+    public static void putSection(long key, IntSectionPos val) {
+        sectionLookup.put(key, val);
     }
     public static IntSectionPos getSection(long key) {
-        Long2ObjectOpenHashMap<IntSectionPos> tbl = sectionLookup;
-        synchronized (tbl) { return tbl.get(key); }
+        return sectionLookup.get(key);
     }
 
     public static void trimLookups(long currentTick) {
         long cutoff = currentTick - 600;
-        Long2ObjectOpenHashMap<IntBlockPos> oldBlock = blockLookup;
-        blockLookup = new Long2ObjectOpenHashMap<>();
-        Long2ObjectOpenHashMap<IntSectionPos> oldSection = sectionLookup;
-        Long2ObjectOpenHashMap<IntSectionPos> next = new Long2ObjectOpenHashMap<>();
-        synchronized (oldSection) {
-            for (IntSectionPos p : oldSection.values()) {
-                if (p.lastAccess >= cutoff) next.put(hashSection(p.x, p.y, p.z), p);
-            }
-        }
-        sectionLookup = next;
+        blockLookup.clear();
+        sectionLookup.values().removeIf(p -> p.lastAccess < cutoff);
     }
 
     // ---- Reflection-based access to LayerLightSectionStorage protected methods ----
