@@ -54,6 +54,8 @@ public final class BetaTerrainFormula {
         // not biome humidity.  Range ~[-8, 8] before adjustment → ±12 blocks.
         double noiseHumidity = noise.sample(4, cx, 0.0, cz) / 8000.0;
         double hSea = adjustHumiditySeaLevel(noiseHumidity);
+        // Beta: when humidity noise < 0 (dry), var27 = 0.0; ... var27 += 0.5
+        if (noiseHumidity < 0.0) tFactor = 0.5;
         double yMidCell = MID_Y_CELL + hSea * 4.0;
 
         double bias = (cy - yMidCell) * 12.0;
