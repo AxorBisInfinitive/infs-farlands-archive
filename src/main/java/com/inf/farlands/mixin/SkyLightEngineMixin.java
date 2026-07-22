@@ -5,6 +5,8 @@ import com.inf.farlands.IntBlockPos;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.lighting.LightEngine;
 import net.minecraft.world.level.lighting.SkyLightEngine;
 import net.minecraft.world.level.lighting.SkyLightSectionStorage;
@@ -16,14 +18,22 @@ import org.spongepowered.asm.mixin.Shadow;
 public abstract class SkyLightEngineMixin {
 
     @Shadow private SkyLightSectionStorage storage;
+    @Shadow private BlockPos.MutableBlockPos mutablePos;
     @Shadow protected abstract int getLowestSourceY(int x, int z, int defaultReturnValue);
     @Shadow private void updateSourcesInColumn(int x, int z, int lowestY) {}
     @Shadow private boolean crossedSectionEdge(Direction direction, int x, int z) { return false; }
     @Shadow private static long REMOVE_SKY_SOURCE_ENTRY;
     @Shadow private static long ADD_SKY_SOURCE_ENTRY;
     @Shadow private static long PULL_LIGHT_IN_ENTRY;
+    @Shadow private static long REMOVE_TOP_SKY_SOURCE_ENTRY;
     @Shadow protected abstract void enqueueDecrease(long packedPos, long queueEntry);
     @Shadow protected abstract void enqueueIncrease(long packedPos, long queueEntry);
+    @Shadow protected abstract BlockState getState(BlockPos pos);
+    @Shadow protected abstract int getOpacity(BlockState state, BlockPos pos);
+    @Shadow protected abstract boolean shapeOccludes(long packedPos, BlockState stateA, long neighborPos, BlockState stateB, Direction dir);
+    @Shadow private static boolean isEmptyShape(BlockState state) { return false; }
+    @Shadow private static boolean isSourceLevel(int level) { return false; }
+    @Shadow private static Direction[] PROPAGATION_DIRECTIONS;
 
     // --- Reflection bridges for protected LayerLightSectionStorage methods ---
     // Called via SkyLightSectionStorage which extends LayerLightSectionStorage —
@@ -199,5 +209,112 @@ public abstract class SkyLightEngineMixin {
                 j1--;
             }
         }
+    }
+
+    // === propagateIncrease ===
+
+    @Overwrite
+    protected void propagateIncrease(long packedPos, long queueEntry, int lightLevel) {
+        IntBlockPos src = HashUtil.blockLookup.get(packedPos);
+        int sx, sy, sz;
+        if (src != null) { sx = src.x; sy = src.y; sz = src.z; }
+        else { sx = BlockPos.getX(packedPos); sy = BlockPos.getY(packedPos); sz = BlockPos.getZ(packedPos); }
+
+        int i = thisCountEmptySectionsBelowIfAtBorder(sx, sy, sz);
+        net.minecraft.world.level.block.state.BlockState blockstate = null;
+
+        for (Direction direction : PROPAGATION_DIRECTIONS) {
+            if (LightEngine.QueueEntry.shouldPropagateInDirection(queueEntry, direction)) {
+                int nx = sx + direction.getStepX();
+                int ny = sy + direction.getStepY();
+                int nz = sz + direction.getStepZ();
+                long nKey = HashUtil.hashPos((long)nx, (long)ny, (long)nz);
+                HashUtil.blockLookup.put(nKey, new IntBlockPos(nx, ny, nz));
+
+                long nSec = SectionPos.blockToSection(nKey);
+                if (storageStoringLightForSection(nSec)) {
+                    int k = storageGetStoredLevel(nKey);
+                    int l = lightLevel - 1;
+                    if (l > k) {
+                        this.mutablePos.set(nx, ny, nz);
+                        net.minecraft.world.level.block.state.BlockState blockstate1 = getState(this.mutablePos);
+                        int i1 = lightLevel - getOpacity(blockstate1, this.mutablePos);
+                        if (i1 > k) {
+                            if (blockstate == null) {
+                                blockstate = LightEngine.QueueEntry.isFromEmptyShape(queueEntry)
+                                    ? net.minecraft.world.level.block.Blocks.AIR.defaultBlockState()
+                                    : getState(this.mutablePos.set(sx, sy, sz));
+                            }
+                            if (!shapeOccludes(packedPos, blockstate, nKey, blockstate1, direction)) {
+                                storageSetStoredLevel(nKey, i1);
+                                if (i1 > 1) {
+                                    this.enqueueIncrease(nKey,
+                                        LightEngine.QueueEntry.increaseSkipOneDirection(i1, isEmptyShape(blockstate1), direction.getOpposite()));
+                                }
+                                propagateFromEmptySections(nKey, direction, i1, true, i);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // === propagateDecrease ===
+
+    @Overwrite
+    protected void propagateDecrease(long packedPos, long lightLevel) {
+        IntBlockPos src = HashUtil.blockLookup.get(packedPos);
+        int sx, sy, sz;
+        if (src != null) { sx = src.x; sy = src.y; sz = src.z; }
+        else { sx = BlockPos.getX(packedPos); sy = BlockPos.getY(packedPos); sz = BlockPos.getZ(packedPos); }
+
+        int i = thisCountEmptySectionsBelowIfAtBorder(sx, sy, sz);
+        int j = LightEngine.QueueEntry.getFromLevel(lightLevel);
+
+        for (Direction direction : PROPAGATION_DIRECTIONS) {
+            if (LightEngine.QueueEntry.shouldPropagateInDirection(lightLevel, direction)) {
+                int nx = sx + direction.getStepX();
+                int ny = sy + direction.getStepY();
+                int nz = sz + direction.getStepZ();
+                long nKey = HashUtil.hashPos((long)nx, (long)ny, (long)nz);
+                HashUtil.blockLookup.put(nKey, new IntBlockPos(nx, ny, nz));
+
+                long nSec = SectionPos.blockToSection(nKey);
+                if (storageStoringLightForSection(nSec)) {
+                    int k = storageGetStoredLevel(nKey);
+                    if (k != 0) {
+                        if (k <= j - 1) {
+                            storageSetStoredLevel(nKey, 0);
+                            this.enqueueDecrease(nKey,
+                                LightEngine.QueueEntry.decreaseSkipOneDirection(k, direction.getOpposite()));
+                            propagateFromEmptySections(nKey, direction, k, false, i);
+                        } else {
+                            this.enqueueIncrease(nKey,
+                                LightEngine.QueueEntry.increaseOnlyOneDirection(k, false, direction.getOpposite()));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Inlined version of countEmptySectionsBelowIfAtBorder that takes int coords
+    // (avoids double CHM lookup from the propagate methods)
+    private int thisCountEmptySectionsBelowIfAtBorder(int x, int y, int z) {
+        int j = SectionPos.sectionRelative(y);
+        if (j != 0) return 0;
+        int i1 = SectionPos.sectionRelative(x);
+        int j1 = SectionPos.sectionRelative(z);
+        if (i1 != 0 && i1 != 15 && j1 != 0 && j1 != 15) return 0;
+        int k1 = SectionPos.blockToSectionCoord(x);
+        int l1 = SectionPos.blockToSectionCoord(y);
+        int i2 = SectionPos.blockToSectionCoord(z);
+        int j2 = 0;
+        while (!storageStoringLightForSection(SectionPos.asLong(k1, l1 - j2 - 1, i2))
+                && storageHasLightDataAtOrBelow(l1 - j2 - 1)) {
+            j2++;
+        }
+        return j2;
     }
 }

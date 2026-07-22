@@ -4,6 +4,7 @@ import com.inf.farlands.HashUtil;
 import com.inf.farlands.InfFarlands;
 import com.inf.farlands.IntBlockPos;
 import com.inf.farlands.IntSectionPos;
+import it.unimi.dsi.fastutil.longs.LongConsumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
@@ -181,4 +182,16 @@ public abstract class SectionPosMixin {
     public int maxBlockY() { return (y() << 4) + 15; }
     @Overwrite
     public int maxBlockZ() { return (z() << 4) + 15; }
+
+    // ---- aroundAndAtBlockPos: replace getX(long) with CHM lookup ----
+
+    @Overwrite
+    public static void aroundAndAtBlockPos(long pos, LongConsumer consumer) {
+        IntBlockPos bp = HashUtil.blockLookup.get(pos);
+        if (bp != null) {
+            SectionPos.aroundAndAtBlockPos(new BlockPos(bp.x, bp.y, bp.z), consumer);
+        } else {
+            SectionPos.aroundAndAtBlockPos(BlockPos.getX(pos), BlockPos.getY(pos), BlockPos.getZ(pos), consumer);
+        }
+    }
 }
