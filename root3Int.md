@@ -158,7 +158,7 @@
 - `writeBlockPos(CompoundTag, BlockPos)` → 改为写三个 int tag
 - `SectionPos` 对应的 NBT 序列化同理
 
-**验收**：存档读写正确。老存档的 long tag 需要兼容读取。
+**验收**：存档读写正确。老存档不需要兼容。
 
 ### 3.3 `BlockPos.STREAM_CODEC` / `SectionPos.STREAM_CODEC`
 
@@ -235,6 +235,7 @@
 
 ### 5.4 存档兼容
 
-- [ ] 老存档（long NBT）正常读取
 - [ ] 新存档写入 3int NBT
 - [ ] 服务器重启后坐标不丢失
+
+**不要求**兼容老存档——破坏性变更是可接受的。
