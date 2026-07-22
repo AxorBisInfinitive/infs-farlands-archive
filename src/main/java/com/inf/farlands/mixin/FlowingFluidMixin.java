@@ -47,9 +47,7 @@ public abstract class FlowingFluidMixin {
 
     @Overwrite
     protected void spreadToSides(Level level, BlockPos pos, FluidState fluidState, BlockState blockState) {
-        this.spreadTo(level, pos, blockState, Direction.DOWN, fluidState);
-        Direction[] up = Direction.Plane.HORIZONTAL.stream().toArray(Direction[]::new);
-        for (Direction direction : up) {
+        for (Direction direction : Direction.Plane.HORIZONTAL) {
             BlockPos spreadPos = pos.relative(direction);
             if (!level.isLoaded(spreadPos)) continue;
             this.spreadTo(level, spreadPos, blockState, direction, fluidState);
