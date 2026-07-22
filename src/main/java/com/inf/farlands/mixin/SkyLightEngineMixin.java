@@ -18,18 +18,32 @@ import org.spongepowered.asm.mixin.Shadow;
 @Mixin(SkyLightEngine.class)
 public abstract class SkyLightEngineMixin {
 
-    @Shadow private SkyLightSectionStorage storage;
     @Shadow private BlockPos.MutableBlockPos mutablePos;
     @Shadow protected abstract int getLowestSourceY(int x, int z, int defaultReturnValue);
-    @Shadow private void updateSourcesInColumn(int x, int z, int lowestY) {}
+    @Shadow private static void updateSourcesInColumn(int x, int z, int lowestY) {}
     @Shadow private static boolean crossedSectionEdge(Direction direction, int x, int z) { return false; }
     @Shadow private static long REMOVE_SKY_SOURCE_ENTRY;
     @Shadow private static long ADD_SKY_SOURCE_ENTRY;
-    @Shadow private static long PULL_LIGHT_IN_ENTRY;
     @Shadow private static long REMOVE_TOP_SKY_SOURCE_ENTRY;
-    @Shadow protected abstract void enqueueDecrease(long packedPos, long queueEntry);
-    @Shadow protected abstract void enqueueIncrease(long packedPos, long queueEntry);
-    @Shadow private static Direction[] PROPAGATION_DIRECTIONS;
+
+    // --- Inherited members (reflection — no refmap on final class) ---
+    private static final java.lang.reflect.Field F_STORAGE, F_PROP_DIRS, F_PULL_LIGHT;
+    private static final java.lang.reflect.Method M_ENQUEUE_DEC, M_ENQUEUE_INC;
+    static {
+        try {
+            Class<?> le = LightEngine.class;
+            F_STORAGE = le.getDeclaredField("storage"); F_STORAGE.setAccessible(true);
+            F_PROP_DIRS = le.getDeclaredField("PROPAGATION_DIRECTIONS"); F_PROP_DIRS.setAccessible(true);
+            F_PULL_LIGHT = le.getDeclaredField("PULL_LIGHT_IN_ENTRY"); F_PULL_LIGHT.setAccessible(true);
+            M_ENQUEUE_DEC = le.getDeclaredMethod("enqueueDecrease", Long.TYPE, Long.TYPE); M_ENQUEUE_DEC.setAccessible(true);
+            M_ENQUEUE_INC = le.getDeclaredMethod("enqueueIncrease", Long.TYPE, Long.TYPE); M_ENQUEUE_INC.setAccessible(true);
+        } catch (Exception e) { throw new RuntimeException(e); }
+    }
+    private SkyLightSectionStorage refStorage() { try { return (SkyLightSectionStorage) F_STORAGE.get(this); } catch (Exception e) { throw new RuntimeException(e); } }
+    private Direction[] propDirs() { try { return (Direction[]) F_PROP_DIRS.get(null); } catch (Exception e) { throw new RuntimeException(e); } }
+    private long pullLightEntry() { try { return F_PULL_LIGHT.getLong(null); } catch (Exception e) { throw new RuntimeException(e); } }
+    private void callEnqueueDec(long p, long q) { try { M_ENQUEUE_DEC.invoke(this, p, q); } catch (Exception e) { throw new RuntimeException(e); } }
+    private void callEnqueueInc(long p, long q) { try { M_ENQUEUE_INC.invoke(this, p, q); } catch (Exception e) { throw new RuntimeException(e); } }
 
     // --- Reflection bridges for inherited methods (no refmap → can't @Shadow on final class) ---
     private static final java.lang.reflect.Method M_GET_STATE;
@@ -96,27 +110,27 @@ public abstract class SkyLightEngineMixin {
     }
 
     private boolean storageLightOnInSection(long sec) {
-        try { return (boolean) STORAGE_LIGHT_ON_IN_SECTION.invoke(storage, sec); }
+        try { return (boolean) STORAGE_LIGHT_ON_IN_SECTION.invoke(refStorage(), sec); }
         catch (Exception e) { throw new RuntimeException(e); }
     }
     private boolean storageStoringLightForSection(long sec) {
-        try { return (boolean) STORAGE_STORING_LIGHT_FOR_SECTION.invoke(storage, sec); }
+        try { return (boolean) STORAGE_STORING_LIGHT_FOR_SECTION.invoke(refStorage(), sec); }
         catch (Exception e) { throw new RuntimeException(e); }
     }
     private int storageGetStoredLevel(long pos) {
-        try { return (int) STORAGE_GET_STORED_LEVEL.invoke(storage, pos); }
+        try { return (int) STORAGE_GET_STORED_LEVEL.invoke(refStorage(), pos); }
         catch (Exception e) { throw new RuntimeException(e); }
     }
     private void storageSetStoredLevel(long pos, int level) {
-        try { STORAGE_SET_STORED_LEVEL.invoke(storage, pos, level); }
+        try { STORAGE_SET_STORED_LEVEL.invoke(refStorage(), pos, level); }
         catch (Exception e) { throw new RuntimeException(e); }
     }
     private boolean storageHasLightDataAtOrBelow(int y) {
-        try { return (boolean) STORAGE_HAS_LIGHT_DATA_AT_OR_BELOW.invoke(storage, y); }
+        try { return (boolean) STORAGE_HAS_LIGHT_DATA_AT_OR_BELOW.invoke(refStorage(), y); }
         catch (Exception e) { throw new RuntimeException(e); }
     }
     private boolean storageIsAboveData(long sec) {
-        try { return (boolean) STORAGE_IS_ABOVE_DATA.invoke(storage, sec); }
+        try { return (boolean) STORAGE_IS_ABOVE_DATA.invoke(refStorage(), sec); }
         catch (Exception e) { throw new RuntimeException(e); }
     }
 
@@ -151,15 +165,15 @@ public abstract class SkyLightEngineMixin {
         if (storageStoringLightForSection(l)) {
             boolean flag = y >= i1;
             if (flag) {
-                this.enqueueDecrease(levelPos, REMOVE_SKY_SOURCE_ENTRY);
-                this.enqueueIncrease(levelPos, ADD_SKY_SOURCE_ENTRY);
+                callEnqueueDec(levelPos, REMOVE_SKY_SOURCE_ENTRY);
+                callEnqueueInc(levelPos, ADD_SKY_SOURCE_ENTRY);
             } else {
                 int j1 = storageGetStoredLevel(levelPos);
                 if (j1 > 0) {
                     storageSetStoredLevel(levelPos, 0);
-                    this.enqueueDecrease(levelPos, LightEngine.QueueEntry.decreaseAllDirections(j1));
+                    callEnqueueDec(levelPos, LightEngine.QueueEntry.decreaseAllDirections(j1));
                 } else {
-                    this.enqueueDecrease(levelPos, PULL_LIGHT_IN_ENTRY);
+                    callEnqueueDec(levelPos, pullLightEntry());
                 }
             }
         }
@@ -219,12 +233,12 @@ public abstract class SkyLightEngineMixin {
                     if (shouldIncrease) {
                         storageSetStoredLevel(j2, level);
                         if (level > 1) {
-                            this.enqueueIncrease(j2,
+                            callEnqueueInc(j2,
                                 LightEngine.QueueEntry.increaseSkipOneDirection(level, true, direction.getOpposite()));
                         }
                     } else {
                         storageSetStoredLevel(j2, 0);
-                        this.enqueueDecrease(j2,
+                        callEnqueueDec(j2,
                             LightEngine.QueueEntry.decreaseSkipOneDirection(level, direction.getOpposite()));
                     }
                 }
@@ -243,7 +257,7 @@ public abstract class SkyLightEngineMixin {
         int i = thisCountEmptySectionsBelowIfAtBorder(sx, sy, sz);
         net.minecraft.world.level.block.state.BlockState blockstate = null;
 
-        for (Direction direction : PROPAGATION_DIRECTIONS) {
+        for (Direction direction : propDirs()) {
             if (LightEngine.QueueEntry.shouldPropagateInDirection(queueEntry, direction)) {
                 int nx = sx + direction.getStepX();
                 int ny = sy + direction.getStepY();
@@ -268,7 +282,7 @@ public abstract class SkyLightEngineMixin {
                             if (!callShapeOccludes(packedPos, blockstate, nKey, blockstate1, direction)) {
                                 storageSetStoredLevel(nKey, i1);
                                 if (i1 > 1) {
-                                    this.enqueueIncrease(nKey,
+                                    callEnqueueInc(nKey,
                                         LightEngine.QueueEntry.increaseSkipOneDirection(i1, callIsEmptyShape(blockstate1), direction.getOpposite()));
                                 }
                                 propagateFromEmptySections(nKey, direction, i1, true, i);
@@ -290,7 +304,7 @@ public abstract class SkyLightEngineMixin {
         int i = thisCountEmptySectionsBelowIfAtBorder(sx, sy, sz);
         int j = LightEngine.QueueEntry.getFromLevel(lightLevel);
 
-        for (Direction direction : PROPAGATION_DIRECTIONS) {
+        for (Direction direction : propDirs()) {
             if (LightEngine.QueueEntry.shouldPropagateInDirection(lightLevel, direction)) {
                 int nx = sx + direction.getStepX();
                 int ny = sy + direction.getStepY();
@@ -304,11 +318,11 @@ public abstract class SkyLightEngineMixin {
                     if (k != 0) {
                         if (k <= j - 1) {
                             storageSetStoredLevel(nKey, 0);
-                            this.enqueueDecrease(nKey,
+                            callEnqueueDec(nKey,
                                 LightEngine.QueueEntry.decreaseSkipOneDirection(k, direction.getOpposite()));
                             propagateFromEmptySections(nKey, direction, k, false, i);
                         } else {
-                            this.enqueueIncrease(nKey,
+                            callEnqueueInc(nKey,
                                 LightEngine.QueueEntry.increaseOnlyOneDirection(k, false, direction.getOpposite()));
                         }
                     }
@@ -359,7 +373,7 @@ public abstract class SkyLightEngineMixin {
                     if (callIsSourceLevel(storageGetStoredLevel(i2))) return;
                     storageSetStoredLevel(i2, 15);
                     if (l1 < k || l1 == maxY) {
-                        this.enqueueIncrease(i2, ADD_SKY_SOURCE_ENTRY);
+                        callEnqueueInc(i2, ADD_SKY_SOURCE_ENTRY);
                     }
                 }
             }
