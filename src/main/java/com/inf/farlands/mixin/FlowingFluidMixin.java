@@ -36,7 +36,7 @@ public abstract class FlowingFluidMixin {
         BlockState blockstate1 = level.getBlockState(blockpos);
         FluidState fluidstate = this.getNewLiquid(level, blockpos, blockstate1);
         if (this.canSpreadTo(level, pos, blockstate, Direction.DOWN, blockpos, blockstate1, level.getFluidState(blockpos), fluidstate.getType())) {
-            this.spreadToSidesCheckLoaded(level, blockpos, blockstate1, Direction.DOWN, fluidstate);
+            this.spreadTo(level, blockpos, blockstate1, Direction.DOWN, fluidstate);
             if (this.invokeSourceNeighborCount(level, pos) >= 3) {
                 this.invokeSpreadToSides(level, pos, state, blockstate);
             }
@@ -45,13 +45,14 @@ public abstract class FlowingFluidMixin {
         }
     }
 
-    private void spreadToSidesCheckLoaded(LevelAccessor level, BlockPos pos, BlockState blockState, Direction direction, FluidState fluidState) {
-        if (!((net.minecraft.world.level.Level)level).isLoaded(pos)) return;
-        if (blockState.getBlock() instanceof LiquidBlockContainer lbc) {
-            lbc.placeLiquid(level, pos, blockState, fluidState);
-        } else {
-            if (!blockState.isAir()) this.beforeDestroyingBlock(level, pos, blockState);
-            level.setBlock(pos, fluidState.createLegacyBlock(), 3);
+    @Overwrite
+    protected void spreadToSides(Level level, BlockPos pos, FluidState fluidState, BlockState blockState) {
+        this.spreadTo(level, pos, blockState, Direction.DOWN, fluidState);
+        Direction[] up = Direction.Plane.HORIZONTAL.stream().toArray(Direction[]::new);
+        for (Direction direction : up) {
+            BlockPos spreadPos = pos.relative(direction);
+            if (!level.isLoaded(spreadPos)) continue;
+            this.spreadTo(level, spreadPos, blockState, direction, fluidState);
         }
     }
 }
