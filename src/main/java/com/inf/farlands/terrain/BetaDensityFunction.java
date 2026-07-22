@@ -44,8 +44,11 @@ public class BetaDensityFunction implements DensityFunction.SimpleFunction {
             // position.  The trilinear interpolation then blends climate
             // smoothly across chunk boundaries instead of snapping abruptly.
             ChunkAccess chunk = BetaTerrain.getCurrentChunk();
+            // Beta biomes are 2D (XZ only), but modern MC biomes are 3D.
+            // Always query at sea level so oceans aren't replaced by cave
+            // biomes (dripstone_caves, lush_caves, etc.) at depth.
             int qx = cx0;  // QuartPos.fromBlock(x0) = x0>>2 = cx0
-            int qy = QuartPos.fromBlock(y);
+            int qy = QuartPos.fromBlock(63);
             int qz = cz0;
 
             double t00, h00, t10, h10, t01, h01, t11, h11;
