@@ -64,11 +64,11 @@ public abstract class BlockLightEngineMixin {
             if (LightEngine.QueueEntry.shouldPropagateInDirection(queueEntry, dir)) {
                 int nx = sx + dir.getStepX(), ny = sy + dir.getStepY(), nz = sz + dir.getStepZ();
                 long nSec = HashUtil.hashSection(nx>>4, ny>>4, nz>>4);
+                DataLayer dl = HashUtil.callGetDataLayer(refStorage(), nSec, true);
+                if (dl == null) continue;
                 int rx = SectionPos.sectionRelative(nx), ry = SectionPos.sectionRelative(ny), rz = SectionPos.sectionRelative(nz);
-                if (storageStoring(nSec)) {
-                    DataLayer dl = HashUtil.callGetDataLayer(refStorage(), nSec, true);
-                    if (dl == null) continue;
-                    int k = dl.get(rx, ry, rz), l = lightLevel - 1;
+                int k = dl.get(rx, ry, rz);
+                int l = lightLevel - 1;
                     if (l > k) {
                         mutablePos.set(nx, ny, nz);
                         BlockState bs1 = callGetState(mutablePos);
@@ -102,12 +102,11 @@ public abstract class BlockLightEngineMixin {
             if (LightEngine.QueueEntry.shouldPropagateInDirection(lightLevel, dir)) {
                 int nx = sx + dir.getStepX(), ny = sy + dir.getStepY(), nz = sz + dir.getStepZ();
                 long nSec = HashUtil.hashSection(nx>>4, ny>>4, nz>>4);
+                DataLayer dl = HashUtil.callGetDataLayer(refStorage(), nSec, true);
+                if (dl == null) continue;
                 int rx = SectionPos.sectionRelative(nx), ry = SectionPos.sectionRelative(ny), rz = SectionPos.sectionRelative(nz);
-                if (storageStoring(nSec)) {
-                    DataLayer dl = HashUtil.callGetDataLayer(refStorage(), nSec, true);
-                    if (dl == null) continue;
-                    int k = dl.get(rx, ry, rz);
-                    if (k != 0) {
+                int k = dl.get(rx, ry, rz);
+                if (k != 0) {
                         if (k <= i - 1) {
                             BlockState bs = callGetState(mutablePos.set(nx, ny, nz));
                             int l = callGetEmission(HashUtil.hashPos((long)nx, (long)ny, (long)nz), bs);
