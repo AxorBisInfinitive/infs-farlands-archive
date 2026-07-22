@@ -32,7 +32,7 @@ public abstract class BlockLightEngineMixin {
     static {
         try {
             Class<?> le = LightEngine.class, lls = net.minecraft.world.level.lighting.LayerLightSectionStorage.class;
-            M_GET_EMISSION = le.getDeclaredMethod("getEmission", Long.TYPE, BlockState.class); M_GET_EMISSION.setAccessible(true);
+            M_GET_EMISSION = BlockLightEngine.class.getDeclaredMethod("getEmission", Long.TYPE, BlockState.class); M_GET_EMISSION.setAccessible(true);
             M_GET_STATE = le.getDeclaredMethod("getState", BlockPos.class); M_GET_STATE.setAccessible(true);
             M_GET_OPACITY = le.getDeclaredMethod("getOpacity", BlockState.class, BlockPos.class); M_GET_OPACITY.setAccessible(true);
             M_SHAPE_OCCLUDES = le.getDeclaredMethod("shapeOccludes", Long.TYPE, BlockState.class, Long.TYPE, BlockState.class, Direction.class); M_SHAPE_OCCLUDES.setAccessible(true);
