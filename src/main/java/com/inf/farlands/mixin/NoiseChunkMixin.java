@@ -6,25 +6,24 @@ import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.levelgen.NoiseChunk;
 import net.minecraft.world.level.levelgen.NoiseRouter;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
 @Mixin(NoiseChunk.class)
 public abstract class NoiseChunkMixin {
 
-    @Shadow
-    protected abstract DensityFunction wrap(DensityFunction df);
-
+    // Replace initialDensityWithoutJaggedness instead of finalDensity
+    // so vanilla post-processing (jaggedness, aquifers, surface builder)
+    // still runs on top of beta terrain, preserving water body placement.
     @Redirect(
         method = "<init>",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/world/level/levelgen/NoiseRouter;finalDensity()Lnet/minecraft/world/level/levelgen/DensityFunction;"
+            target = "Lnet/minecraft/world/level/levelgen/NoiseRouter;initialDensityWithoutJaggedness()Lnet/minecraft/world/level/levelgen/DensityFunction;"
         )
     )
-    private DensityFunction replaceFinalDensity(NoiseRouter router) {
-        DensityFunction original = router.finalDensity();
+    private DensityFunction replaceInitialDensity(NoiseRouter router) {
+        DensityFunction original = router.initialDensityWithoutJaggedness();
         if (!Config.betaTerrain) return original;
         return new BetaDensityFunction();
     }
