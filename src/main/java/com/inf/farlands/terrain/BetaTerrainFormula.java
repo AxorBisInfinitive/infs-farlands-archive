@@ -35,7 +35,12 @@ public final class BetaTerrainFormula {
 
         double height = lerp(lower, upper, blend) * heightScale;
 
-        double tFactor = 1.0 - humidity * temperature;
+        // Beta's WorldChunkManager temperature/humidity were in [0, 1].
+        // Modern MC biome temperature can be negative (frozen) or >1 (desert),
+        // which would make var25 negative and tFactor negative, flipping the
+        // bias direction and sending terrain to the sky.
+        double climateProduct = Math.max(0.0, Math.min(1.0, humidity * temperature));
+        double tFactor = 1.0 - climateProduct;
         tFactor = tFactor * tFactor;
         tFactor = tFactor * tFactor;
         tFactor = 1.0 - tFactor;
@@ -43,9 +48,11 @@ public final class BetaTerrainFormula {
         noiseFactor = clamp(noiseFactor, 0.0, 1.0);
         tFactor = tFactor * noiseFactor + 0.5;
 
-        double hSea = humidity;
-        hSea = adjustHumiditySeaLevel(hSea);
-        double yMidCell = MID_Y_CELL + hSea * 0.5;
+        // Beta uses noise humidity (field_4181_h / 8000.0) for sea-level shift,
+        // not biome humidity.  Range ~[-8, 8] before adjustment → ±12 blocks.
+        double noiseHumidity = noise.sample(4, cx, 0.0, cz) / 8000.0;
+        double hSea = adjustHumiditySeaLevel(noiseHumidity);
+        double yMidCell = MID_Y_CELL + hSea * 4.0;
 
         double bias = (cy - yMidCell) * 12.0;
         bias /= tFactor;

@@ -24,21 +24,21 @@ public class Config {
             Integer.MAX_VALUE
         );
 
-    private static final ModConfigSpec.BooleanValue FLUID_SPREAD_BEYOND_FAR_LANDS =
+    private static final ModConfigSpec.BooleanValue DISABLE_FLUID_SPREAD =
         BUILDER.comment(
-            "Allow fluid (water/lava) to spread beyond the Far Lands boundary (X/Z > 12,550,821).",
-            "Disabling this prevents the massive performance hit from infinite water spread in beta terrain."
-        ).define("fluidSpreadBeyondFarLands", false);
+            "Completely disable fluid (water/lava) spreading.",
+            "Useful in Far Lands where massive water bodies cause severe TPS drops."
+        ).define("disableFluidSpread", false);
 
     static final ModConfigSpec SPEC = BUILDER.build();
 
     public static boolean betaTerrain = true;
     public static int borderAbsoluteMax = Integer.MAX_VALUE;
-    public static boolean fluidSpreadBeyondFarLands = false;
+    public static boolean disableFluidSpread = false;
 
     static void onLoad(final ModConfigEvent event) {
         betaTerrain = BETA_TERRAIN.get();
         borderAbsoluteMax = BORDER_ABSOLUTE_MAX.get();
-        fluidSpreadBeyondFarLands = FLUID_SPREAD_BEYOND_FAR_LANDS.get();
+        disableFluidSpread = DISABLE_FLUID_SPREAD.get();
     }
 }

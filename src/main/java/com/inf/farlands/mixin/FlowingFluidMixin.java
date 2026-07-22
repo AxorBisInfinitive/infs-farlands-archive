@@ -32,9 +32,7 @@ public abstract class FlowingFluidMixin {
     @Overwrite
     protected void spread(Level level, BlockPos pos, FluidState state) {
         if (state.isEmpty()) return;
-        int ax = Math.abs(pos.getX());
-        int az = Math.abs(pos.getZ());
-        if (!Config.fluidSpreadBeyondFarLands && (ax > 12550821 || az > 12550821)) return;
+        if (Config.disableFluidSpread) return;
         BlockPos blockpos = pos.below();
         if (!level.isLoaded(blockpos)) return;
         BlockState blockstate = level.getBlockState(pos);
