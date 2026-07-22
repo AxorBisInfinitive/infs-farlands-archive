@@ -20,7 +20,7 @@ public class HashUtil {
 
     /** Drop entries not accessed within the last 600 ticks. */
     public static void trimLookups(long currentTick) {
-        long cutoff = currentTick - 600;
+        long cutoff = currentTick - 6000;
         blockLookup.clear();
         sectionLookup.values().removeIf(p -> p.lastAccess < cutoff);
     }
