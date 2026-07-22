@@ -27,7 +27,7 @@ public abstract class NoiseChunkMixin {
     }
 
     @Redirect(
-        method = "<init>",
+        method = "cachedClimateSampler",
         at = @At(
             value = "INVOKE",
             target = "Lnet/minecraft/world/level/levelgen/NoiseRouter;continents()Lnet/minecraft/world/level/levelgen/DensityFunction;"
