@@ -1,5 +1,6 @@
 package com.inf.farlands.mixin;
 
+import com.inf.farlands.Config;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -31,6 +32,9 @@ public abstract class FlowingFluidMixin {
     @Overwrite
     protected void spread(Level level, BlockPos pos, FluidState state) {
         if (state.isEmpty()) return;
+        int ax = Math.abs(pos.getX());
+        int az = Math.abs(pos.getZ());
+        if (!Config.fluidSpreadBeyondFarLands && (ax > 12550821 || az > 12550821)) return;
         BlockPos blockpos = pos.below();
         if (!level.isLoaded(blockpos)) return;
         BlockState blockstate = level.getBlockState(pos);
