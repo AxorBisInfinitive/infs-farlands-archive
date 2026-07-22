@@ -2,14 +2,19 @@ package com.inf.farlands.mixin;
 
 import com.inf.farlands.HashUtil;
 import com.inf.farlands.IntBlockPos;
+import com.inf.farlands.IntSectionPos;
+import it.unimi.dsi.fastutil.longs.LongSet;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.lighting.LayerLightSectionStorage;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
+import org.spongepowered.asm.mixin.Shadow;
 
 @Mixin(LayerLightSectionStorage.class)
 public abstract class LayerLightSectionStorageMixin {
+
+    @Shadow private LongSet sectionsAffectedByLightUpdates;
 
     @Overwrite
     protected int getStoredLevel(long levelPos) {
@@ -71,5 +76,20 @@ public abstract class LayerLightSectionStorageMixin {
     @Overwrite
     protected boolean lightOnInSection(long sectionPos) {
         return HashUtil.callGetDataLayer(this, sectionPos, true) != null;
+    }
+
+    @Overwrite
+    protected void markSectionAndNeighborsAsAffected(long sectionPos) {
+        IntSectionPos sp = HashUtil.sectionLookup.get(sectionPos);
+        int sx, sy, sz;
+        if (sp != null) { sx = sp.x; sy = sp.y; sz = sp.z; }
+        else { sx = SectionPos.x(sectionPos); sy = SectionPos.y(sectionPos); sz = SectionPos.z(sectionPos); }
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    this.sectionsAffectedByLightUpdates.add(SectionPos.asLong(sx + dx, sy + dy, sz + dz));
+                }
+            }
+        }
     }
 }

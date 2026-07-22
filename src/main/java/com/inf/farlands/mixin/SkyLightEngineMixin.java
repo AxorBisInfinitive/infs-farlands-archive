@@ -45,6 +45,7 @@ public abstract class SkyLightEngineMixin {
     private static final java.lang.reflect.Method STORAGE_GET_STORED_LEVEL;
     private static final java.lang.reflect.Method STORAGE_SET_STORED_LEVEL;
     private static final java.lang.reflect.Method STORAGE_HAS_LIGHT_DATA_AT_OR_BELOW;
+    private static final java.lang.reflect.Method STORAGE_IS_ABOVE_DATA;
     static {
         try {
             STORAGE_LIGHT_ON_IN_SECTION =
@@ -67,6 +68,10 @@ public abstract class SkyLightEngineMixin {
                 net.minecraft.world.level.lighting.SkyLightSectionStorage.class
                     .getDeclaredMethod("hasLightDataAtOrBelow", Integer.TYPE);
             STORAGE_HAS_LIGHT_DATA_AT_OR_BELOW.setAccessible(true);
+            STORAGE_IS_ABOVE_DATA =
+                net.minecraft.world.level.lighting.SkyLightSectionStorage.class
+                    .getDeclaredMethod("isAboveData", Long.TYPE);
+            STORAGE_IS_ABOVE_DATA.setAccessible(true);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
@@ -90,6 +95,10 @@ public abstract class SkyLightEngineMixin {
     }
     private boolean storageHasLightDataAtOrBelow(int y) {
         try { return (boolean) STORAGE_HAS_LIGHT_DATA_AT_OR_BELOW.invoke(storage, y); }
+        catch (Exception e) { throw new RuntimeException(e); }
+    }
+    private boolean storageIsAboveData(long sec) {
+        try { return (boolean) STORAGE_IS_ABOVE_DATA.invoke(storage, sec); }
         catch (Exception e) { throw new RuntimeException(e); }
     }
 
@@ -316,5 +325,35 @@ public abstract class SkyLightEngineMixin {
             j2++;
         }
         return j2;
+    }
+
+    // === addSourcesAbove: eliminate SectionPos.y(i1) ===
+
+    @Overwrite
+    private void addSourcesAbove(int x, int z, int maxY, int bottomSectionY) {
+        int i = SectionPos.blockToSectionCoord(x);
+        int j = SectionPos.blockToSectionCoord(z);
+        int k = Math.max(
+            Math.max(this.getLowestSourceY(x - 1, z, Integer.MIN_VALUE), this.getLowestSourceY(x + 1, z, Integer.MIN_VALUE)),
+            Math.max(this.getLowestSourceY(x, z - 1, Integer.MIN_VALUE), this.getLowestSourceY(x, z + 1, Integer.MIN_VALUE))
+        );
+        int l = Math.max(maxY, bottomSectionY);
+        int secY = SectionPos.blockToSectionCoord(l);
+        for (long i1 = SectionPos.asLong(i, secY, j);
+             !storageIsAboveData(i1);
+             i1 = SectionPos.offset(i1, Direction.UP), secY++) {
+            if (storageStoringLightForSection(i1)) {
+                int j1 = SectionPos.sectionToBlockCoord(secY);
+                int k1 = j1 + 15;
+                for (int l1 = Math.max(j1, l); l1 <= k1; l1++) {
+                    long i2 = BlockPos.asLong(x, l1, z);
+                    if (isSourceLevel(storageGetStoredLevel(i2))) return;
+                    storageSetStoredLevel(i2, 15);
+                    if (l1 < k || l1 == maxY) {
+                        this.enqueueIncrease(i2, ADD_SKY_SOURCE_ENTRY);
+                    }
+                }
+            }
+        }
     }
 }

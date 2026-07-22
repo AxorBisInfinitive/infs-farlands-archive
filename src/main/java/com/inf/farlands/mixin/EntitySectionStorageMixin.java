@@ -6,6 +6,7 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.*;
 import net.minecraft.core.SectionPos;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.util.AbortableIterationConsumer;
 import net.minecraft.world.level.entity.EntityAccess;
 import net.minecraft.world.level.entity.EntitySection;
@@ -111,5 +112,13 @@ public abstract class EntitySectionStorageMixin<T extends EntityAccess> {
             }
         }
         return result;
+    }
+
+    /** Replace SectionPos.x/z(long) with CHM lookup. */
+    @Overwrite
+    private static long getChunkKeyFromSectionKey(long pos) {
+        IntSectionPos sp = HashUtil.sectionLookup.get(pos);
+        if (sp != null) return ChunkPos.asLong(sp.x, sp.z);
+        return ChunkPos.asLong(SectionPos.x(pos), SectionPos.z(pos));
     }
 }
