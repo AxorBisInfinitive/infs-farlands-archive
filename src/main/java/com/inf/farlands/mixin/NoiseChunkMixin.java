@@ -2,7 +2,6 @@ package com.inf.farlands.mixin;
 
 import com.inf.farlands.Config;
 import com.inf.farlands.terrain.BetaDensityFunction;
-import com.inf.farlands.terrain.WaterBiomeCorrection;
 import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.levelgen.NoiseChunk;
 import net.minecraft.world.level.levelgen.NoiseRouter;
@@ -23,6 +22,6 @@ public abstract class NoiseChunkMixin {
     private DensityFunction replaceFinalDensity(NoiseRouter router) {
         DensityFunction original = router.finalDensity();
         if (!Config.betaTerrain) return original;
-        return new WaterBiomeCorrection(new BetaDensityFunction());
+        return new BetaDensityFunction();
     }
 }

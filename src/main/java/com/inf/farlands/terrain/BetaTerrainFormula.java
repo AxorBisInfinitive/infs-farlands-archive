@@ -10,7 +10,8 @@ public final class BetaTerrainFormula {
 
     private static final double CELL_H = 4.0;
     private static final double CELL_V = 8.0;
-    private static final double MID_Y = 62.0;
+    /** Beta's effective surface center (cellsY/2 = 17/2 = 8.5 cells → y=68). */
+    private static final double MID_Y = 68.0;
     private static final double MID_Y_CELL = MID_Y / CELL_V;
     // = 1/256.  Beta used noise/512 (=1/512) for its 128-block world;
     // modern MC has 384 blocks so the scale doubles proportionally.
@@ -56,8 +57,6 @@ public final class BetaTerrainFormula {
 
         // Beta uses noise humidity (field_4181_h / 8000.0) for sea-level shift,
         // not biome humidity.  Range ~[-8, 8] before adjustment → ±12 blocks.
-        // Also: when humidity noise is negative (dry areas), beta sets var27=0
-        // before adding 0.5, forcing tFactor=0.5 for steeper bias.
         double noiseHumidity = noise.sample(4, cx, 0.0, cz) / 8000.0;
         double hSea = adjustHumiditySeaLevel(noiseHumidity);
         // Beta: when humidity noise < 0 (dry), var27 = 0.0; ... var27 += 0.5
