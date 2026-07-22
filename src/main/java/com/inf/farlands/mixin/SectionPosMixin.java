@@ -66,9 +66,8 @@ public abstract class SectionPosMixin {
 
     @Overwrite
     public static SectionPos of(long packed) {
-        IntSectionPos p = HashUtil.sectionLookup.get(packed);
-        if (p != null) return SectionPos.of(p.x, p.y, p.z);
-        return SectionPos.of(x(packed), y(packed), z(packed));
+        IntSectionPos p = getSectionPos(packed);
+        return SectionPos.of(p.x, p.y, p.z);
     }
 
     // ---- Offset with side channel ----
@@ -80,10 +79,8 @@ public abstract class SectionPosMixin {
 
     @Overwrite
     public static long offset(long packed, int dx, int dy, int dz) {
-        IntSectionPos p = HashUtil.sectionLookup.get(packed);
-        int nx, ny, nz;
-        if (p != null) { nx = p.x + dx; ny = p.y + dy; nz = p.z + dz; }
-        else { nx = x(packed) + dx; ny = y(packed) + dy; nz = z(packed) + dz; }
+        IntSectionPos p = getSectionPos(packed);
+        int nx = p.x + dx, ny = p.y + dy, nz = p.z + dz;
         long key = hashSection((long)nx, (long)ny, (long)nz);
         HashUtil.sectionLookup.put(key, new IntSectionPos(nx, ny, nz));
         return key;
@@ -91,34 +88,36 @@ public abstract class SectionPosMixin {
 
     // ---- blockToSection: uses blockLookup to resolve block-level key ----
 
+    // === method3: block-level key → IntBlockPos ===
+    private static IntBlockPos getBlockPos(long key) {
+        IntBlockPos bp = HashUtil.blockLookup.get(key);
+        return bp != null ? bp
+            : new IntBlockPos(BlockPos.getX(key), BlockPos.getY(key), BlockPos.getZ(key));
+    }
+
     @Overwrite
     public static long blockToSection(long levelPos) {
-        IntBlockPos bp = HashUtil.blockLookup.get(levelPos);
-        int sx, sy, sz;
-        if (bp != null) {
-            sx = bp.x >> 4;
-            sy = bp.y >> 4;
-            sz = bp.z >> 4;
-        } else {
-            sx = BlockPos.getX(levelPos) >> 4;
-            sy = BlockPos.getY(levelPos) >> 4;
-            sz = BlockPos.getZ(levelPos) >> 4;
-        }
+        IntBlockPos bp = getBlockPos(levelPos);
+        int sx = bp.x >> 4, sy = bp.y >> 4, sz = bp.z >> 4;
         long key = hashSection((long)sx, (long)sy, (long)sz);
         HashUtil.sectionLookup.put(key, new IntSectionPos(sx, sy, sz));
         return key;
+    }
+
+    // === method3: section-level key → IntSectionPos ===
+    private static IntSectionPos getSectionPos(long key) {
+        IntSectionPos sp = HashUtil.sectionLookup.get(key);
+        return sp != null ? sp
+            : new IntSectionPos(x(key), y(key), z(key));
     }
 
     // ---- getZeroNode: extract column key from section key ----
 
     @Overwrite
     public static long getZeroNode(long packed) {
-        IntSectionPos p = HashUtil.sectionLookup.get(packed);
-        long cx, cz;
-        if (p != null) { cx = (long)p.x; cz = (long)p.z; }
-        else { cx = (long)x(packed); cz = (long)z(packed); }
-        long key = hashSection(cx, 0, cz);
-        HashUtil.sectionLookup.put(key, new IntSectionPos((int)cx, 0, (int)cz));
+        IntSectionPos p = getSectionPos(packed);
+        long key = hashSection((long)p.x, 0, (long)p.z);
+        HashUtil.sectionLookup.put(key, new IntSectionPos(p.x, 0, p.z));
         return key;
     }
 
@@ -187,11 +186,7 @@ public abstract class SectionPosMixin {
 
     @Overwrite
     public static void aroundAndAtBlockPos(long pos, LongConsumer consumer) {
-        IntBlockPos bp = HashUtil.blockLookup.get(pos);
-        if (bp != null) {
-            SectionPos.aroundAndAtBlockPos(new BlockPos(bp.x, bp.y, bp.z), consumer);
-        } else {
-            SectionPos.aroundAndAtBlockPos(BlockPos.getX(pos), BlockPos.getY(pos), BlockPos.getZ(pos), consumer);
-        }
+        IntBlockPos bp = getBlockPos(pos);
+        SectionPos.aroundAndAtBlockPos(new BlockPos(bp.x, bp.y, bp.z), consumer);
     }
 }

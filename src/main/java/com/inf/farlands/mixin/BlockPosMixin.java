@@ -32,6 +32,12 @@ public abstract class BlockPosMixin {
         return key;
     }
 
+    // === method3: block-level key → IntBlockPos ===
+    private static IntBlockPos getBlockPos(long key) {
+        IntBlockPos bp = HashUtil.blockLookup.get(key);
+        return bp != null ? bp : new IntBlockPos(getX(key), getY(key), getZ(key));
+    }
+
     @Overwrite
     public static long asLong(int x, int y, int z) {
         long key = HashUtil.hashPos((long)x, (long)y, (long)z);
@@ -69,10 +75,8 @@ public abstract class BlockPosMixin {
 
     @Overwrite
     public static long offset(long packedPos, int dx, int dy, int dz) {
-        IntBlockPos pos = HashUtil.blockLookup.get(packedPos);
-        int nx, ny, nz;
-        if (pos != null) { nx = pos.x + dx; ny = pos.y + dy; nz = pos.z + dz; }
-        else { nx = getX(packedPos) + dx; ny = getY(packedPos) + dy; nz = getZ(packedPos) + dz; }
+        IntBlockPos pos = getBlockPos(packedPos);
+        int nx = pos.x + dx, ny = pos.y + dy, nz = pos.z + dz;
         long key = HashUtil.hashPos((long)nx, (long)ny, (long)nz);
         HashUtil.blockLookup.put(key, new IntBlockPos(nx, ny, nz));
         return key;
@@ -80,15 +84,13 @@ public abstract class BlockPosMixin {
 
     @Overwrite
     public static BlockPos of(long packedPos) {
-        IntBlockPos pos = HashUtil.blockLookup.get(packedPos);
-        if (pos != null) return new BlockPos(pos.x, pos.y, pos.z);
-        return new BlockPos(getX(packedPos), getY(packedPos), getZ(packedPos));
+        IntBlockPos pos = getBlockPos(packedPos);
+        return new BlockPos(pos.x, pos.y, pos.z);
     }
 
     @Overwrite
     public static long getFlatIndex(long packedPos) {
-        IntBlockPos pos = HashUtil.blockLookup.get(packedPos);
-        if (pos != null) return HashUtil.hashPos((long)pos.x, 0, (long)pos.z);
-        return packedPos & -16L;
+        IntBlockPos pos = getBlockPos(packedPos);
+        return HashUtil.hashPos((long)pos.x, 0, (long)pos.z);
     }
 }
