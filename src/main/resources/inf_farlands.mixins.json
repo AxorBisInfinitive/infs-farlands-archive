@@ -54,6 +54,7 @@
     "LevelRendererAccessor",
     "SectionStorageMixin",
     "PersistentEntitySectionManagerMixin",
+    "LightDebugRendererMixin",
     "ViewAreaAccessor",
     "CompiledSectionAccessor"
   ],
