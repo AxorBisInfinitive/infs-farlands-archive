@@ -490,7 +490,7 @@ public abstract class SkyLightEngineMixin {
     }
     private DataLayer callGetDLToWrite(long sec) {
         try {
-            java.lang.reflect.Method m = net.minecraft.world.level.lighting.SkyLightSectionStorage.class.getDeclaredMethod("getDataLayerToWrite", Long.TYPE);
+            java.lang.reflect.Method m = net.minecraft.world.level.lighting.LayerLightSectionStorage.class.getDeclaredMethod("getDataLayerToWrite", Long.TYPE);
             m.setAccessible(true);
             return (DataLayer) m.invoke(refStorage(), sec);
         } catch (Exception e) { throw new RuntimeException(e); }
