@@ -38,7 +38,7 @@ public abstract class AquiferMixin {
 
     // === method3: block-level key → IntBlockPos ===
     private static IntBlockPos getBlockPos(long key) {
-        IntBlockPos bp = HashUtil.blockLookup.get(key);
+        IntBlockPos bp = HashUtil.getBlock(key);
         return bp != null ? bp
             : new IntBlockPos(BlockPos.getX(key), BlockPos.getY(key), BlockPos.getZ(key));
     }
@@ -108,9 +108,9 @@ public abstract class AquiferMixin {
                 }
             }
         }
-        HashUtil.blockLookup.put(j2, new IntBlockPos(j2x, j2y, j2z));
-        HashUtil.blockLookup.put(k2, new IntBlockPos(k2x, k2y, k2z));
-        HashUtil.blockLookup.put(l2, new IntBlockPos(l2x, l2y, l2z));
+        HashUtil.putBlock(j2, new IntBlockPos(j2x, j2y, j2z));
+        HashUtil.putBlock(k2, new IntBlockPos(k2x, k2y, k2z));
+        HashUtil.putBlock(l2, new IntBlockPos(l2x, l2y, l2z));
         Aquifer.FluidStatus a1 = getAquiferStatus(j2);
         double d1 = similarity(k1, l1);
         BlockState bs = a1.at(j);

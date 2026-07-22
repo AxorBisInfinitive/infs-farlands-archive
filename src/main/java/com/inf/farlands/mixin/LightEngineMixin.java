@@ -44,7 +44,7 @@ public abstract class LightEngineMixin {
     public void checkBlock(BlockPos pos) {
         IntBlockPos ibp = new IntBlockPos(pos);
         long key = HashUtil.hashPos((long)ibp.x, (long)ibp.y, (long)ibp.z);
-        HashUtil.blockLookup.put(key, ibp);
+        HashUtil.putBlock(key, ibp);
         this.blockNodesToCheck.add(key);
     }
 
@@ -84,7 +84,7 @@ public abstract class LightEngineMixin {
     public int getLightValue(BlockPos levelPos) {
         IntBlockPos ibp = new IntBlockPos(levelPos);
         long key = HashUtil.hashPos((long)ibp.x, (long)ibp.y, (long)ibp.z);
-        HashUtil.blockLookup.put(key, ibp);
+        HashUtil.putBlock(key, ibp);
         long secKey = SectionPos.asLong(
             SectionPos.blockToSectionCoord(ibp.x),
             SectionPos.blockToSectionCoord(ibp.y),

@@ -21,7 +21,7 @@ public abstract class BlockLightEngineMixin {
 
     // === method3: block-level key → IntBlockPos ===
     private static IntBlockPos getBlockPos(long key) {
-        IntBlockPos bp = HashUtil.blockLookup.get(key);
+        IntBlockPos bp = HashUtil.getBlock(key);
         return bp != null ? bp : new IntBlockPos(BlockPos.getX(key), BlockPos.getY(key), BlockPos.getZ(key));
     }
 
@@ -69,7 +69,7 @@ public abstract class BlockLightEngineMixin {
             if (LightEngine.QueueEntry.shouldPropagateInDirection(queueEntry, dir)) {
                 int nx = sx + dir.getStepX(), ny = sy + dir.getStepY(), nz = sz + dir.getStepZ();
                 long nKey = HashUtil.hashPos((long)nx, (long)ny, (long)nz);
-                HashUtil.blockLookup.put(nKey, new IntBlockPos(nx, ny, nz));
+                HashUtil.putBlock(nKey, new IntBlockPos(nx, ny, nz));
                 long nSec = SectionPos.blockToSection(nKey);
                 if (storageStoring(nSec)) {
                     int k = storageGet(nKey), l = lightLevel - 1;
@@ -103,7 +103,7 @@ public abstract class BlockLightEngineMixin {
             if (LightEngine.QueueEntry.shouldPropagateInDirection(lightLevel, dir)) {
                 int nx = sx + dir.getStepX(), ny = sy + dir.getStepY(), nz = sz + dir.getStepZ();
                 long nKey = HashUtil.hashPos((long)nx, (long)ny, (long)nz);
-                HashUtil.blockLookup.put(nKey, new IntBlockPos(nx, ny, nz));
+                HashUtil.putBlock(nKey, new IntBlockPos(nx, ny, nz));
                 long nSec = SectionPos.blockToSection(nKey);
                 if (storageStoring(nSec)) {
                     int k = storageGet(nKey);

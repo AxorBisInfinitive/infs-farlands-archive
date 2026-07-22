@@ -50,8 +50,8 @@ public abstract class SkyLightSectionStorageMixin {
     private boolean callHasBelow(int y)                   { try { return (boolean) M_HAS_BELOW.invoke(this, y); } catch (Exception e) { throw new RuntimeException(e); } }
     private DataLayer callGetDLBool(long s, boolean b)    { try { return (DataLayer) M_GET_DL_BOOL.invoke(this, s, b); } catch (Exception e) { throw new RuntimeException(e); } }
 
-    private static IntBlockPos getBlockPos(long k) { IntBlockPos bp = HashUtil.blockLookup.get(k); return bp != null ? bp : new IntBlockPos(BlockPos.getX(k), BlockPos.getY(k), BlockPos.getZ(k)); }
-    private static IntSectionPos getSectionPos(long k) { IntSectionPos sp = HashUtil.sectionLookup.get(k); return sp != null ? sp : new IntSectionPos(SectionPos.x(k), SectionPos.y(k), SectionPos.z(k)); }
+    private static IntBlockPos getBlockPos(long k) { IntBlockPos bp = HashUtil.getBlock(k); return bp != null ? bp : new IntBlockPos(BlockPos.getX(k), BlockPos.getY(k), BlockPos.getZ(k)); }
+    private static IntSectionPos getSectionPos(long k) { IntSectionPos sp = HashUtil.getSection(k); return sp != null ? sp : new IntSectionPos(SectionPos.x(k), SectionPos.y(k), SectionPos.z(k)); }
 
     @Overwrite
     protected int getLightValue(long packedPos, boolean updateAll) {

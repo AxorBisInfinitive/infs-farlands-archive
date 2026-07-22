@@ -11,7 +11,7 @@ public abstract class MutableBlockPosMixin {
 
     // === method3: block-level key → IntBlockPos ===
     private static IntBlockPos getBlockPos(long key) {
-        IntBlockPos bp = HashUtil.blockLookup.get(key);
+        IntBlockPos bp = HashUtil.getBlock(key);
         return bp != null ? bp
             : new IntBlockPos(BlockPos.getX(key), BlockPos.getY(key), BlockPos.getZ(key));
     }

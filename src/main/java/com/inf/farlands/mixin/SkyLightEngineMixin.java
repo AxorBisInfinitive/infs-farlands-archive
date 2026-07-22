@@ -136,13 +136,13 @@ public abstract class SkyLightEngineMixin {
 
     // === method3: block-level key → IntBlockPos ===
     private static IntBlockPos getBlockPos(long key) {
-        IntBlockPos bp = HashUtil.blockLookup.get(key);
+        IntBlockPos bp = HashUtil.getBlock(key);
         return bp != null ? bp
             : new IntBlockPos(BlockPos.getX(key), BlockPos.getY(key), BlockPos.getZ(key));
     }
     // === method3: section-level key → IntSectionPos ===
     private static IntSectionPos getSectionPos(long key) {
-        IntSectionPos sp = HashUtil.sectionLookup.get(key);
+        IntSectionPos sp = HashUtil.getSection(key);
         return sp != null ? sp
             : new IntSectionPos(SectionPos.x(key), SectionPos.y(key), SectionPos.z(key));
     }
@@ -230,6 +230,7 @@ public abstract class SkyLightEngineMixin {
                 int l1 = SectionPos.sectionToBlockCoord(j1);
                 for (int i2 = 15; i2 >= 0; i2--) {
                     long j2 = BlockPos.asLong(x, l1 + i2, z);
+                    HashUtil.putBlock(j2, new IntBlockPos(x, l1 + i2, z));
                     if (shouldIncrease) {
                         storageSetStoredLevel(j2, level);
                         if (level > 1) {
@@ -263,7 +264,7 @@ public abstract class SkyLightEngineMixin {
                 int ny = sy + direction.getStepY();
                 int nz = sz + direction.getStepZ();
                 long nKey = HashUtil.hashPos((long)nx, (long)ny, (long)nz);
-                HashUtil.blockLookup.put(nKey, new IntBlockPos(nx, ny, nz));
+                HashUtil.putBlock(nKey, new IntBlockPos(nx, ny, nz));
 
                 long nSec = SectionPos.blockToSection(nKey);
                 if (storageStoringLightForSection(nSec)) {
@@ -310,7 +311,7 @@ public abstract class SkyLightEngineMixin {
                 int ny = sy + direction.getStepY();
                 int nz = sz + direction.getStepZ();
                 long nKey = HashUtil.hashPos((long)nx, (long)ny, (long)nz);
-                HashUtil.blockLookup.put(nKey, new IntBlockPos(nx, ny, nz));
+                HashUtil.putBlock(nKey, new IntBlockPos(nx, ny, nz));
 
                 long nSec = SectionPos.blockToSection(nKey);
                 if (storageStoringLightForSection(nSec)) {
@@ -352,6 +353,30 @@ public abstract class SkyLightEngineMixin {
 
     // === addSourcesAbove: eliminate SectionPos.y(i1) ===
 
+    // === removeSourcesBelow: explicit CHM put for downstream getBlockPos ===
+
+    @Overwrite
+    private void removeSourcesBelow(int x, int z, int minY, int bottomSectionY) {
+        if (minY > bottomSectionY) {
+            int i = SectionPos.blockToSectionCoord(x);
+            int j = SectionPos.blockToSectionCoord(z);
+            int k = minY - 1;
+            for (int l = SectionPos.blockToSectionCoord(k); storageHasLightDataAtOrBelow(l); l--) {
+                if (storageStoringLightForSection(SectionPos.asLong(i, l, j))) {
+                    int i1 = SectionPos.sectionToBlockCoord(l);
+                    int j1 = i1 + 15;
+                    for (int k1 = Math.min(j1, k); k1 >= i1; k1--) {
+                        long l1 = BlockPos.asLong(x, k1, z);
+                        HashUtil.putBlock(l1, new IntBlockPos(x, k1, z));
+                        if (callIsSourceLevel(storageGetStoredLevel(l1))) return;
+                        storageSetStoredLevel(l1, 0);
+                        callEnqueueDec(l1, k1 == minY - 1 ? REMOVE_TOP_SKY_SOURCE_ENTRY : REMOVE_SKY_SOURCE_ENTRY);
+                    }
+                }
+            }
+        }
+    }
+
     @Overwrite
     private void addSourcesAbove(int x, int z, int maxY, int bottomSectionY) {
         int i = SectionPos.blockToSectionCoord(x);
@@ -370,6 +395,7 @@ public abstract class SkyLightEngineMixin {
                 int k1 = j1 + 15;
                 for (int l1 = Math.max(j1, l); l1 <= k1; l1++) {
                     long i2 = BlockPos.asLong(x, l1, z);
+                    HashUtil.putBlock(i2, new IntBlockPos(x, l1, z));
                     if (callIsSourceLevel(storageGetStoredLevel(i2))) return;
                     storageSetStoredLevel(i2, 15);
                     if (l1 < k || l1 == maxY) {

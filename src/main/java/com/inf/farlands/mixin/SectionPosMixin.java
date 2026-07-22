@@ -23,14 +23,14 @@ public abstract class SectionPosMixin {
         int y = ((SectionPos)(Object)this).y();
         int z = ((SectionPos)(Object)this).z();
         long key = hashSection((long)x, (long)y, (long)z);
-        HashUtil.sectionLookup.putIfAbsent(key, new IntSectionPos(x, y, z));
+        HashUtil.putSection(key, new IntSectionPos(x, y, z));
         return key;
     }
 
     @Overwrite
     public static long asLong(int x, int y, int z) {
         long key = hashSection((long)x, (long)y, (long)z);
-        HashUtil.sectionLookup.putIfAbsent(key, new IntSectionPos(x, y, z));
+        HashUtil.putSection(key, new IntSectionPos(x, y, z));
         return key;
     }
 
@@ -45,21 +45,21 @@ public abstract class SectionPosMixin {
 
     @Overwrite
     public static int x(long packed) {
-        IntSectionPos p = HashUtil.sectionLookup.get(packed);
+        IntSectionPos p = HashUtil.getSection(packed);
         if (p != null) { p.lastAccess = InfFarlands.getServerTickCount(); return p.x; }
         return (int)(packed >> 42);
     }
 
     @Overwrite
     public static int y(long packed) {
-        IntSectionPos p = HashUtil.sectionLookup.get(packed);
+        IntSectionPos p = HashUtil.getSection(packed);
         if (p != null) { p.lastAccess = InfFarlands.getServerTickCount(); return p.y; }
         return (int)(packed << 44 >> 44);
     }
 
     @Overwrite
     public static int z(long packed) {
-        IntSectionPos p = HashUtil.sectionLookup.get(packed);
+        IntSectionPos p = HashUtil.getSection(packed);
         if (p != null) { p.lastAccess = InfFarlands.getServerTickCount(); return p.z; }
         return (int)(packed << 22 >> 42);
     }
@@ -82,7 +82,7 @@ public abstract class SectionPosMixin {
         IntSectionPos p = getSectionPos(packed);
         int nx = p.x + dx, ny = p.y + dy, nz = p.z + dz;
         long key = hashSection((long)nx, (long)ny, (long)nz);
-        HashUtil.sectionLookup.put(key, new IntSectionPos(nx, ny, nz));
+        HashUtil.putSection(key, new IntSectionPos(nx, ny, nz));
         return key;
     }
 
@@ -90,7 +90,7 @@ public abstract class SectionPosMixin {
 
     // === method3: block-level key → IntBlockPos ===
     private static IntBlockPos getBlockPos(long key) {
-        IntBlockPos bp = HashUtil.blockLookup.get(key);
+        IntBlockPos bp = HashUtil.getBlock(key);
         return bp != null ? bp
             : new IntBlockPos(BlockPos.getX(key), BlockPos.getY(key), BlockPos.getZ(key));
     }
@@ -100,13 +100,13 @@ public abstract class SectionPosMixin {
         IntBlockPos bp = getBlockPos(levelPos);
         int sx = bp.x >> 4, sy = bp.y >> 4, sz = bp.z >> 4;
         long key = hashSection((long)sx, (long)sy, (long)sz);
-        HashUtil.sectionLookup.put(key, new IntSectionPos(sx, sy, sz));
+        HashUtil.putSection(key, new IntSectionPos(sx, sy, sz));
         return key;
     }
 
     // === method3: section-level key → IntSectionPos ===
     private static IntSectionPos getSectionPos(long key) {
-        IntSectionPos sp = HashUtil.sectionLookup.get(key);
+        IntSectionPos sp = HashUtil.getSection(key);
         return sp != null ? sp
             : new IntSectionPos(x(key), y(key), z(key));
     }
@@ -117,14 +117,14 @@ public abstract class SectionPosMixin {
     public static long getZeroNode(long packed) {
         IntSectionPos p = getSectionPos(packed);
         long key = hashSection((long)p.x, 0, (long)p.z);
-        HashUtil.sectionLookup.put(key, new IntSectionPos(p.x, 0, p.z));
+        HashUtil.putSection(key, new IntSectionPos(p.x, 0, p.z));
         return key;
     }
 
     @Overwrite
     public static long getZeroNode(int x, int z) {
         long key = hashSection((long)x, 0, (long)z);
-        HashUtil.sectionLookup.put(key, new IntSectionPos(x, 0, z));
+        HashUtil.putSection(key, new IntSectionPos(x, 0, z));
         return key;
     }
 

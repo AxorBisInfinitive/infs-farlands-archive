@@ -16,7 +16,7 @@ public abstract class SectionStorageMixin {
 
     // === method3: section-level key → IntSectionPos ===
     private static IntSectionPos getSectionPos(long key) {
-        IntSectionPos sp = HashUtil.sectionLookup.get(key);
+        IntSectionPos sp = HashUtil.getSection(key);
         return sp != null ? sp
             : new IntSectionPos(SectionPos.x(key), SectionPos.y(key), SectionPos.z(key));
     }

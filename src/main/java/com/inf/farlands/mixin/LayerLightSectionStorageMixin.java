@@ -18,14 +18,14 @@ public abstract class LayerLightSectionStorageMixin {
 
     // === method3: block-level key → IntBlockPos ===
     private static IntBlockPos getBlockPos(long key) {
-        IntBlockPos bp = HashUtil.blockLookup.get(key);
+        IntBlockPos bp = HashUtil.getBlock(key);
         return bp != null ? bp
             : new IntBlockPos(net.minecraft.core.BlockPos.getX(key), net.minecraft.core.BlockPos.getY(key), net.minecraft.core.BlockPos.getZ(key));
     }
 
     // === method3: section-level key → IntSectionPos ===
     private static IntSectionPos getSectionPos(long key) {
-        IntSectionPos sp = HashUtil.sectionLookup.get(key);
+        IntSectionPos sp = HashUtil.getSection(key);
         return sp != null ? sp
             : new IntSectionPos(SectionPos.x(key), SectionPos.y(key), SectionPos.z(key));
     }
