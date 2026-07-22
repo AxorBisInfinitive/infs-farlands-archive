@@ -15,6 +15,10 @@ public final class BetaTerrainFormula {
     // = 1/256.  Beta used noise/512 (=1/512) for its 128-block world;
     // modern MC has 384 blocks so the scale doubles proportionally.
     private static final double heightScale = 256.0 / 65536.0;
+    // Beta clamps the top 4 cells (top 32 blocks) to force air.
+    // For modern 384-block world, clamp from y=288 (cy=center of cell 36).
+    private static final double CLAMP_START_CELL = 35.0;
+    private static final double CLAMP_RANGE = 4.0;
 
     private BetaTerrainFormula() {}
 
@@ -52,6 +56,8 @@ public final class BetaTerrainFormula {
 
         // Beta uses noise humidity (field_4181_h / 8000.0) for sea-level shift,
         // not biome humidity.  Range ~[-8, 8] before adjustment → ±12 blocks.
+        // Also: when humidity noise is negative (dry areas), beta sets var27=0
+        // before adding 0.5, forcing tFactor=0.5 for steeper bias.
         double noiseHumidity = noise.sample(4, cx, 0.0, cz) / 8000.0;
         double hSea = adjustHumiditySeaLevel(noiseHumidity);
         // Beta: when humidity noise < 0 (dry), var27 = 0.0; ... var27 += 0.5
@@ -62,7 +68,15 @@ public final class BetaTerrainFormula {
         bias /= tFactor;
         if (cy < yMidCell) bias *= 4.0;
 
-        return height - bias;
+        double density = height - bias;
+
+        // Beta: top cells ramp density to -10 to force air at world ceiling.
+        if (cy > CLAMP_START_CELL) {
+            double t = Math.min(1.0, (cy - CLAMP_START_CELL) / CLAMP_RANGE);
+            density = density * (1.0 - t) + (-10.0) * t;
+        }
+
+        return density;
     }
 
     private static double adjustHumiditySeaLevel(double h) {
