@@ -417,7 +417,13 @@ public abstract class SkyLightEngineMixin {
     }
 
     // === propagateLightSources: explicit CHM put for chunk init sky light ===
-    @Shadow private net.minecraft.world.level.chunk.LightChunkGetter chunkSource;
+    private net.minecraft.world.level.chunk.LightChunkGetter getChunkSource() {
+        try {
+            java.lang.reflect.Field f = LightEngine.class.getDeclaredField("chunkSource");
+            f.setAccessible(true);
+            return (net.minecraft.world.level.chunk.LightChunkGetter) f.get(this);
+        } catch (Exception e) { throw new RuntimeException(e); }
+    }
     @Shadow private ChunkSkyLightSources emptyChunkSources;
 
     // --- Additional reflection bridges for propagateLightSources ---
@@ -478,7 +484,7 @@ public abstract class SkyLightEngineMixin {
         }
     }
     private net.minecraft.world.level.lighting.ChunkSkyLightSources getChunkSourcesOrEmpty(int cx, int cz) {
-        net.minecraft.world.level.chunk.LightChunk lc = chunkSource.getChunkForLighting(cx, cz);
+        net.minecraft.world.level.chunk.LightChunk lc = getChunkSource().getChunkForLighting(cx, cz);
         return lc != null ? lc.getSkyLightSources() : emptyChunkSources;
     }
     private DataLayer callGetDLToWrite(long sec) {
