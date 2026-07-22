@@ -1,241 +1,224 @@
-# root3Int — 彻底消除 side-channel，BlockPos/SectionPos 纯 int 改造
+# root3Int — 消除 side-channel，BlockPos/SectionPos 纯 int 改造
 
-## 目标
+## 改造模式（唯一规则）
 
-将 `BlockPos.asLong()` 和 `SectionPos.asLong()` 从"hash + side-channel 反查"改为"纯 hash"。`long packed` 仅作为 `Long2ObjectMap` 的 key，不再反解坐标。坐标从 `BlockPos`/`SectionPos` 自身的 `x/y/z` 字段读取。
+对每一处 `long` 返回值和调用方，执行两条操作：
 
-**一句话**：`getX(packed)` 和 `SectionPos.x(packed)` 从系统中消失。`asLong()` 只是 hash，不可逆。
+```
+规则 1：method2（返回 long）→ 复制一份 method3（返回 BlockPos/SectionPos/ChunkPos）
+规则 2：method1（调用 method2）→ @Overwrite，method2() 换成 method3()
+```
 
-## 预期效果
+method2 永远不动。当所有 method1 都换成了 method3，method2 无人调用，安全删除。
 
-| 指标 | 改造前 | 改造后 |
-|------|--------|--------|
-| Mixin 数量 | 47 | ~25 |
-| `ConcurrentHashMap` side-channel | `blockLookup` 3.7M 实例，`sectionLookup` 数千 | **0** |
-| `IntBlockPos` / `IntSectionPos` 对象 | 每 tick 创建数千 | **0** |
-| TTL 清理 | 每 200 tick 遍历 CHM | **不存在** |
-| `SectionPos.x(packed)` 开销 | CHM.get + Long 装箱 | **不存在**（调用方直接读字段） |
-| 光照 race crash | 偶尔 | **不存在的概念** |
-| GC 压力（CHM 膨胀） | 高峰 120MB | 0 |
-| 33.5M 坐标限制 | 已消除 | 已消除（保持） |
+### 示例
 
-## 调用点统计
+```java
+// 原版：
+int method1() {
+    long value = method2();       // method2 返回 long
+    int x = BlockPos.getX(value); // 消费 long
+    // ...
+}
 
-| 调用类型 | 数量 | 改动方式 |
-|----------|------|---------|
-| `BlockPos.getX/getY/getZ(long)` | 32 | 逐点改为从持有方 BlockPos 读字段 |
-| `SectionPos.x/y/z(long)` | 19 | 逐点改为从持有方 SectionPos 读字段 |
-| `ChunkPos.getX/getZ(long)` | 12 | 改为 `chunk.x` / `chunk.z` |
-| `FriendlyByteBuf` read/write BlockPos/SectionPos | 104 | 一次性改 4 个 Mixin 方法 |
-| NBT BlockPos 序列化 | 17 | `NbtUtils.@Overwrite` 2 处 |
-| **合计** | **184** | |
+long method2() {
+    return someLong;
+}
 
-## 阶段 1：BlockPos 3int 化
+// 改造后：
+// 规则 1 — 复制 method3，返回 BlockPos：
+BlockPos method3() {
+    return someBlockPos;  // 与 method2 语义等价
+}
 
-### 1.1 `BlockPos.asLong()` 改为纯 hash
+// 规则 2 — @Overwrite method1，method2() → method3()：
+@Overwrite
+int method1() {
+    BlockPos value = method3();  // 只改这一行
+    int x = value.getX();        // 现在直接从对象读字段
+    // ...
+}
+```
 
-**文件**：`BlockPosMixin.java`
+### 类别一览
 
-- 实例 `asLong()`：只调用 `HashUtil.hashPos(x, y, z)`，**不写 `blockLookup`**
-- 静态 `asLong(int, int, int)`：同上
+| 场景 | method2 | method3 | method1 在哪 |
+|------|---------|---------|-------------|
+| BlockPos 自身方法 | `BlockPos.asLong(x,y,z)` | `new BlockPos(x,y,z)` | `offset(long,dir)` 等方法体 |
+| MutableBlockPos | `MutableBlockPos.asLong()` | `this`（自身就是 BlockPos） | MutableBlockPos 内部方法 |
+| 序列化读 | `FriendlyByteBuf.readLong()` | `readInt()×3 → new BlockPos(...)` | `readBlockPos()` |
+| 序列化写 | `FriendlyByteBuf.writeLong()` | `writeInt(x); writeInt(y); writeInt(z)` | `writeBlockPos(BlockPos)` |
+| NBT 读 | `CompoundTag.getLong()` | `getInt("X/Y/Z") → new BlockPos(...)` | `NbtUtils.readBlockPos()` |
+| NBT 写 | `CompoundTag.putLong()` | `putInt("X/Y/Z")` | `NbtUtils.writeBlockPos()` |
+| Map 迭代（光照/实体） | `LongAVLTreeSet.nextLong()` | 查 sectionLookup → `SectionPos.of(...)`（改造结束后删） | 迭代消费方法 |
+| 结构生成 | `BlockPos.offset(long,dir)` | `new BlockPos(this.x+dx, this.y+dy, this.z+dz)` | 结构生成调用方 |
+| ChunkPos | `ChunkPos.toLong()` | `new ChunkPos(x,z)` | `getMinBlockX(long)` 等方法 |
 
-**验收**：`blockLookup` 不再有新条目写入。`asLong()` 返回值不再保证可逆。
+方法2 是 `LongAVLTreeSet.nextLong()` 时，方法3 需查 side-channel。这是唯一需要 side-channel 的边界——改造结束后方法3 随 side-channel 一起删除。
 
-### 1.2 追踪所有 `BlockPos.getX/getY/getZ(long)` 调用点
+---
 
-**范围**：原版 32 处调用。
+## 阶段 1：序列化层
 
-对每个调用点：
-
-1. 确认 `packed` 的来源——通常是从 `someMap.keySet()` 或 `BlockPos.asLong()` 返回
-2. 如果调用方本身持有 `BlockPos` 对象，改为 `pos.getX()`（实例方法）
-3. 如果调用方只持有 `long packed`——改为同时存储 `BlockPos` 对象，或改用 `IntBlockPos` 临时包装
-
-一个遍历后这个 BlockPos 引用自然被持有，这样它就是个不持有真正坐标的对象。调用方的 `getX(packed)` 直接改为 `pos.x`。
-
-**验收**：32 处全部覆盖。`BlockPos.getX(long)` 不再被任何原版代码调用（Mixin 可以保留 fallback 但标记 deprecated）。
-
-### 1.3 `BlockPos.offset(long, Direction)` / `offset(long, dx, dy, dz)` 
-
-**文件**：`BlockPosMixin.java`
-
-这两个是静态方法，从 `packed` 解出坐标后做偏移再 pack。
-
-- 保留，但内部从 `blockLookup` 查不到时就位掩码 fallback——和现在一样
-- 或直接删，改为调用方用 `pos.offset(direction)` 实例方法
-
-**验收**：编译通过，功能等价。
-
-### 1.4 `MutableBlockPosMixin.asLong()`
-
-**文件**：`MutableBlockPosMixin.java`
-
-同 1.1——纯 hash，不写 side-channel。
-
-**验收**：编译通过。
-
-### 1.5 删 `HashUtil.blockLookup`
-
-**文件**：`HashUtil.java`
-
-- 删 `public static final Map<Long, IntBlockPos> blockLookup`
-- `trimLookups` 中 `blockLookup.clear()` 行删掉
-
-**验收**：编译通过，`blockLookup` 无引用。
-
-## 阶段 2：SectionPos 3int 化
-
-### 2.1 `SectionPos.asLong()` 改为纯 hash
-
-**文件**：`SectionPosMixin.java`
-
-同 1.1——只 hash，不写 `sectionLookup`。
-
-**验收**：`sectionLookup` 不再有新条目写入。
-
-### 2.2 追踪所有 `SectionPos.x/y/z(long)` 调用点
-
-**范围**：原版 19 处。
-
-处理方式和 1.2 相同——调用方改为从 `SectionPos` 对象读字段。
-
-**高优先级**：
-
-| 文件 | 方法 | 原因 |
-|------|------|------|
-| `LayerLightSectionStorage` | `updateSectionStatus`, `markSectionAndNeighborsAsAffected` | 光照引擎——当前 crash 来源 |
-| `EntitySectionStorage` | `forEachAccessibleNonEmptySection`, `getChunkSections` | 实体碰撞——X-index 可回退原版 subSet |
-| `SkyLightSectionStorage` | 数处 | 天空光照 |
-| `SectionStorage` | `readColumn` | 数据加载 |
-
-**验收**：19 处全部覆盖。TTL 清理不再被光照/实体系统依赖。
-
-### 2.3 `SectionPos.offset(long)`
-
-**文件**：`SectionPosMixin.java`
-
-保留方法签名，内部从 hash 解坐标需要 `sectionLookup` fallback——但如果调用方改为传 `SectionPos` 对象，这个方法可删。
-
-**验收**：所有 `offset` 调用方改为用 `SectionPos` 实例方法或直接算坐标。
-
-### 2.4 `EntitySectionStorageMixin`
-
-**文件**：`EntitySectionStorageMixin.java`
-
-当前用 X-index 替代 subSet。改为纯 hash 后，subSet 恢复原版语义（数值连续性恢复没用——hash 仍然是随机的），X-index 仍需保留。
-
-**验收**：功能不变，性能不变。
-
-### 2.5 光照相关 Mixin 清理
-
-| 文件 | 变更 |
-|------|------|
-| `LightEngineMixin` | `checkBlock` 不再需要 `blockLookup.put`。`getLightValue` 不再需要查 `blockLookup` 解 BlockPos——直接用参数。B 策略保留（`updateSectionStatus` 入口刷新 TTL——仍需 TTL） |
-| `LayerLightSectionStorageMixin` | `getStoredLevel` / `setStoredLevel` 不再需要 `blockLookup.get` 反查——`levelPos` 的坐标直接从调用方传 |
-
-**验收**：编译通过，光照功能正常。
-
-## 阶段 3：序列化
-
-### 3.1 `FriendlyByteBufMixin`
+### 1.1 FriendlyByteBuf（4 个方法，不可拆分）
 
 **文件**：`FriendlyByteBufMixin.java`
 
-| 方法 | 改动 |
+```java
+// 规则 1 — method3（3int 版本）：
+void writeBlockPos3int(BlockPos pos) {
+    writeInt(pos.getX()); writeInt(pos.getY()); writeInt(pos.getZ());
+}
+BlockPos readBlockPos3int() {
+    return new BlockPos(readInt(), readInt(), readInt());
+}
+void writeSectionPos3int(SectionPos pos) {
+    writeInt(pos.x()); writeInt(pos.y()); writeInt(pos.z());
+}
+SectionPos readSectionPos3int() {
+    return SectionPos.of(readInt(), readInt(), readInt());
+}
+
+// 规则 2 — method1 @Overwrite：
+@Overwrite void writeBlockPos(BlockPos pos) { writeBlockPos3int(pos); }
+@Overwrite BlockPos readBlockPos() { return readBlockPos3int(); }
+@Overwrite void writeSectionPos(SectionPos pos) { writeSectionPos3int(pos); }
+@Overwrite SectionPos readSectionPos() { return readSectionPos3int(); }
+```
+
+**验收**：网络包中 BlockPos/SectionPos 使用 3int。客户端-服务端正常。
+
+### 1.2 NBT 序列化
+
+**文件**：NbtUtils Mixin
+
+```java
+@Overwrite
+void writeBlockPos(CompoundTag tag, BlockPos pos) {
+    tag.putInt("X", pos.getX()); tag.putInt("Y", pos.getY()); tag.putInt("Z", pos.getZ());
+}
+@Overwrite
+BlockPos readBlockPos(CompoundTag tag) {
+    return new BlockPos(tag.getInt("X"), tag.getInt("Y"), tag.getInt("Z"));
+}
+```
+
+### 1.3 STREAM_CODEC
+
+`BlockPos.STREAM_CODEC` / `SectionPos.STREAM_CODEC` → 3int codec。
+
+**验收**：新存档读写正常。老存档不兼容（可接受）。
+
+---
+
+## 阶段 2：BlockPos 调用点（32 个）
+
+对每个调用点执行规则 1+2。
+
+| 优先级 | 目标 | 估计 | method2 | method3 | 验证 |
+|--------|------|------|---------|---------|------|
+| 1 | BlockPos 自身方法（offset 等） | ~8 | `BlockPos.asLong()` | `this`（实例自身） | 正常坐标功能不变 |
+| 2 | MutableBlockPos | ~3 | `MutableBlockPos.asLong()` | `this` | 同上 |
+| 3 | 序列化消费者 | ~10 | `FriendlyByteBuf.readBlockPos()` | 阶段 1 已改，直接有 BlockPos | 阶段 1 完成后自动覆盖 |
+| 4 | Map 迭代 + getX(long) | ~5 | `LongIterator.nextLong()` | 查 blockLookup | 正常坐标功能不变 |
+| 5 | 结构生成 offset 链 | ~6 | `BlockPos.offset(long, dir)` | `new BlockPos(x+dx, y+dy, z+dz)` | 结构生成不崩 |
+
+同优先级可独立验证、独立 commit。
+
+**验收**：32 处全部覆盖。`BlockPos.getX/getY/getZ(long)` 不再被原版调用。
+
+---
+
+## 阶段 3：SectionPos 调用点（19 个）
+
+高优先级目标：
+
+| 文件 | method1 | method2 | method3 |
+|------|---------|---------|---------|
+| `LayerLightSectionStorage` | `updateSectionStatus` | `LongAVLTreeSet.nextLong()` | 查 sectionLookup → `SectionPos.of(x,y,z)` |
+| `LayerLightSectionStorage` | `markSectionAndNeighborsAsAffected` | 同上 | 同上 |
+| `EntitySectionStorage` | `forEachAccessibleNonEmptySection` | `LongIterator.nextLong()` | 同上（同时提供 X-index 坐标） |
+| `EntitySectionStorage` | `getChunkSections` | 同上 | 同上 |
+| `SkyLightSectionStorage` | 数处 | 同上 | 同上 |
+| `SectionStorage` | `readColumn` | `readLong()` | 同上 |
+
+**EntitySectionStorage 特殊处理**：X-index 需要 X 坐标。method3 中从 sectionLookup 获取 IntSectionPos，同时传给 X-index 和下游 method1。
+
+**验收**：19 处全部覆盖。`SectionPos.x/y/z(long)` 不再被原版调用。
+
+---
+
+## 阶段 4：ChunkPos 调用点（12 个）
+
+`ChunkPos.getX/getZ(long)` → 改为 `chunk.x / chunk.z`。method2 = `ChunkPos.toLong()`。
+
+**验收**：12 处全部覆盖。
+
+---
+
+## 阶段 5：清理
+
+所有原版调用方不再经过 method2 时：
+
+### 5.1 删文件
+
+- `IntBlockPos.java`
+- `IntSectionPos.java`
+- `PosKey.java`
+- `SectionKey.java`
+
+### 5.2 HashUtil 清理
+
+- 删 `blockLookup`
+- 删 `sectionLookup`
+- 删 `trimLookups`
+- 删 `callGetDataLayer` / `callGetDataLayerToWrite`（如果光照不再需要）
+- 保留 `hashPos` / `hashSection`（`asLong()` 仍需 hash）
+
+### 5.3 InfFarlands 清理
+
+- 删 `tickCounter`、`getServerTickCount()`、`TRIM_INTERVAL`、trimLookups 调用
+
+### 5.4 Mixin @Overwrite 删除
+
+| Mixin | 删 |
+|-------|-----|
+| `BlockPosMixin` | `getX(long)`, `getY(long)`, `getZ(long)`, `offset(long,dir)`, `offset(long,dx,dy,dz)` |
+| `SectionPosMixin` | `x(long)`, `y(long)`, `z(long)`, `offset(long)` |
+| `ChunkPosMixin` | `getX(long)`, `getZ(long)` |
+| `MutableBlockPosMixin` | `asLong()` 中 blockLookup.put 逻辑 |
+
+### 5.5 光照 Mixin 简化
+
+| 文件 | 变更 |
 |------|------|
-| `writeBlockPos` | `writeLong` → `writeInt x3` |
-| `readBlockPos` | `readLong` → `readInt x3` → `new BlockPos(x,y,z)` |
-| `writeSectionPos` | 同上 |
-| `readSectionPos` | 同上 |
+| `LightEngineMixin` | B 策略可删（TTL 消失）。`checkBlock` 不再 `blockLookup.put` |
+| `LayerLightSectionStorageMixin` | 不需 side-channel 反查 |
 
-**验收**：客户端/服务端之间 BlockPos/SectionPos 传输正确。
+### 5.6 `mixins.json`
 
-### 3.2 NBT 序列化
+移除已删条目。
 
-**文件**：`NbtUtils` @Overwrite 或 Mixin
+---
 
-- `readBlockPos(CompoundTag)` → 改为读三个 int tag
-- `writeBlockPos(CompoundTag, BlockPos)` → 改为写三个 int tag
-- `SectionPos` 对应的 NBT 序列化同理
+## 阶段 6：验收
 
-**验收**：存档读写正确。老存档不需要兼容。
-
-### 3.3 `BlockPos.STREAM_CODEC` / `SectionPos.STREAM_CODEC`
-
-改为 3int codec。
-
-**验收**：网络包编解码正确。
-
-## 阶段 4：清理
-
-### 4.1 删除的文件
-
-| 文件 | 原因 |
-|------|------|
-| `IntBlockPos.java` | 不再需要 |
-| `IntSectionPos.java` | 不再需要 |
-| `PosKey.java` | 不再需要 |
-| `SectionKey.java` | 不再需要 |
-
-### 4.2 HashUtil 清理
-
-- 删 `blockLookup` 字段
-- 删 `sectionLookup` 字段（？——仍需要给 TTL 用）
-- 如果 `sectionLookup` 完全消除→删 `trimLookups`、TTL 逻辑
-- 保留 `hashPos` / `hashSection`（`asLong()` 需要）
-
-### 4.3 InfFarlands 清理
-
-- 删 `tickCounter`
-- 删 `getServerTickCount()`
-- 删 `TRIM_INTERVAL`
-- 删 trimLookups 调用
-
-### 4.4 可删/简化的 Mixin
-
-| Mixin | 状态 |
-|------|------|
-| `BlockPosMixin` | 简化——只剩 `asLong()`（纯 hash），删掉 `getX/getY/getZ` @Overwrite |
-| `MutableBlockPosMixin` | 简化——只剩 `asLong()` |
-| `SectionPosMixin` | 简化——只剩 `asLong()`，删掉 `x/y/z/offset` 全部 @Overwrite |
-| `ChunkPosMixin` | 简化——删 `getMinBlockX/getMinBlockZ` @Overwrite |
-| `FriendlyByteBufMixin` | 保留——3int 序列化 |
-| `EntitySectionStorageMixin` | 保留——X-index |
-| `LightEngineMixin` | 保留——B 策略 refresh，但 `checkBlock` 简化 |
-| `LayerLightSectionStorageMixin` | 简化——不需要反查 blockLookup |
-| `ChunkHolderMixin` | 可删——网络包不再需要 section key 替换 |
-| `ClientPacketListenerMixin` | 可删——极端坐标过滤逻辑简化 |
-
-### 4.5 `mixins.json` 清理
-
-移除已删的 Mixin 条目。
-
-## 阶段 5：验收
-
-### 5.1 正常坐标
-
+### 正常坐标
 - [ ] 构建通过
-- [ ] 地形正常（beta 地形无退化）
-- [ ] 实体移动/碰撞正常
-- [ ] 光照正常（不崩、不暗、不闪）
+- [ ] 地形正常、光照正常、实体正常
 
-### 5.2 极端坐标
-
+### 极端坐标
 - [ ] 33.5M+ 不崩
-- [ ] 12.5M Far Lands 正常生成
-- [ ] 2.1B 坐标正常移动
-- [ ] 光照不崩
+- [ ] 12.5M Far Lands 正常
+- [ ] 2.1B 正常移动
 
-### 5.3 性能和内存
+### 性能
+- [ ] 启动/稳态内存下降
+- [ ] spark profile 中 CHM / IntBlockPos 消失
+- [ ] 无 TTL race crash
 
-- [ ] 启动内存下降（没有 blockLookup/sectionLookup）
-- [ ] 稳态内存下降
-- [ ] spark profile 中 `ConcurrentHashMap.get` / `IntBlockPos` 等消失
-- [ ] 无 TTL 相关 race crash
+### 存档
+- [ ] 新存档 3int NBT
+- [ ] 重启后坐标不丢失
 
-### 5.4 存档兼容
-
-- [ ] 新存档写入 3int NBT
-- [ ] 服务器重启后坐标不丢失
-
-**不要求**兼容老存档——破坏性变更是可接受的。
+不要求兼容老存档。

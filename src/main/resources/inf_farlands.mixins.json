@@ -9,6 +9,7 @@
     "SectionPosMixin",
     "LayerLightSectionStorageMixin",
     "LightEngineMixin",
+    "SkyLightEngineMixin",
     "ChunkHolderMixin",
     "ClientPacketListenerMixin",
     "FriendlyByteBufMixin",
