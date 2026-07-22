@@ -107,19 +107,18 @@ public abstract class BlockLightEngineMixin {
                 int rx = SectionPos.sectionRelative(nx), ry = SectionPos.sectionRelative(ny), rz = SectionPos.sectionRelative(nz);
                 int k = dl.get(rx, ry, rz);
                 if (k != 0) {
-                        if (k <= i - 1) {
-                            BlockState bs = callGetState(mutablePos.set(nx, ny, nz));
-                            int l = callGetEmission(HashUtil.hashPos((long)nx, (long)ny, (long)nz), bs);
-                            dl.set(rx, ry, rz, 0);
-                            long nKey = HashUtil.hashPos((long)nx, (long)ny, (long)nz);
-                            HashUtil.putBlock(nKey, new IntBlockPos(nx, ny, nz));
-                            if (l < k) callEnqueueDec(nKey, LightEngine.QueueEntry.decreaseSkipOneDirection(k, dir.getOpposite()));
-                            if (l > 0) callEnqueueInc(nKey, LightEngine.QueueEntry.increaseLightFromEmission(l, callIsEmptyShape(bs)));
-                        } else {
-                            long nKey = HashUtil.hashPos((long)nx, (long)ny, (long)nz);
-                            HashUtil.putBlock(nKey, new IntBlockPos(nx, ny, nz));
-                            callEnqueueInc(nKey, LightEngine.QueueEntry.increaseOnlyOneDirection(k, false, dir.getOpposite()));
-                        }
+                    if (k <= i - 1) {
+                        BlockState bs = callGetState(mutablePos.set(nx, ny, nz));
+                        int l = callGetEmission(HashUtil.hashPos((long)nx, (long)ny, (long)nz), bs);
+                        dl.set(rx, ry, rz, 0);
+                        long nKey = HashUtil.hashPos((long)nx, (long)ny, (long)nz);
+                        HashUtil.putBlock(nKey, new IntBlockPos(nx, ny, nz));
+                        if (l < k) callEnqueueDec(nKey, LightEngine.QueueEntry.decreaseSkipOneDirection(k, dir.getOpposite()));
+                        if (l > 0) callEnqueueInc(nKey, LightEngine.QueueEntry.increaseLightFromEmission(l, callIsEmptyShape(bs)));
+                    } else {
+                        long nKey = HashUtil.hashPos((long)nx, (long)ny, (long)nz);
+                        HashUtil.putBlock(nKey, new IntBlockPos(nx, ny, nz));
+                        callEnqueueInc(nKey, LightEngine.QueueEntry.increaseOnlyOneDirection(k, false, dir.getOpposite()));
                     }
                 }
             }
