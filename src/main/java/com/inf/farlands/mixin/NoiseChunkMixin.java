@@ -1,6 +1,7 @@
 package com.inf.farlands.mixin;
 
 import com.inf.farlands.Config;
+import com.inf.farlands.terrain.BetaContinentalness;
 import com.inf.farlands.terrain.BetaDensityFunction;
 import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.levelgen.NoiseChunk;
@@ -23,5 +24,18 @@ public abstract class NoiseChunkMixin {
         DensityFunction original = router.finalDensity();
         if (!Config.betaTerrain) return original;
         return new BetaDensityFunction();
+    }
+
+    @Redirect(
+        method = "<init>",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/world/level/levelgen/NoiseRouter;continents()Lnet/minecraft/world/level/levelgen/DensityFunction;"
+        )
+    )
+    private DensityFunction replaceContinents(NoiseRouter router) {
+        DensityFunction original = router.continents();
+        if (!Config.betaTerrain) return original;
+        return new BetaContinentalness(new BetaDensityFunction());
     }
 }
