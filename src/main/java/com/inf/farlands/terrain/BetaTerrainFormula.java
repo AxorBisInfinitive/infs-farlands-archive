@@ -12,7 +12,9 @@ public final class BetaTerrainFormula {
     private static final double CELL_V = 8.0;
     private static final double MID_Y = 62.0;
     private static final double MID_Y_CELL = MID_Y / CELL_V;
-    private static final double heightScale = 128.0 / 65536.0;
+    // = 1/256.  Beta used noise/512 (=1/512) for its 128-block world;
+    // modern MC has 384 blocks so the scale doubles proportionally.
+    private static final double heightScale = 256.0 / 65536.0;
 
     private BetaTerrainFormula() {}
 
