@@ -17,67 +17,55 @@ import org.spongepowered.asm.mixin.Shadow;
 @Mixin(BlockLightEngine.class)
 public abstract class BlockLightEngineMixin {
 
-    @Shadow private BlockPos.MutableBlockPos mutablePos;
-    @Shadow private BlockLightSectionStorage storage;
-    @Shadow protected abstract void enqueueDecrease(long packedPos, long queueEntry);
-    @Shadow protected abstract void enqueueIncrease(long packedPos, long queueEntry);
-    @Shadow private static Direction[] PROPAGATION_DIRECTIONS;
+    @Shadow private BlockPos.MutableBlockPos mutablePos; // declared in BlockLightEngine
 
     // === method3: block-level key → IntBlockPos ===
     private static IntBlockPos getBlockPos(long key) {
         IntBlockPos bp = HashUtil.blockLookup.get(key);
-        return bp != null ? bp
-            : new IntBlockPos(BlockPos.getX(key), BlockPos.getY(key), BlockPos.getZ(key));
+        return bp != null ? bp : new IntBlockPos(BlockPos.getX(key), BlockPos.getY(key), BlockPos.getZ(key));
     }
 
-    // --- Reflection bridges (no refmap → can't @Shadow inherited methods) ---
-    private static final java.lang.reflect.Method M_GET_EMISSION;
-    private static final java.lang.reflect.Method M_GET_STATE;
-    private static final java.lang.reflect.Method M_GET_OPACITY;
-    private static final java.lang.reflect.Method M_SHAPE_OCCLUDES;
-    private static final java.lang.reflect.Method M_IS_EMPTY_SHAPE;
-    private static final java.lang.reflect.Method M_STORING;
-    private static final java.lang.reflect.Method M_STORAGE_GET;
-    private static final java.lang.reflect.Method M_STORAGE_SET;
+    // --- Reflection bridges (no refmap, can't @Shadow inherited members on final class) ---
+    private static final java.lang.reflect.Method M_GET_EMISSION, M_GET_STATE, M_GET_OPACITY, M_SHAPE_OCCLUDES, M_IS_EMPTY_SHAPE;
+    private static final java.lang.reflect.Method M_ENQUEUE_DEC, M_ENQUEUE_INC, M_STORING, M_STORAGE_GET, M_STORAGE_SET;
+    private static final java.lang.reflect.Field F_STORAGE, F_PROP_DIRS;
     static {
         try {
-            Class<?> le = LightEngine.class;
-            M_GET_EMISSION = le.getDeclaredMethod("getEmission", Long.TYPE, BlockState.class);
-            M_GET_EMISSION.setAccessible(true);
-            M_GET_STATE = le.getDeclaredMethod("getState", BlockPos.class);
-            M_GET_STATE.setAccessible(true);
-            M_GET_OPACITY = le.getDeclaredMethod("getOpacity", BlockState.class, BlockPos.class);
-            M_GET_OPACITY.setAccessible(true);
-            M_SHAPE_OCCLUDES = le.getDeclaredMethod("shapeOccludes", Long.TYPE, BlockState.class, Long.TYPE, BlockState.class, Direction.class);
-            M_SHAPE_OCCLUDES.setAccessible(true);
-            M_IS_EMPTY_SHAPE = le.getDeclaredMethod("isEmptyShape", BlockState.class);
-            M_IS_EMPTY_SHAPE.setAccessible(true);
-            M_STORING = net.minecraft.world.level.lighting.LayerLightSectionStorage.class
-                .getDeclaredMethod("storingLightForSection", Long.TYPE);
-            M_STORING.setAccessible(true);
-            M_STORAGE_GET = net.minecraft.world.level.lighting.LayerLightSectionStorage.class
-                .getDeclaredMethod("getStoredLevel", Long.TYPE);
-            M_STORAGE_GET.setAccessible(true);
-            M_STORAGE_SET = net.minecraft.world.level.lighting.LayerLightSectionStorage.class
-                .getDeclaredMethod("setStoredLevel", Long.TYPE, Integer.TYPE);
-            M_STORAGE_SET.setAccessible(true);
+            Class<?> le = LightEngine.class, lls = net.minecraft.world.level.lighting.LayerLightSectionStorage.class;
+            M_GET_EMISSION = le.getDeclaredMethod("getEmission", Long.TYPE, BlockState.class); M_GET_EMISSION.setAccessible(true);
+            M_GET_STATE = le.getDeclaredMethod("getState", BlockPos.class); M_GET_STATE.setAccessible(true);
+            M_GET_OPACITY = le.getDeclaredMethod("getOpacity", BlockState.class, BlockPos.class); M_GET_OPACITY.setAccessible(true);
+            M_SHAPE_OCCLUDES = le.getDeclaredMethod("shapeOccludes", Long.TYPE, BlockState.class, Long.TYPE, BlockState.class, Direction.class); M_SHAPE_OCCLUDES.setAccessible(true);
+            M_IS_EMPTY_SHAPE = le.getDeclaredMethod("isEmptyShape", BlockState.class); M_IS_EMPTY_SHAPE.setAccessible(true);
+            M_ENQUEUE_DEC = le.getDeclaredMethod("enqueueDecrease", Long.TYPE, Long.TYPE); M_ENQUEUE_DEC.setAccessible(true);
+            M_ENQUEUE_INC = le.getDeclaredMethod("enqueueIncrease", Long.TYPE, Long.TYPE); M_ENQUEUE_INC.setAccessible(true);
+            M_STORING = lls.getDeclaredMethod("storingLightForSection", Long.TYPE); M_STORING.setAccessible(true);
+            M_STORAGE_GET = lls.getDeclaredMethod("getStoredLevel", Long.TYPE); M_STORAGE_GET.setAccessible(true);
+            M_STORAGE_SET = lls.getDeclaredMethod("setStoredLevel", Long.TYPE, Integer.TYPE); M_STORAGE_SET.setAccessible(true);
+            F_STORAGE = le.getDeclaredField("storage"); F_STORAGE.setAccessible(true);
+            F_PROP_DIRS = le.getDeclaredField("PROPAGATION_DIRECTIONS"); F_PROP_DIRS.setAccessible(true);
         } catch (Exception e) { throw new RuntimeException(e); }
     }
+    private Object storage() { try { return F_STORAGE.get(this); } catch (Exception e) { throw new RuntimeException(e); } }
+    private Direction[] propDirs() { try { return (Direction[]) F_PROP_DIRS.get(null); } catch (Exception e) { throw new RuntimeException(e); } }
     private int callGetEmission(long p, BlockState s)    { try { return (int) M_GET_EMISSION.invoke(this, p, s); } catch (Exception e) { throw new RuntimeException(e); } }
     private BlockState callGetState(BlockPos p)           { try { return (BlockState) M_GET_STATE.invoke(this, p); } catch (Exception e) { throw new RuntimeException(e); } }
     private int callGetOpacity(BlockState s, BlockPos p) { try { return (int) M_GET_OPACITY.invoke(this, s, p); } catch (Exception e) { throw new RuntimeException(e); } }
     private boolean callShapeOccludes(long a, BlockState sa, long b, BlockState sb, Direction d) { try { return (boolean) M_SHAPE_OCCLUDES.invoke(this, a, sa, b, sb, d); } catch (Exception e) { throw new RuntimeException(e); } }
     private boolean callIsEmptyShape(BlockState s)       { try { return (boolean) M_IS_EMPTY_SHAPE.invoke(null, s); } catch (Exception e) { throw new RuntimeException(e); } }
-    private boolean storageStoring(long s)               { try { return (boolean) M_STORING.invoke(storage, s); } catch (Exception e) { throw new RuntimeException(e); } }
-    private int storageGet(long p)                       { try { return (int) M_STORAGE_GET.invoke(storage, p); } catch (Exception e) { throw new RuntimeException(e); } }
-    private void storageSet(long p, int l)               { try { M_STORAGE_SET.invoke(storage, p, l); } catch (Exception e) { throw new RuntimeException(e); } }
+    private void callEnqueueDec(long p, long q)           { try { M_ENQUEUE_DEC.invoke(this, p, q); } catch (Exception e) { throw new RuntimeException(e); } }
+    private void callEnqueueInc(long p, long q)           { try { M_ENQUEUE_INC.invoke(this, p, q); } catch (Exception e) { throw new RuntimeException(e); } }
+    private boolean storageStoring(long s)               { try { return (boolean) M_STORING.invoke(storage(), s); } catch (Exception e) { throw new RuntimeException(e); } }
+    private int storageGet(long p)                       { try { return (int) M_STORAGE_GET.invoke(storage(), p); } catch (Exception e) { throw new RuntimeException(e); } }
+    private void storageSet(long p, int l)               { try { M_STORAGE_SET.invoke(storage(), p, l); } catch (Exception e) { throw new RuntimeException(e); } }
 
     @Overwrite
     protected void propagateIncrease(long packedPos, long queueEntry, int lightLevel) {
         IntBlockPos src = getBlockPos(packedPos);
         int sx = src.x, sy = src.y, sz = src.z;
         BlockState blockstate = null;
-        for (Direction dir : PROPAGATION_DIRECTIONS) {
+        Direction[] dirs = propDirs();
+        for (Direction dir : dirs) {
             if (LightEngine.QueueEntry.shouldPropagateInDirection(queueEntry, dir)) {
                 int nx = sx + dir.getStepX(), ny = sy + dir.getStepY(), nz = sz + dir.getStepZ();
                 long nKey = HashUtil.hashPos((long)nx, (long)ny, (long)nz);
@@ -96,7 +84,7 @@ public abstract class BlockLightEngineMixin {
                             if (!callShapeOccludes(packedPos, blockstate, nKey, bs1, dir)) {
                                 storageSet(nKey, i1);
                                 if (i1 > 1)
-                                    enqueueIncrease(nKey, LightEngine.QueueEntry.increaseSkipOneDirection(i1, callIsEmptyShape(bs1), dir.getOpposite()));
+                                    callEnqueueInc(nKey, LightEngine.QueueEntry.increaseSkipOneDirection(i1, callIsEmptyShape(bs1), dir.getOpposite()));
                             }
                         }
                     }
@@ -110,7 +98,8 @@ public abstract class BlockLightEngineMixin {
         IntBlockPos src = getBlockPos(packedPos);
         int sx = src.x, sy = src.y, sz = src.z;
         int i = LightEngine.QueueEntry.getFromLevel(lightLevel);
-        for (Direction dir : PROPAGATION_DIRECTIONS) {
+        Direction[] dirs = propDirs();
+        for (Direction dir : dirs) {
             if (LightEngine.QueueEntry.shouldPropagateInDirection(lightLevel, dir)) {
                 int nx = sx + dir.getStepX(), ny = sy + dir.getStepY(), nz = sz + dir.getStepZ();
                 long nKey = HashUtil.hashPos((long)nx, (long)ny, (long)nz);
@@ -123,10 +112,10 @@ public abstract class BlockLightEngineMixin {
                             BlockState bs = callGetState(mutablePos.set(nx, ny, nz));
                             int l = callGetEmission(nKey, bs);
                             storageSet(nKey, 0);
-                            if (l < k) enqueueDecrease(nKey, LightEngine.QueueEntry.decreaseSkipOneDirection(k, dir.getOpposite()));
-                            if (l > 0) enqueueIncrease(nKey, LightEngine.QueueEntry.increaseLightFromEmission(l, callIsEmptyShape(bs)));
+                            if (l < k) callEnqueueDec(nKey, LightEngine.QueueEntry.decreaseSkipOneDirection(k, dir.getOpposite()));
+                            if (l > 0) callEnqueueInc(nKey, LightEngine.QueueEntry.increaseLightFromEmission(l, callIsEmptyShape(bs)));
                         } else {
-                            enqueueIncrease(nKey, LightEngine.QueueEntry.increaseOnlyOneDirection(k, false, dir.getOpposite()));
+                            callEnqueueInc(nKey, LightEngine.QueueEntry.increaseOnlyOneDirection(k, false, dir.getOpposite()));
                         }
                     }
                 }
