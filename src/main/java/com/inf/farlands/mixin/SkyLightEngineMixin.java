@@ -263,23 +263,22 @@ public abstract class SkyLightEngineMixin {
 
     @Overwrite
     protected void propagateIncrease(long packedPos, long queueEntry, int lightLevel) {
-        IntBlockPos src = getBlockPos(packedPos);
+        IntBlockPos src = getBlockPos(packedPos); // CHM read for source (from queue)
         int sx = src.x, sy = src.y, sz = src.z;
-
         int i = thisCountEmptySectionsBelowIfAtBorder(sx, sy, sz);
         net.minecraft.world.level.block.state.BlockState blockstate = null;
-
         for (Direction direction : propDirs()) {
             if (LightEngine.QueueEntry.shouldPropagateInDirection(queueEntry, direction)) {
                 int nx = sx + direction.getStepX();
                 int ny = sy + direction.getStepY();
                 int nz = sz + direction.getStepZ();
-                long nKey = HashUtil.hashPos((long)nx, (long)ny, (long)nz);
-                HashUtil.putBlock(nKey, new IntBlockPos(nx, ny, nz));
-
-                long nSec = SectionPos.blockToSection(nKey);
+                // Direct DataLayer access — bypass CHM entirely
+                long nSec = SectionPos.asLong(SectionPos.blockToSectionCoord(nx), SectionPos.blockToSectionCoord(ny), SectionPos.blockToSectionCoord(nz));
+                int rx = SectionPos.sectionRelative(nx), ry = SectionPos.sectionRelative(ny), rz = SectionPos.sectionRelative(nz);
                 if (storageStoringLightForSection(nSec)) {
-                    int k = storageGetStoredLevel(nKey);
+                    DataLayer dl = HashUtil.callGetDataLayer(refStorage(), nSec, true);
+                    if (dl == null) continue;
+                    int k = dl.get(rx, ry, rz);
                     int l = lightLevel - 1;
                     if (l > k) {
                         this.mutablePos.set(nx, ny, nz);
@@ -291,13 +290,14 @@ public abstract class SkyLightEngineMixin {
                                     ? net.minecraft.world.level.block.Blocks.AIR.defaultBlockState()
                                     : callGetState(this.mutablePos.set(sx, sy, sz));
                             }
+                            long nKey = HashUtil.hashPos((long)nx, (long)ny, (long)nz);
                             if (!callShapeOccludes(packedPos, blockstate, nKey, blockstate1, direction)) {
-                                storageSetStoredLevel(nKey, i1);
+                                dl.set(rx, ry, rz, i1); // direct DataLayer write
                                 if (i1 > 1) {
-                                    callEnqueueInc(nKey,
-                                        LightEngine.QueueEntry.increaseSkipOneDirection(i1, callIsEmptyShape(blockstate1), direction.getOpposite()));
+                                    HashUtil.putBlock(nKey, new IntBlockPos(nx, ny, nz)); // put only for queue downstream
+                                    callEnqueueInc(nKey, LightEngine.QueueEntry.increaseSkipOneDirection(i1, callIsEmptyShape(blockstate1), direction.getOpposite()));
                                 }
-                                propagateFromEmptySections(nKey, direction, i1, true, i);
+                                propagateFromEmptySections(nx, ny, nz, direction, i1, true, i);
                             }
                         }
                     }
@@ -312,30 +312,30 @@ public abstract class SkyLightEngineMixin {
     protected void propagateDecrease(long packedPos, long lightLevel) {
         IntBlockPos src = getBlockPos(packedPos);
         int sx = src.x, sy = src.y, sz = src.z;
-
         int i = thisCountEmptySectionsBelowIfAtBorder(sx, sy, sz);
         int j = LightEngine.QueueEntry.getFromLevel(lightLevel);
-
         for (Direction direction : propDirs()) {
             if (LightEngine.QueueEntry.shouldPropagateInDirection(lightLevel, direction)) {
                 int nx = sx + direction.getStepX();
                 int ny = sy + direction.getStepY();
                 int nz = sz + direction.getStepZ();
-                long nKey = HashUtil.hashPos((long)nx, (long)ny, (long)nz);
-                HashUtil.putBlock(nKey, new IntBlockPos(nx, ny, nz));
-
-                long nSec = SectionPos.blockToSection(nKey);
+                long nSec = SectionPos.asLong(SectionPos.blockToSectionCoord(nx), SectionPos.blockToSectionCoord(ny), SectionPos.blockToSectionCoord(nz));
+                int rx = SectionPos.sectionRelative(nx), ry = SectionPos.sectionRelative(ny), rz = SectionPos.sectionRelative(nz);
                 if (storageStoringLightForSection(nSec)) {
-                    int k = storageGetStoredLevel(nKey);
+                    DataLayer dl = HashUtil.callGetDataLayer(refStorage(), nSec, true);
+                    if (dl == null) continue;
+                    int k = dl.get(rx, ry, rz);
                     if (k != 0) {
                         if (k <= j - 1) {
-                            storageSetStoredLevel(nKey, 0);
-                            callEnqueueDec(nKey,
-                                LightEngine.QueueEntry.decreaseSkipOneDirection(k, direction.getOpposite()));
-                            propagateFromEmptySections(nKey, direction, k, false, i);
+                            dl.set(rx, ry, rz, 0);
+                            long nKey = HashUtil.hashPos((long)nx, (long)ny, (long)nz);
+                            HashUtil.putBlock(nKey, new IntBlockPos(nx, ny, nz));
+                            callEnqueueDec(nKey, LightEngine.QueueEntry.decreaseSkipOneDirection(k, direction.getOpposite()));
+                            propagateFromEmptySections(nx, ny, nz, direction, k, false, i);
                         } else {
-                            callEnqueueInc(nKey,
-                                LightEngine.QueueEntry.increaseOnlyOneDirection(k, false, direction.getOpposite()));
+                            long nKey = HashUtil.hashPos((long)nx, (long)ny, (long)nz);
+                            HashUtil.putBlock(nKey, new IntBlockPos(nx, ny, nz));
+                            callEnqueueInc(nKey, LightEngine.QueueEntry.increaseOnlyOneDirection(k, false, direction.getOpposite()));
                         }
                     }
                 }
