@@ -274,29 +274,31 @@ public abstract class SkyLightEngineMixin {
                 int nz = sz + direction.getStepZ();
                 // Direct DataLayer access — bypass CHM entirely
                 long nSec = HashUtil.hashSection(nx>>4, ny>>4, nz>>4);
-                DataLayer dl = HashUtil.callGetDataLayer(refStorage(), nSec, true);
-                if (dl == null) continue;
                 int rx = SectionPos.sectionRelative(nx), ry = SectionPos.sectionRelative(ny), rz = SectionPos.sectionRelative(nz);
-                int k = dl.get(rx, ry, rz);
-                int l = lightLevel - 1;
-                if (l > k) {
-                    this.mutablePos.set(nx, ny, nz);
-                    net.minecraft.world.level.block.state.BlockState blockstate1 = callGetState(this.mutablePos);
-                    int i1 = lightLevel - callGetOpacity(blockstate1, this.mutablePos);
-                    if (i1 > k) {
-                        if (blockstate == null) {
-                            blockstate = LightEngine.QueueEntry.isFromEmptyShape(queueEntry)
-                                ? net.minecraft.world.level.block.Blocks.AIR.defaultBlockState()
-                                : callGetState(this.mutablePos.set(sx, sy, sz));
-                        }
-                        long nKey = HashUtil.hashPos((long)nx, (long)ny, (long)nz);
-                        if (!callShapeOccludes(packedPos, blockstate, nKey, blockstate1, direction)) {
-                            dl.set(rx, ry, rz, i1);
-                            if (i1 > 1) {
-                                HashUtil.putBlock(nKey, new IntBlockPos(nx, ny, nz));
-                                callEnqueueInc(nKey, LightEngine.QueueEntry.increaseSkipOneDirection(i1, callIsEmptyShape(blockstate1), direction.getOpposite()));
+                if (storageStoringLightForSection(nSec)) {
+                    DataLayer dl = HashUtil.callGetDataLayer(refStorage(), nSec, true);
+                    if (dl == null) continue;
+                    int k = dl.get(rx, ry, rz);
+                    int l = lightLevel - 1;
+                    if (l > k) {
+                        this.mutablePos.set(nx, ny, nz);
+                        net.minecraft.world.level.block.state.BlockState blockstate1 = callGetState(this.mutablePos);
+                        int i1 = lightLevel - callGetOpacity(blockstate1, this.mutablePos);
+                        if (i1 > k) {
+                            if (blockstate == null) {
+                                blockstate = LightEngine.QueueEntry.isFromEmptyShape(queueEntry)
+                                    ? net.minecraft.world.level.block.Blocks.AIR.defaultBlockState()
+                                    : callGetState(this.mutablePos.set(sx, sy, sz));
                             }
-                            propagateFromEmptySections(nx, ny, nz, direction, i1, true, i);
+                            long nKey = HashUtil.hashPos((long)nx, (long)ny, (long)nz);
+                            if (!callShapeOccludes(packedPos, blockstate, nKey, blockstate1, direction)) {
+                                dl.set(rx, ry, rz, i1); // direct DataLayer write
+                                if (i1 > 1) {
+                                    HashUtil.putBlock(nKey, new IntBlockPos(nx, ny, nz)); // put only for queue downstream
+                                    callEnqueueInc(nKey, LightEngine.QueueEntry.increaseSkipOneDirection(i1, callIsEmptyShape(blockstate1), direction.getOpposite()));
+                                }
+                                propagateFromEmptySections(nx, ny, nz, direction, i1, true, i);
+                            }
                         }
                     }
                 }
@@ -318,21 +320,23 @@ public abstract class SkyLightEngineMixin {
                 int ny = sy + direction.getStepY();
                 int nz = sz + direction.getStepZ();
                 long nSec = HashUtil.hashSection(nx>>4, ny>>4, nz>>4);
-                DataLayer dl = HashUtil.callGetDataLayer(refStorage(), nSec, true);
-                if (dl == null) continue;
                 int rx = SectionPos.sectionRelative(nx), ry = SectionPos.sectionRelative(ny), rz = SectionPos.sectionRelative(nz);
-                int k = dl.get(rx, ry, rz);
-                if (k != 0) {
-                    if (k <= j - 1) {
-                        dl.set(rx, ry, rz, 0);
-                        long nKey = HashUtil.hashPos((long)nx, (long)ny, (long)nz);
-                        HashUtil.putBlock(nKey, new IntBlockPos(nx, ny, nz));
-                        callEnqueueDec(nKey, LightEngine.QueueEntry.decreaseSkipOneDirection(k, direction.getOpposite()));
-                        propagateFromEmptySections(nx, ny, nz, direction, k, false, i);
-                    } else {
-                        long nKey = HashUtil.hashPos((long)nx, (long)ny, (long)nz);
-                        HashUtil.putBlock(nKey, new IntBlockPos(nx, ny, nz));
-                        callEnqueueInc(nKey, LightEngine.QueueEntry.increaseOnlyOneDirection(k, false, direction.getOpposite()));
+                if (storageStoringLightForSection(nSec)) {
+                    DataLayer dl = HashUtil.callGetDataLayer(refStorage(), nSec, true);
+                    if (dl == null) continue;
+                    int k = dl.get(rx, ry, rz);
+                    if (k != 0) {
+                        if (k <= j - 1) {
+                            dl.set(rx, ry, rz, 0);
+                            long nKey = HashUtil.hashPos((long)nx, (long)ny, (long)nz);
+                            HashUtil.putBlock(nKey, new IntBlockPos(nx, ny, nz));
+                            callEnqueueDec(nKey, LightEngine.QueueEntry.decreaseSkipOneDirection(k, direction.getOpposite()));
+                            propagateFromEmptySections(nx, ny, nz, direction, k, false, i);
+                        } else {
+                            long nKey = HashUtil.hashPos((long)nx, (long)ny, (long)nz);
+                            HashUtil.putBlock(nKey, new IntBlockPos(nx, ny, nz));
+                            callEnqueueInc(nKey, LightEngine.QueueEntry.increaseOnlyOneDirection(k, false, direction.getOpposite()));
+                        }
                     }
                 }
             }
@@ -371,18 +375,20 @@ public abstract class SkyLightEngineMixin {
             int rx = SectionPos.sectionRelative(x), rz = SectionPos.sectionRelative(z);
             for (int l = SectionPos.blockToSectionCoord(k); storageHasLightDataAtOrBelow(l); l--) {
                 long nSec = HashUtil.hashSection(i, l, j);
-                DataLayer dl = HashUtil.callGetDataLayer(refStorage(), nSec, true);
-                if (dl == null) continue;
-                int i1 = SectionPos.sectionToBlockCoord(l);
-                int j1 = i1 + 15;
-                for (int k1 = Math.min(j1, k); k1 >= i1; k1--) {
-                    int ry = SectionPos.sectionRelative(k1);
-                    int level = dl.get(rx, ry, rz);
-                    if (callIsSourceLevel(level)) return;
-                    dl.set(rx, ry, rz, 0);
-                    long l1 = BlockPos.asLong(x, k1, z);
-                    HashUtil.putBlock(l1, new IntBlockPos(x, k1, z));
-                    callEnqueueDec(l1, k1 == minY - 1 ? REMOVE_TOP_SKY_SOURCE_ENTRY : REMOVE_SKY_SOURCE_ENTRY);
+                if (storageStoringLightForSection(nSec)) {
+                    DataLayer dl = HashUtil.callGetDataLayer(refStorage(), nSec, true);
+                    if (dl == null) continue;
+                    int i1 = SectionPos.sectionToBlockCoord(l);
+                    int j1 = i1 + 15;
+                    for (int k1 = Math.min(j1, k); k1 >= i1; k1--) {
+                        int ry = SectionPos.sectionRelative(k1);
+                        int level = dl.get(rx, ry, rz);
+                        if (callIsSourceLevel(level)) return;
+                        dl.set(rx, ry, rz, 0);
+                        long l1 = BlockPos.asLong(x, k1, z);
+                        HashUtil.putBlock(l1, new IntBlockPos(x, k1, z));
+                        callEnqueueDec(l1, k1 == minY - 1 ? REMOVE_TOP_SKY_SOURCE_ENTRY : REMOVE_SKY_SOURCE_ENTRY);
+                    }
                 }
             }
         }
@@ -401,22 +407,20 @@ public abstract class SkyLightEngineMixin {
         for (long i1 = HashUtil.hashSection(i, secY, j);
              !storageIsAboveData(i1);
              i1 = SectionPos.offset(i1, Direction.UP), secY++) {
-             DataLayer dl = HashUtil.callGetDataLayer(refStorage(), i1, true);
-             if (dl == null) continue;
-             int j1 = SectionPos.sectionToBlockCoord(secY);
-             int k1 = j1 + 15;
-             int drx = SectionPos.sectionRelative(x), drz = SectionPos.sectionRelative(z);
-             for (int l1 = Math.max(j1, l); l1 <= k1; l1++) {
-                 int dry = SectionPos.sectionRelative(l1);
-                 if (callIsSourceLevel(dl.get(drx, dry, drz))) return;
-                 dl.set(drx, dry, drz, 15);
-                 if (l1 < k || l1 == maxY) {
-                     long i2 = BlockPos.asLong(x, l1, z);
-                     HashUtil.putBlock(i2, new IntBlockPos(x, l1, z));
-                     callEnqueueInc(i2, ADD_SKY_SOURCE_ENTRY);
-                 }
-             }
-         }
+            if (storageStoringLightForSection(i1)) {
+                int j1 = SectionPos.sectionToBlockCoord(secY);
+                int k1 = j1 + 15;
+                for (int l1 = Math.max(j1, l); l1 <= k1; l1++) {
+                    long i2 = BlockPos.asLong(x, l1, z);
+                    HashUtil.putBlock(i2, new IntBlockPos(x, l1, z));
+                    if (callIsSourceLevel(storageGetStoredLevel(i2))) return;
+                    storageSetStoredLevel(i2, 15);
+                    if (l1 < k || l1 == maxY) {
+                        callEnqueueInc(i2, ADD_SKY_SOURCE_ENTRY);
+                    }
+                }
+            }
+        }
     }
 
     // === propagateLightSources: explicit CHM put for chunk init sky light ===
