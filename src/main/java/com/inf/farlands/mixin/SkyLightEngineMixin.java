@@ -2,6 +2,7 @@ package com.inf.farlands.mixin;
 
 import com.inf.farlands.HashUtil;
 import com.inf.farlands.IntBlockPos;
+import com.inf.farlands.IntSectionPos;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
@@ -102,18 +103,25 @@ public abstract class SkyLightEngineMixin {
         catch (Exception e) { throw new RuntimeException(e); }
     }
 
+    // === method3: block-level key → IntBlockPos ===
+    private static IntBlockPos getBlockPos(long key) {
+        IntBlockPos bp = HashUtil.blockLookup.get(key);
+        return bp != null ? bp
+            : new IntBlockPos(BlockPos.getX(key), BlockPos.getY(key), BlockPos.getZ(key));
+    }
+    // === method3: section-level key → IntSectionPos ===
+    private static IntSectionPos getSectionPos(long key) {
+        IntSectionPos sp = HashUtil.sectionLookup.get(key);
+        return sp != null ? sp
+            : new IntSectionPos(SectionPos.x(key), SectionPos.y(key), SectionPos.z(key));
+    }
+
     // === checkNode ===
 
     @Overwrite
     protected void checkNode(long levelPos) {
-        IntBlockPos bp = HashUtil.blockLookup.get(levelPos);
-        if (bp != null) {
-            checkNodeWithPos(bp.x, bp.y, bp.z, levelPos);
-        } else {
-            checkNodeWithPos(
-                BlockPos.getX(levelPos), BlockPos.getY(levelPos), BlockPos.getZ(levelPos), levelPos
-            );
-        }
+        IntBlockPos bp = getBlockPos(levelPos);
+        checkNodeWithPos(bp.x, bp.y, bp.z, levelPos);
     }
 
     private void checkNodeWithPos(int x, int y, int z, long levelPos) {
@@ -144,13 +152,8 @@ public abstract class SkyLightEngineMixin {
 
     @Overwrite
     private int countEmptySectionsBelowIfAtBorder(long packedPos) {
-        IntBlockPos bp = HashUtil.blockLookup.get(packedPos);
-        if (bp != null) {
-            return countEmptySectionsBelowIfAtBorder(bp.x, bp.y, bp.z);
-        }
-        return countEmptySectionsBelowIfAtBorder(
-            BlockPos.getX(packedPos), BlockPos.getY(packedPos), BlockPos.getZ(packedPos)
-        );
+        IntBlockPos bp = getBlockPos(packedPos);
+        return countEmptySectionsBelowIfAtBorder(bp.x, bp.y, bp.z);
     }
 
     private int countEmptySectionsBelowIfAtBorder(int x, int y, int z) {
@@ -175,15 +178,8 @@ public abstract class SkyLightEngineMixin {
     @Overwrite
     private void propagateFromEmptySections(long packedPos, Direction direction, int level,
                                             boolean shouldIncrease, int emptySections) {
-        IntBlockPos bp = HashUtil.blockLookup.get(packedPos);
-        if (bp != null) {
-            propagateFromEmptySections(bp.x, bp.y, bp.z, direction, level, shouldIncrease, emptySections);
-        } else {
-            propagateFromEmptySections(
-                BlockPos.getX(packedPos), BlockPos.getY(packedPos), BlockPos.getZ(packedPos),
-                direction, level, shouldIncrease, emptySections
-            );
-        }
+        IntBlockPos bp = getBlockPos(packedPos);
+        propagateFromEmptySections(bp.x, bp.y, bp.z, direction, level, shouldIncrease, emptySections);
     }
 
     private void propagateFromEmptySections(int x, int y, int z, Direction direction, int level,
@@ -224,10 +220,8 @@ public abstract class SkyLightEngineMixin {
 
     @Overwrite
     protected void propagateIncrease(long packedPos, long queueEntry, int lightLevel) {
-        IntBlockPos src = HashUtil.blockLookup.get(packedPos);
-        int sx, sy, sz;
-        if (src != null) { sx = src.x; sy = src.y; sz = src.z; }
-        else { sx = BlockPos.getX(packedPos); sy = BlockPos.getY(packedPos); sz = BlockPos.getZ(packedPos); }
+        IntBlockPos src = getBlockPos(packedPos);
+        int sx = src.x, sy = src.y, sz = src.z;
 
         int i = thisCountEmptySectionsBelowIfAtBorder(sx, sy, sz);
         net.minecraft.world.level.block.state.BlockState blockstate = null;
@@ -273,10 +267,8 @@ public abstract class SkyLightEngineMixin {
 
     @Overwrite
     protected void propagateDecrease(long packedPos, long lightLevel) {
-        IntBlockPos src = HashUtil.blockLookup.get(packedPos);
-        int sx, sy, sz;
-        if (src != null) { sx = src.x; sy = src.y; sz = src.z; }
-        else { sx = BlockPos.getX(packedPos); sy = BlockPos.getY(packedPos); sz = BlockPos.getZ(packedPos); }
+        IntBlockPos src = getBlockPos(packedPos);
+        int sx = src.x, sy = src.y, sz = src.z;
 
         int i = thisCountEmptySectionsBelowIfAtBorder(sx, sy, sz);
         int j = LightEngine.QueueEntry.getFromLevel(lightLevel);

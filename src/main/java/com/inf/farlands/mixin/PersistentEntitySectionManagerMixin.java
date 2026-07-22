@@ -20,15 +20,18 @@ public abstract class PersistentEntitySectionManagerMixin<T extends net.minecraf
     @Shadow private EntitySectionStorage<T> sectionStorage;
     @Shadow private it.unimi.dsi.fastutil.longs.Long2ObjectMap<Object> chunkLoadStatuses;
 
+    // === method3: section-level key → IntSectionPos ===
+    private static IntSectionPos getSectionPos(long key) {
+        IntSectionPos sp = HashUtil.sectionLookup.get(key);
+        return sp != null ? sp
+            : new IntSectionPos(SectionPos.x(key), SectionPos.y(key), SectionPos.z(key));
+    }
+
     @Overwrite
     public void dumpSections(Writer writer) throws IOException {
         CsvOutput csvoutput = CsvOutput.builder()
-                .addColumn("x")
-                .addColumn("y")
-                .addColumn("z")
-                .addColumn("visibility")
-                .addColumn("load_status")
-                .addColumn("entity_count")
+                .addColumn("x").addColumn("y").addColumn("z")
+                .addColumn("visibility").addColumn("load_status").addColumn("entity_count")
                 .build(writer);
         this.sectionStorage.getAllChunksWithExistingSections().forEach(chunkKey -> {
             Object status = this.chunkLoadStatuses.get(chunkKey);
@@ -36,14 +39,9 @@ public abstract class PersistentEntitySectionManagerMixin<T extends net.minecraf
                 EntitySection<T> section = this.sectionStorage.getSection(secKey);
                 if (section != null) {
                     try {
-                        IntSectionPos sp = HashUtil.sectionLookup.get(secKey);
-                        int x, y, z;
-                        if (sp != null) { x = sp.x; y = sp.y; z = sp.z; }
-                        else { x = SectionPos.x(secKey); y = SectionPos.y(secKey); z = SectionPos.z(secKey); }
-                        csvoutput.writeRow(x, y, z, section.getStatus(), status, section.size());
-                    } catch (IOException e) {
-                        throw new UncheckedIOException(e);
-                    }
+                        IntSectionPos sp = getSectionPos(secKey);
+                        csvoutput.writeRow(sp.x, sp.y, sp.z, section.getStatus(), status, section.size());
+                    } catch (IOException e) { throw new UncheckedIOException(e); }
                 }
             });
         });

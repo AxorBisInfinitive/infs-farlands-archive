@@ -29,6 +29,13 @@ public abstract class BlockLightEngineMixin {
     @Shadow private static long PULL_LIGHT_IN_ENTRY;
     @Shadow private static Direction[] PROPAGATION_DIRECTIONS;
 
+    // --- method3: block-level key → IntBlockPos ---
+    private static IntBlockPos getBlockPos(long key) {
+        IntBlockPos bp = HashUtil.blockLookup.get(key);
+        return bp != null ? bp
+            : new IntBlockPos(BlockPos.getX(key), BlockPos.getY(key), BlockPos.getZ(key));
+    }
+
     // --- Reflection bridges ---
     private static final java.lang.reflect.Method STORAGE_STORING_LIGHT_FOR_SECTION;
     private static final java.lang.reflect.Method STORAGE_GET_STORED_LEVEL;
@@ -57,10 +64,8 @@ public abstract class BlockLightEngineMixin {
 
     @Overwrite
     protected void propagateIncrease(long packedPos, long queueEntry, int lightLevel) {
-        IntBlockPos src = HashUtil.blockLookup.get(packedPos);
-        int sx, sy, sz;
-        if (src != null) { sx = src.x; sy = src.y; sz = src.z; }
-        else { sx = BlockPos.getX(packedPos); sy = BlockPos.getY(packedPos); sz = BlockPos.getZ(packedPos); }
+        IntBlockPos src = getBlockPos(packedPos);
+        int sx = src.x, sy = src.y, sz = src.z;
 
         BlockState blockstate = null;
         for (Direction direction : PROPAGATION_DIRECTIONS) {
@@ -103,10 +108,8 @@ public abstract class BlockLightEngineMixin {
 
     @Overwrite
     protected void propagateDecrease(long packedPos, long lightLevel) {
-        IntBlockPos src = HashUtil.blockLookup.get(packedPos);
-        int sx, sy, sz;
-        if (src != null) { sx = src.x; sy = src.y; sz = src.z; }
-        else { sx = BlockPos.getX(packedPos); sy = BlockPos.getY(packedPos); sz = BlockPos.getZ(packedPos); }
+        IntBlockPos src = getBlockPos(packedPos);
+        int sx = src.x, sy = src.y, sz = src.z;
 
         int i = LightEngine.QueueEntry.getFromLevel(lightLevel);
         for (Direction direction : PROPAGATION_DIRECTIONS) {
