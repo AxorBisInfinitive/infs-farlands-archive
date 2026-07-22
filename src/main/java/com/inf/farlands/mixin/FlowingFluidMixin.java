@@ -6,6 +6,7 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.block.LiquidBlockContainer;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FlowingFluid;
 import net.minecraft.world.level.material.Fluid;
@@ -21,8 +22,7 @@ public abstract class FlowingFluidMixin {
     @Shadow protected abstract FluidState getNewLiquid(Level level, BlockPos pos, BlockState state);
     @Shadow protected abstract boolean canSpreadTo(BlockGetter level, BlockPos pos, BlockState state, Direction direction, BlockPos spreadPos, BlockState spreadState, FluidState fluidState, Fluid fluid);
     @Shadow protected abstract void spreadTo(LevelAccessor level, BlockPos pos, BlockState state, Direction direction, FluidState fluidState);
-    @Shadow protected abstract int getDropOff(LevelReader level);
-    @Shadow protected abstract FluidState getSpread(BlockGetter level, BlockPos pos, BlockState state, Direction direction, FluidState fluidState, FluidState dstFluid);
+    @Shadow protected abstract void beforeDestroyingBlock(LevelAccessor level, BlockPos pos, BlockState state);
     @Invoker("sourceNeighborCount") protected abstract int invokeSourceNeighborCount(LevelReader level, BlockPos pos);
     @Invoker("spreadToSides")        protected abstract void invokeSpreadToSides(Level level, BlockPos pos, FluidState fluidState, BlockState blockState);
     @Invoker("isWaterHole")         protected abstract boolean invokeIsWaterHole(BlockGetter level, Fluid fluid, BlockPos pos, BlockState state, BlockPos spreadPos, BlockState spreadState);
@@ -47,21 +47,10 @@ public abstract class FlowingFluidMixin {
 
     @Overwrite
     protected void spreadToSides(Level level, BlockPos pos, FluidState fluidState, BlockState blockState) {
-        int i = fluidState.getAmount() - this.getDropOff(level);
-        if (fluidState.isSource()) i = 1;
-        if (i >= 1) {
-            for (Direction direction : Direction.Plane.HORIZONTAL) {
-                BlockPos spreadPos = pos.relative(direction);
-                if (!level.isLoaded(spreadPos)) continue;
-                BlockState dstState = level.getBlockState(spreadPos);
-                FluidState dstFluid = level.getFluidState(spreadPos);
-                if (this.canSpreadTo(level, pos, blockState, direction, spreadPos, dstState, dstFluid, fluidState.getType())) {
-                    FluidState computed = this.getSpread(level, spreadPos, dstState, direction, fluidState, dstFluid);
-                    if (!computed.isEmpty()) {
-                        this.spreadTo(level, spreadPos, dstState, direction, computed);
-                    }
-                }
-            }
+        for (Direction direction : Direction.Plane.HORIZONTAL) {
+            BlockPos spreadPos = pos.relative(direction);
+            if (!level.isLoaded(spreadPos)) continue;
+            this.spreadTo(level, spreadPos, blockState, direction, fluidState);
         }
     }
 }
