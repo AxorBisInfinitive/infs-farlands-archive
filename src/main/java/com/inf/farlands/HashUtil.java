@@ -26,26 +26,28 @@ public class HashUtil {
     public static volatile Long2ObjectOpenHashMap<IntSectionPos> sectionLookup = new Long2ObjectOpenHashMap<>();
 
     public static synchronized void putBlock(long key, IntBlockPos val) {
-        blockLookup.put(key, val);
+        synchronized (blockLookup) { blockLookup.put(key, val); }
     }
-    public static synchronized IntBlockPos getBlock(long key) {
-        return blockLookup.get(key);
+    public static IntBlockPos getBlock(long key) {
+        Long2ObjectOpenHashMap<IntBlockPos> tbl = blockLookup;
+        synchronized (tbl) { return tbl.get(key); }
     }
     public static synchronized void putSection(long key, IntSectionPos val) {
-        sectionLookup.put(key, val);
+        synchronized (sectionLookup) { sectionLookup.put(key, val); }
     }
-    public static synchronized IntSectionPos getSection(long key) {
-        return sectionLookup.get(key);
+    public static IntSectionPos getSection(long key) {
+        Long2ObjectOpenHashMap<IntSectionPos> tbl = sectionLookup;
+        synchronized (tbl) { return tbl.get(key); }
     }
 
-    /** Drop entries not accessed within the last 600 ticks. */
     public static void trimLookups(long currentTick) {
         long cutoff = currentTick - 600;
+        Long2ObjectOpenHashMap<IntBlockPos> oldBlock = blockLookup;
         blockLookup = new Long2ObjectOpenHashMap<>();
-        Long2ObjectOpenHashMap<IntSectionPos> old = sectionLookup;
+        Long2ObjectOpenHashMap<IntSectionPos> oldSection = sectionLookup;
         Long2ObjectOpenHashMap<IntSectionPos> next = new Long2ObjectOpenHashMap<>();
-        synchronized (old) {
-            for (IntSectionPos p : old.values()) {
+        synchronized (oldSection) {
+            for (IntSectionPos p : oldSection.values()) {
                 if (p.lastAccess >= cutoff) next.put(hashSection(p.x, p.y, p.z), p);
             }
         }
