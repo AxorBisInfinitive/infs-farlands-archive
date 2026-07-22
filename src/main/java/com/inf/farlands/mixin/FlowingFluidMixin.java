@@ -46,7 +46,7 @@ public abstract class FlowingFluidMixin {
     }
 
     private void spreadToSidesCheckLoaded(LevelAccessor level, BlockPos pos, BlockState blockState, Direction direction, FluidState fluidState) {
-        if (!level.isLoaded(pos)) return;
+        if (!((net.minecraft.world.level.Level)level).isLoaded(pos)) return;
         if (blockState.getBlock() instanceof LiquidBlockContainer lbc) {
             lbc.placeLiquid(level, pos, blockState, fluidState);
         } else {
