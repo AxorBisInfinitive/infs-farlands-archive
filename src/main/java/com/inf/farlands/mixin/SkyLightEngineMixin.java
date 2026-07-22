@@ -208,7 +208,7 @@ public abstract class SkyLightEngineMixin {
         int l1 = SectionPos.blockToSectionCoord(y);
         int i2 = SectionPos.blockToSectionCoord(z);
         int j2 = 0;
-        while (!storageStoringLightForSection(SectionPos.asLong(k1, l1 - j2 - 1, i2))
+        while (!storageStoringLightForSection(HashUtil.hashSection(k1, l1 - j2 - 1, i2))
                 && storageHasLightDataAtOrBelow(l1 - j2 - 1)) {
             j2++;
         }
@@ -235,7 +235,7 @@ public abstract class SkyLightEngineMixin {
         int k1 = j1 - emptySections + 1;
 
         while (j1 >= k1) {
-            if (!storageStoringLightForSection(SectionPos.asLong(l, j1, i1))) {
+            if (!storageStoringLightForSection(HashUtil.hashSection(l, j1, i1))) {
                 j1--;
             } else {
                 int l1 = SectionPos.sectionToBlockCoord(j1);
@@ -273,7 +273,7 @@ public abstract class SkyLightEngineMixin {
                 int ny = sy + direction.getStepY();
                 int nz = sz + direction.getStepZ();
                 // Direct DataLayer access — bypass CHM entirely
-                long nSec = SectionPos.asLong(SectionPos.blockToSectionCoord(nx), SectionPos.blockToSectionCoord(ny), SectionPos.blockToSectionCoord(nz));
+                long nSec = HashUtil.hashSection(nx>>4, ny>>4, nz>>4);
                 int rx = SectionPos.sectionRelative(nx), ry = SectionPos.sectionRelative(ny), rz = SectionPos.sectionRelative(nz);
                 if (storageStoringLightForSection(nSec)) {
                     DataLayer dl = HashUtil.callGetDataLayer(refStorage(), nSec, true);
@@ -319,7 +319,7 @@ public abstract class SkyLightEngineMixin {
                 int nx = sx + direction.getStepX();
                 int ny = sy + direction.getStepY();
                 int nz = sz + direction.getStepZ();
-                long nSec = SectionPos.asLong(SectionPos.blockToSectionCoord(nx), SectionPos.blockToSectionCoord(ny), SectionPos.blockToSectionCoord(nz));
+                long nSec = HashUtil.hashSection(nx>>4, ny>>4, nz>>4);
                 int rx = SectionPos.sectionRelative(nx), ry = SectionPos.sectionRelative(ny), rz = SectionPos.sectionRelative(nz);
                 if (storageStoringLightForSection(nSec)) {
                     DataLayer dl = HashUtil.callGetDataLayer(refStorage(), nSec, true);
@@ -355,7 +355,7 @@ public abstract class SkyLightEngineMixin {
         int l1 = SectionPos.blockToSectionCoord(y);
         int i2 = SectionPos.blockToSectionCoord(z);
         int j2 = 0;
-        while (!storageStoringLightForSection(SectionPos.asLong(k1, l1 - j2 - 1, i2))
+        while (!storageStoringLightForSection(HashUtil.hashSection(k1, l1 - j2 - 1, i2))
                 && storageHasLightDataAtOrBelow(l1 - j2 - 1)) {
             j2++;
         }
@@ -372,15 +372,21 @@ public abstract class SkyLightEngineMixin {
             int i = SectionPos.blockToSectionCoord(x);
             int j = SectionPos.blockToSectionCoord(z);
             int k = minY - 1;
+            int rx = SectionPos.sectionRelative(x), rz = SectionPos.sectionRelative(z);
             for (int l = SectionPos.blockToSectionCoord(k); storageHasLightDataAtOrBelow(l); l--) {
-                if (storageStoringLightForSection(SectionPos.asLong(i, l, j))) {
+                long nSec = HashUtil.hashSection(i, l, j);
+                if (storageStoringLightForSection(nSec)) {
+                    DataLayer dl = HashUtil.callGetDataLayer(refStorage(), nSec, true);
+                    if (dl == null) continue;
                     int i1 = SectionPos.sectionToBlockCoord(l);
                     int j1 = i1 + 15;
                     for (int k1 = Math.min(j1, k); k1 >= i1; k1--) {
+                        int ry = SectionPos.sectionRelative(k1);
+                        int level = dl.get(rx, ry, rz);
+                        if (callIsSourceLevel(level)) return;
+                        dl.set(rx, ry, rz, 0);
                         long l1 = BlockPos.asLong(x, k1, z);
                         HashUtil.putBlock(l1, new IntBlockPos(x, k1, z));
-                        if (callIsSourceLevel(storageGetStoredLevel(l1))) return;
-                        storageSetStoredLevel(l1, 0);
                         callEnqueueDec(l1, k1 == minY - 1 ? REMOVE_TOP_SKY_SOURCE_ENTRY : REMOVE_SKY_SOURCE_ENTRY);
                     }
                 }
@@ -398,7 +404,7 @@ public abstract class SkyLightEngineMixin {
         );
         int l = Math.max(maxY, bottomSectionY);
         int secY = SectionPos.blockToSectionCoord(l);
-        for (long i1 = SectionPos.asLong(i, secY, j);
+        for (long i1 = HashUtil.hashSection(i, secY, j);
              !storageIsAboveData(i1);
              i1 = SectionPos.offset(i1, Direction.UP), secY++) {
             if (storageStoringLightForSection(i1)) {
@@ -456,7 +462,7 @@ public abstract class SkyLightEngineMixin {
         int l = SectionPos.sectionToBlockCoord(chunkPos.x);
         int i1 = SectionPos.sectionToBlockCoord(chunkPos.z);
         for (int j1 = j - 1; j1 >= k; j1--) {
-            long k1 = SectionPos.asLong(chunkPos.x, j1, chunkPos.z);
+            long k1 = HashUtil.hashSection(chunkPos.x, j1, chunkPos.z);
             DataLayer dl = callGetDLToWrite(k1);
             if (dl != null) {
                 int l1 = SectionPos.sectionToBlockCoord(j1); int i2 = l1 + 15; boolean flag = false;

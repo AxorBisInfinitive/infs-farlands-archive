@@ -63,7 +63,7 @@ public abstract class BlockLightEngineMixin {
         for (Direction dir : dirs) {
             if (LightEngine.QueueEntry.shouldPropagateInDirection(queueEntry, dir)) {
                 int nx = sx + dir.getStepX(), ny = sy + dir.getStepY(), nz = sz + dir.getStepZ();
-                long nSec = SectionPos.asLong(SectionPos.blockToSectionCoord(nx), SectionPos.blockToSectionCoord(ny), SectionPos.blockToSectionCoord(nz));
+                long nSec = HashUtil.hashSection(nx>>4, ny>>4, nz>>4);
                 int rx = SectionPos.sectionRelative(nx), ry = SectionPos.sectionRelative(ny), rz = SectionPos.sectionRelative(nz);
                 if (storageStoring(nSec)) {
                     DataLayer dl = HashUtil.callGetDataLayer(refStorage(), nSec, true);
@@ -101,7 +101,7 @@ public abstract class BlockLightEngineMixin {
         for (Direction dir : dirs) {
             if (LightEngine.QueueEntry.shouldPropagateInDirection(lightLevel, dir)) {
                 int nx = sx + dir.getStepX(), ny = sy + dir.getStepY(), nz = sz + dir.getStepZ();
-                long nSec = SectionPos.asLong(SectionPos.blockToSectionCoord(nx), SectionPos.blockToSectionCoord(ny), SectionPos.blockToSectionCoord(nz));
+                long nSec = HashUtil.hashSection(nx>>4, ny>>4, nz>>4);
                 int rx = SectionPos.sectionRelative(nx), ry = SectionPos.sectionRelative(ny), rz = SectionPos.sectionRelative(nz);
                 if (storageStoring(nSec)) {
                     DataLayer dl = HashUtil.callGetDataLayer(refStorage(), nSec, true);
