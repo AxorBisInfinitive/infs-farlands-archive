@@ -16,7 +16,6 @@ public class BetaDensityFunction implements DensityFunction.SimpleFunction {
     private int cachedCy;
     private int cachedCz;
     private final double[] cachedCorners = new double[8];
-    private double cachedTemp, cachedHum;
 
     @Override
     public double compute(FunctionContext context) {
@@ -36,30 +35,40 @@ public class BetaDensityFunction implements DensityFunction.SimpleFunction {
             cachedCy = cy0;
             cachedCz = cz0;
 
-            ChunkAccess chunk = BetaTerrain.getCurrentChunk();
-            if (chunk != null) {
-                Holder<Biome> holder = chunk.getNoiseBiome(
-                    QuartPos.fromBlock(x), QuartPos.fromBlock(y), QuartPos.fromBlock(z));
-                if (holder != null) {
-                    Biome biome = holder.value();
-                    Biome.ClimateSettings cs = biome.getModifiedClimateSettings();
-                    cachedTemp = cs.temperature();
-                    cachedHum = cs.downfall();
-                }
-            }
-
             int x0 = cx0 * 4;
             int y0 = cy0 * 8;
             int z0 = cz0 * 4;
 
-            cachedCorners[0] = BetaTerrainFormula.density(x0,      y0,      z0,      noise, cachedTemp, cachedHum);
-            cachedCorners[1] = BetaTerrainFormula.density(x0 + 4,  y0,      z0,      noise, cachedTemp, cachedHum);
-            cachedCorners[2] = BetaTerrainFormula.density(x0,      y0 + 8,  z0,      noise, cachedTemp, cachedHum);
-            cachedCorners[3] = BetaTerrainFormula.density(x0 + 4,  y0 + 8,  z0,      noise, cachedTemp, cachedHum);
-            cachedCorners[4] = BetaTerrainFormula.density(x0,      y0,      z0 + 4,  noise, cachedTemp, cachedHum);
-            cachedCorners[5] = BetaTerrainFormula.density(x0 + 4,  y0,      z0 + 4,  noise, cachedTemp, cachedHum);
-            cachedCorners[6] = BetaTerrainFormula.density(x0,      y0 + 8,  z0 + 4,  noise, cachedTemp, cachedHum);
-            cachedCorners[7] = BetaTerrainFormula.density(x0 + 4,  y0 + 8,  z0 + 4,  noise, cachedTemp, cachedHum);
+            // Sample biomes at the 4 XZ corners of this cell so each density
+            // corner uses the temperature/humidity of the biome at its own
+            // position.  The trilinear interpolation then blends climate
+            // smoothly across chunk boundaries instead of snapping abruptly.
+            ChunkAccess chunk = BetaTerrain.getCurrentChunk();
+            int qx = cx0;  // QuartPos.fromBlock(x0) = x0>>2 = cx0
+            int qy = QuartPos.fromBlock(y);
+            int qz = cz0;
+
+            double t00, h00, t10, h10, t01, h01, t11, h11;
+            if (chunk != null) {
+                t00 = getTemperature(chunk, qx,     qy, qz    ); h00 = getDownfall(chunk, qx,     qy, qz    );
+                t10 = getTemperature(chunk, qx + 1, qy, qz    ); h10 = getDownfall(chunk, qx + 1, qy, qz    );
+                t01 = getTemperature(chunk, qx,     qy, qz + 1); h01 = getDownfall(chunk, qx,     qy, qz + 1);
+                t11 = getTemperature(chunk, qx + 1, qy, qz + 1); h11 = getDownfall(chunk, qx + 1, qy, qz + 1);
+            } else {
+                t00 = t10 = t01 = t11 = 0.5;
+                h00 = h10 = h01 = h11 = 0.5;
+            }
+
+            // Corners {0,2} at (x0,z0), {1,3} at (x0+4,z0),
+            // {4,6} at (x0,z0+4), {5,7} at (x0+4,z0+4).
+            cachedCorners[0] = BetaTerrainFormula.density(x0,     y0,     z0,     noise, t00, h00);
+            cachedCorners[1] = BetaTerrainFormula.density(x0 + 4, y0,     z0,     noise, t10, h10);
+            cachedCorners[2] = BetaTerrainFormula.density(x0,     y0 + 8, z0,     noise, t00, h00);
+            cachedCorners[3] = BetaTerrainFormula.density(x0 + 4, y0 + 8, z0,     noise, t10, h10);
+            cachedCorners[4] = BetaTerrainFormula.density(x0,     y0,     z0 + 4, noise, t01, h01);
+            cachedCorners[5] = BetaTerrainFormula.density(x0 + 4, y0,     z0 + 4, noise, t11, h11);
+            cachedCorners[6] = BetaTerrainFormula.density(x0,     y0 + 8, z0 + 4, noise, t01, h01);
+            cachedCorners[7] = BetaTerrainFormula.density(x0 + 4, y0 + 8, z0 + 4, noise, t11, h11);
         }
 
         double fx = (double)(x - cx0 * 4) / 4.0;
@@ -81,6 +90,16 @@ public class BetaDensityFunction implements DensityFunction.SimpleFunction {
         double c0 = c00 + fy * (c10 - c00);
         double c1 = c01 + fy * (c11 - c01);
         return c0 + fz * (c1 - c0);
+    }
+
+    private static double getTemperature(ChunkAccess chunk, int qx, int qy, int qz) {
+        Holder<Biome> h = chunk.getNoiseBiome(qx, qy, qz);
+        return h != null ? h.value().getModifiedClimateSettings().temperature() : 0.5;
+    }
+
+    private static double getDownfall(ChunkAccess chunk, int qx, int qy, int qz) {
+        Holder<Biome> h = chunk.getNoiseBiome(qx, qy, qz);
+        return h != null ? h.value().getModifiedClimateSettings().downfall() : 0.5;
     }
 
     @Override
