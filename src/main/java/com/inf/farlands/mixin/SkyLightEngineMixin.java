@@ -29,12 +29,29 @@ public abstract class SkyLightEngineMixin {
     @Shadow private static long REMOVE_TOP_SKY_SOURCE_ENTRY;
     @Shadow protected abstract void enqueueDecrease(long packedPos, long queueEntry);
     @Shadow protected abstract void enqueueIncrease(long packedPos, long queueEntry);
-    @Shadow protected abstract BlockState getState(BlockPos pos);
-    @Shadow protected abstract int getOpacity(BlockState state, BlockPos pos);
-    @Shadow protected abstract boolean shapeOccludes(long packedPos, BlockState stateA, long neighborPos, BlockState stateB, Direction dir);
-    @Shadow private static boolean isEmptyShape(BlockState state) { return false; }
-    @Shadow private static boolean isSourceLevel(int level) { return false; }
     @Shadow private static Direction[] PROPAGATION_DIRECTIONS;
+
+    // --- Reflection bridges for inherited methods (no refmap → can't @Shadow on final class) ---
+    private static final java.lang.reflect.Method M_GET_STATE;
+    private static final java.lang.reflect.Method M_GET_OPACITY;
+    private static final java.lang.reflect.Method M_SHAPE_OCCLUDES;
+    private static final java.lang.reflect.Method M_IS_EMPTY_SHAPE;
+    private static final java.lang.reflect.Method M_IS_SOURCE_LEVEL;
+    static {
+        try {
+            Class<?> le = LightEngine.class;
+            M_GET_STATE = le.getDeclaredMethod("getState", BlockPos.class); M_GET_STATE.setAccessible(true);
+            M_GET_OPACITY = le.getDeclaredMethod("getOpacity", BlockState.class, BlockPos.class); M_GET_OPACITY.setAccessible(true);
+            M_SHAPE_OCCLUDES = le.getDeclaredMethod("shapeOccludes", Long.TYPE, BlockState.class, Long.TYPE, BlockState.class, Direction.class); M_SHAPE_OCCLUDES.setAccessible(true);
+            M_IS_EMPTY_SHAPE = le.getDeclaredMethod("isEmptyShape", BlockState.class); M_IS_EMPTY_SHAPE.setAccessible(true);
+            M_IS_SOURCE_LEVEL = SkyLightEngine.class.getDeclaredMethod("isSourceLevel", Integer.TYPE); M_IS_SOURCE_LEVEL.setAccessible(true);
+        } catch (Exception e) { throw new RuntimeException(e); }
+    }
+    private BlockState callGetState(BlockPos p) { try { return (BlockState) M_GET_STATE.invoke(this, p); } catch (Exception e) { throw new RuntimeException(e); } }
+    private int callGetOpacity(BlockState s, BlockPos p) { try { return (int) M_GET_OPACITY.invoke(this, s, p); } catch (Exception e) { throw new RuntimeException(e); } }
+    private boolean callShapeOccludes(long a, BlockState sa, long b, BlockState sb, Direction d) { try { return (boolean) M_SHAPE_OCCLUDES.invoke(this, a, sa, b, sb, d); } catch (Exception e) { throw new RuntimeException(e); } }
+    private boolean callIsEmptyShape(BlockState s) { try { return (boolean) M_IS_EMPTY_SHAPE.invoke(null, s); } catch (Exception e) { throw new RuntimeException(e); } }
+    private boolean callIsSourceLevel(int l) { try { return (boolean) M_IS_SOURCE_LEVEL.invoke(null, l); } catch (Exception e) { throw new RuntimeException(e); } }
 
     // --- Reflection bridges for protected LayerLightSectionStorage methods ---
     // Called via SkyLightSectionStorage which extends LayerLightSectionStorage —
@@ -240,19 +257,19 @@ public abstract class SkyLightEngineMixin {
                     int l = lightLevel - 1;
                     if (l > k) {
                         this.mutablePos.set(nx, ny, nz);
-                        net.minecraft.world.level.block.state.BlockState blockstate1 = getState(this.mutablePos);
-                        int i1 = lightLevel - getOpacity(blockstate1, this.mutablePos);
+                        net.minecraft.world.level.block.state.BlockState blockstate1 = callGetState(this.mutablePos);
+                        int i1 = lightLevel - callGetOpacity(blockstate1, this.mutablePos);
                         if (i1 > k) {
                             if (blockstate == null) {
                                 blockstate = LightEngine.QueueEntry.isFromEmptyShape(queueEntry)
                                     ? net.minecraft.world.level.block.Blocks.AIR.defaultBlockState()
-                                    : getState(this.mutablePos.set(sx, sy, sz));
+                                    : callGetState(this.mutablePos.set(sx, sy, sz));
                             }
-                            if (!shapeOccludes(packedPos, blockstate, nKey, blockstate1, direction)) {
+                            if (!callShapeOccludes(packedPos, blockstate, nKey, blockstate1, direction)) {
                                 storageSetStoredLevel(nKey, i1);
                                 if (i1 > 1) {
                                     this.enqueueIncrease(nKey,
-                                        LightEngine.QueueEntry.increaseSkipOneDirection(i1, isEmptyShape(blockstate1), direction.getOpposite()));
+                                        LightEngine.QueueEntry.increaseSkipOneDirection(i1, callIsEmptyShape(blockstate1), direction.getOpposite()));
                                 }
                                 propagateFromEmptySections(nKey, direction, i1, true, i);
                             }
@@ -339,7 +356,7 @@ public abstract class SkyLightEngineMixin {
                 int k1 = j1 + 15;
                 for (int l1 = Math.max(j1, l); l1 <= k1; l1++) {
                     long i2 = BlockPos.asLong(x, l1, z);
-                    if (isSourceLevel(storageGetStoredLevel(i2))) return;
+                    if (callIsSourceLevel(storageGetStoredLevel(i2))) return;
                     storageSetStoredLevel(i2, 15);
                     if (l1 < k || l1 == maxY) {
                         this.enqueueIncrease(i2, ADD_SKY_SOURCE_ENTRY);
