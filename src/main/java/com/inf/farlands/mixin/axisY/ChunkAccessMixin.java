@@ -134,10 +134,10 @@ public abstract class ChunkAccessMixin {
             if (range != null) {
                 buildWindow(range[0], range[1]);
             } else {
-                buildWindow(4, 4);
+                buildWindow(-4, 19);
             }
         } catch (Exception ignored) {
-            buildWindow(4, 4);
+            buildWindow(-4, 19);
         }
     }
 
@@ -160,12 +160,6 @@ public abstract class ChunkAccessMixin {
         return this.windowSections;
     }
 
-    @Overwrite
-    public int getSectionsCount() {
-        return this.windowSections.length;
-    }
-
-    @SuppressWarnings("null")
     @Overwrite
     public LevelChunkSection getSection(int index) {
         int sy = _yFromIndex(index);
