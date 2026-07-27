@@ -72,7 +72,16 @@ public abstract class ChunkPosMixin {
     @Inject(method = "<init>(J)V", at = @At("TAIL"))
     private void fixConstructor(long packedPos, CallbackInfo ci) {
         IntChunkPos ip = IntChunkPos.getChunkPos(packedPos);
-        this.x = ip.x;
-        this.z = ip.z;
+        try {
+            java.lang.reflect.Field uf = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+            uf.setAccessible(true);
+            sun.misc.Unsafe unsafe = (sun.misc.Unsafe) uf.get(null);
+            long xo = unsafe.objectFieldOffset(ChunkPos.class.getDeclaredField("x"));
+            long zo = unsafe.objectFieldOffset(ChunkPos.class.getDeclaredField("z"));
+            unsafe.putInt(this, xo, ip.x);
+            unsafe.putInt(this, zo, ip.z);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
     }
 }
