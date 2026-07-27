@@ -17,7 +17,7 @@ public class ClientboundLevelChunkPacketDataMixin {
     private static final Field F_WINDOW_SECTIONS;
     static {
         try {
-            F_WINDOW_SECTIONS = ChunkAccess.class.getDeclaredField("windowSections");
+            F_WINDOW_SECTIONS = Class.forName("com.inf.farlands.mixin.axisY.ChunkAccessMixin").getDeclaredField("windowSections");
             F_WINDOW_SECTIONS.setAccessible(true);
         } catch (Exception e) {
             throw new RuntimeException(e);
