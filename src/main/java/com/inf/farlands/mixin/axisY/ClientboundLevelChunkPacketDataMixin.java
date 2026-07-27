@@ -16,19 +16,27 @@ public class ClientboundLevelChunkPacketDataMixin {
 
     private static final Field F_WINDOW_SECTIONS;
     static {
+        Field f = null;
         try {
-            F_WINDOW_SECTIONS = Class.forName("com.inf.farlands.mixin.axisY.ChunkAccessMixin").getDeclaredField("windowSections");
-            F_WINDOW_SECTIONS.setAccessible(true);
+            for (Field ff : ChunkAccess.class.getDeclaredFields()) {
+                if (ff.getName().endsWith("windowSections")) {
+                    f = ff;
+                    break;
+                }
+            }
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
+        if (f == null) throw new RuntimeException("windowSections field not found");
+        f.setAccessible(true);
+        F_WINDOW_SECTIONS = f;
     }
 
     @Overwrite
     private static int calculateChunkSize(LevelChunk chunk) {
         try {
             LevelChunkSection[] w = (LevelChunkSection[]) F_WINDOW_SECTIONS.get(chunk);
-            int size = 5; // sectionCount varInt
+            int size = 5;
             for (int i = 0; i < w.length; i++) {
                 LevelChunkSection s = w[i];
                 if (s != null) {
@@ -41,7 +49,6 @@ public class ClientboundLevelChunkPacketDataMixin {
         }
     }
 
-    @SuppressWarnings("null")
     @Overwrite
     public static void extractChunkData(FriendlyByteBuf buffer, LevelChunk chunk) {
         try {
