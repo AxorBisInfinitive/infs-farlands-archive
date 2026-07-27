@@ -25,7 +25,9 @@ public class IntChunkPos {
 
     public static long asLong(int x, int y, int z) {
         long key = ((long) x << 36) | (((long) y & 0xFF) << 28) | ((long) z & 0xFFFFFFFL);
-        HashUtil.putChunk(key, new IntChunkPos(x, y, z));
+        if (HashUtil.getChunk(key) == null) {
+            HashUtil.putChunk(key, new IntChunkPos(x, y, z));
+        }
         return key;
     }
 

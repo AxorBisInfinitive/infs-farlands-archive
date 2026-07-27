@@ -50,7 +50,9 @@ public abstract class ChunkPosMixin {
     @Overwrite
     public static long asLong(int x, int z) {
         long key = ((long)x << 36) | ((long)z & 0xFFFFFFFL);
-        HashUtil.putChunk(key, new IntChunkPos(x, 0, z));
+        if (HashUtil.getChunk(key) == null) {
+            HashUtil.putChunk(key, new IntChunkPos(x, 0, z));
+        }
         return key;
     }
 
