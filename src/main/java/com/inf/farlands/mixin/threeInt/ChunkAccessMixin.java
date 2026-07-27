@@ -110,12 +110,16 @@ public abstract class ChunkAccessMixin {
     }
 
     private void buildDefaultWindow() {
-        ChunkAccess self = (ChunkAccess) (Object) this;
-        long key = self.getPos().toLong();
-        int[] range = HashUtil.chunkRanges.get(key);
-        if (range != null) {
-            buildWindow(range[0], range[1]);
-        } else {
+        try {
+            ChunkAccess self = (ChunkAccess) (Object) this;
+            long key = self.getPos().toLong();
+            int[] range = HashUtil.chunkRanges.get(key);
+            if (range != null) {
+                buildWindow(range[0], range[1]);
+            } else {
+                buildWindow(_minSection(), _maxSection() - 1);
+            }
+        } catch (Exception ignored) {
             buildWindow(_minSection(), _maxSection() - 1);
         }
     }
