@@ -148,7 +148,7 @@ public abstract class ChunkAccessMixin {
     }
 
     public void buildWindow(int sectionYMin, int sectionYMax) {
-        new Throwable("[axisY buildWindow] " + sectionYMin + "-" + sectionYMax).printStackTrace();
+        new Throwable("[axisY buildWindow] " + sectionYMin + " " + sectionYMax).printStackTrace();
         if (sectionYMin > sectionYMax) {
             return;
         }
@@ -165,9 +165,7 @@ public abstract class ChunkAccessMixin {
     @SuppressWarnings("null")
     @Overwrite
     public LevelChunkSection[] getSections() {
-        LevelChunkSection[] s = this.windowSections;
-        new Throwable("[axisY getSections] len=" + s.length).printStackTrace();
-        return s;
+        return this.windowSections;
     }
 
     @Overwrite
