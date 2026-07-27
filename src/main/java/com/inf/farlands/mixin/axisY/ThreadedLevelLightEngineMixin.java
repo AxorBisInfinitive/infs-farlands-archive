@@ -18,9 +18,6 @@ import java.lang.Enum;
 @Mixin(ThreadedLevelLightEngine.class)
 public abstract class ThreadedLevelLightEngineMixin {
 
-    @Shadow
-    private net.minecraft.world.level.LevelHeightAccessor levelHeightAccessor;
-
     private static final Method M_ADD_TASK;
     private static final Object PRE_UPDATE;
     private static final Object POST_UPDATE;
@@ -54,20 +51,29 @@ public abstract class ThreadedLevelLightEngineMixin {
     public CompletableFuture<ChunkAccess> initializeLight(ChunkAccess chunk, boolean lightEnabled) {
         ChunkPos chunkpos = chunk.getPos();
         ThreadedLevelLightEngine self = (ThreadedLevelLightEngine) (Object) this;
+        java.lang.reflect.Field lhaField;
+        try {
+            lhaField = net.minecraft.world.level.lighting.LevelLightEngine.class.getDeclaredField("levelHeightAccessor");
+            lhaField.setAccessible(true);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
         try {
             M_ADD_TASK.invoke(self, chunkpos.x, chunkpos.z, PRE_UPDATE,
                 net.minecraft.Util.name(() -> {
                     LevelChunkSection[] sections = chunk.getSections();
-                    for (int i = 0; i < sections.length; i++) {
-                        LevelChunkSection s = sections[i];
-                        if (s != null && !s.hasOnlyAir()) {
-                            int j = this.levelHeightAccessor.getSectionYFromSectionIndex(i);
-                            try {
-                                M_SUPER_UPDATE_SECTION_STATUS.invoke(self, SectionPos.of(chunkpos, j), false);
-                            } catch (Exception e) {
-                                throw new RuntimeException(e);
+                    try {
+                        net.minecraft.world.level.LevelHeightAccessor lha =
+                            (net.minecraft.world.level.LevelHeightAccessor) lhaField.get(self);
+                        for (int i = 0; i < sections.length; i++) {
+                            LevelChunkSection s = sections[i];
+                            if (s != null && !s.hasOnlyAir()) {
+                                M_SUPER_UPDATE_SECTION_STATUS.invoke(self, SectionPos.of(chunkpos,
+                                    lha.getSectionYFromSectionIndex(i)), false);
                             }
                         }
+                    } catch (Exception e) {
+                        throw new RuntimeException(e);
                     }
                 }, () -> "initializeLight: " + chunkpos));
         } catch (Exception e) {
