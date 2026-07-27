@@ -27,5 +27,8 @@ public class ClientLightTrimmer {
 
         HashUtil.sectionLookup.values().removeIf(sp ->
                 Math.abs(sp.x - px) > range || Math.abs(sp.z - pz) > range);
+
+        HashUtil.chunkLookup.values().removeIf(cp ->
+                Math.abs(cp.x - px) > range || Math.abs(cp.z - pz) > range);
     }
 }
