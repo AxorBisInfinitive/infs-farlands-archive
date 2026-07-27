@@ -124,6 +124,7 @@ public abstract class ChunkAccessMixin {
             }
         }
         buildDefaultWindow();
+        System.err.println("[axisY init END] ch=" + chunkPos + " sections.length=" + ((ChunkAccess)(Object)this).getSections().length);
     }
 
     private void buildDefaultWindow() {
