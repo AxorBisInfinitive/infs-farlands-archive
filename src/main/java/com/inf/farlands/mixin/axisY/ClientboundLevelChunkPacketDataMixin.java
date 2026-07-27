@@ -13,20 +13,29 @@ public class ClientboundLevelChunkPacketDataMixin {
 
     @Overwrite
     private static int calculateChunkSize(LevelChunk chunk) {
-        int i = 0;
-        for (LevelChunkSection s : chunk.getSections()) {
+        int size = 5; // sectionCount varInt
+        LevelChunkSection[] sections = chunk.getSections();
+        for (int i = 0; i < sections.length; i++) {
+            LevelChunkSection s = sections[i];
             if (s != null) {
-                i += s.getSerializedSize();
+                size += 5 + s.getSerializedSize(); // sectionY varInt + data
             }
         }
-        return i;
+        return size;
     }
 
     @SuppressWarnings("null")
     @Overwrite
     public static void extractChunkData(FriendlyByteBuf buffer, LevelChunk chunk) {
-        for (LevelChunkSection s : chunk.getSections()) {
+        LevelChunkSection[] sections = chunk.getSections();
+        int count = 0;
+        for (LevelChunkSection s : sections) if (s != null) count++;
+        buffer.writeVarInt(count);
+        for (int i = 0; i < sections.length; i++) {
+            LevelChunkSection s = sections[i];
             if (s != null) {
+                int sectionY = chunk.getSectionYFromSectionIndex(i);
+                buffer.writeVarInt(sectionY);
                 s.write(buffer);
             }
         }

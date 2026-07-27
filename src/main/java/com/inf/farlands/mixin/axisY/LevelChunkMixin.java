@@ -102,16 +102,32 @@ public abstract class LevelChunkMixin {
         }
     }
 
-    @SuppressWarnings("null")
+    @SuppressWarnings({ "null", "unchecked" })
     @Overwrite
     public void replaceWithPacketData(
             FriendlyByteBuf buffer, CompoundTag tag,
             Consumer<ClientboundLevelChunkPacketData.BlockEntityTagOutput> outputTagConsumer) {
         LevelChunk self = (LevelChunk) (Object) this;
         self.clearAllBlockEntities();
-        for (LevelChunkSection s : ((ChunkAccess) (Object) this).getSections()) {
-            if (s != null)
+        ChunkAccess ca = (ChunkAccess) (Object) this;
+        try {
+            Field f = ChunkAccess.class.getDeclaredField("allSections");
+            f.setAccessible(true);
+            Map<Integer, LevelChunkSection> all = (Map<Integer, LevelChunkSection>) f.get(this);
+            LevelHeightAccessor lha = getLevelHeightAccessor(ca);
+            int sectionCount = buffer.readVarInt();
+            for (int i = 0; i < sectionCount; i++) {
+                int sectionY = buffer.readVarInt();
+                int index = lha.getSectionIndexFromSectionY(sectionY);
+                LevelChunkSection s = all.get(sectionY);
+                if (s == null) {
+                    s = new LevelChunkSection(getBiomeRegistry());
+                    all.put(sectionY, s);
+                }
                 s.read(buffer);
+            }
+        } catch (Exception e) {
+            throw new RuntimeException(e);
         }
         for (Heightmap.Types type : Heightmap.Types.values()) {
             String key = type.getSerializationKey();
