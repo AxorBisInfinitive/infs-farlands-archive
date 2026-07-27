@@ -73,7 +73,8 @@ public abstract class LevelChunkMixin {
     // ---------------- getBlockState: null-safe getSection + CrashReport ----------------
 
     @Overwrite
-    public BlockState getBlockState(int x, int y, int z) {
+    public BlockState getBlockState(BlockPos pos) {
+        int x = pos.getX(), y = pos.getY(), z = pos.getZ();
         try {
             ChunkAccess ca = (ChunkAccess) (Object) this;
             LevelChunkSection s = ca.getSection(this.levelHeightAccessor.getSectionIndex(y));
