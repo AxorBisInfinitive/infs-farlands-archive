@@ -10,6 +10,9 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 
 import com.inf.farlands.HashUtil;
 
+import net.minecraft.core.Registry;
+import net.minecraft.world.level.biome.Biome;
+
 import java.lang.reflect.Field;
 
 @Mixin(NoiseBasedChunkGenerator.class)
@@ -26,28 +29,30 @@ public class NoiseBasedChunkGeneratorFillMixin {
     }
 
     @SuppressWarnings("unchecked")
-    private static net.minecraft.core.Registry<net.minecraft.world.level.biome.Biome> getBiomeRegistry() {
+    private static Registry<Biome> getBiomeRegistry() {
         try {
-            return (net.minecraft.core.Registry<net.minecraft.world.level.biome.Biome>) F_CACHED_BIOME_REGISTRY.get(null);
+            return (Registry<Biome>) F_CACHED_BIOME_REGISTRY.get(null);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
     }
 
-    private static final ThreadLocal<LevelChunkSection> DUMMY =
-        ThreadLocal.withInitial(() -> new LevelChunkSection(getBiomeRegistry()));
+    @SuppressWarnings("null")
+    private static final ThreadLocal<LevelChunkSection> DUMMY = ThreadLocal
+            .withInitial(() -> new LevelChunkSection(getBiomeRegistry()));
 
-    @Redirect(
-        method = "doFill",
-        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/chunk/ChunkAccess;getSection(I)Lnet/minecraft/world/level/chunk/LevelChunkSection;")
-    )
+    @Redirect(method = "doFill", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/chunk/ChunkAccess;getSection(I)Lnet/minecraft/world/level/chunk/LevelChunkSection;"))
     private LevelChunkSection redirectGetSection(ChunkAccess chunk, int index) {
         int sectionY = chunk.getSectionYFromSectionIndex(index);
+        int worldMin = chunk.getMinSection(), worldMax = chunk.getMaxSection() - 1;
+        if (sectionY >= worldMin && sectionY <= worldMax) {
+            return chunk.getSection(index);
+        }
         long key = chunk.getPos().toLong();
         int[] range = HashUtil.chunkRanges.get(key);
-        if (range != null && (sectionY < range[0] || sectionY > range[1])) {
-            return DUMMY.get();
+        if (range != null && sectionY >= range[0] && sectionY <= range[1]) {
+            return chunk.getSection(index);
         }
-        return chunk.getSection(index);
+        return DUMMY.get();
     }
 }
