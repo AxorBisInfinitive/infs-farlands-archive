@@ -33,9 +33,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class LevelChunkMixin {
 
     @Shadow
-    public abstract LevelChunkSection getSection(int index);
-
-    @Shadow
     protected LevelHeightAccessor levelHeightAccessor;
 
     @Shadow
@@ -96,7 +93,7 @@ public abstract class LevelChunkMixin {
     @Overwrite
     public BlockState getBlockState(int x, int y, int z) {
         try {
-            LevelChunkSection s = this.getSection(this.levelHeightAccessor.getSectionIndex(y));
+            LevelChunkSection s = ((ChunkAccess)(Object)this).getSection(this.levelHeightAccessor.getSectionIndex(y));
             if (s != null && !s.hasOnlyAir()) {
                 return s.getBlockState(x & 15, y & 15, z & 15);
             }
@@ -114,7 +111,7 @@ public abstract class LevelChunkMixin {
     @Overwrite
     public net.minecraft.world.level.material.FluidState getFluidState(int x, int y, int z) {
         try {
-            LevelChunkSection s = this.getSection(this.levelHeightAccessor.getSectionIndex(y));
+            LevelChunkSection s = ((ChunkAccess)(Object)this).getSection(this.levelHeightAccessor.getSectionIndex(y));
             if (s != null && !s.hasOnlyAir()) {
                 return s.getFluidState(x & 15, y & 15, z & 15);
             }
