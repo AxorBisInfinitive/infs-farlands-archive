@@ -74,6 +74,22 @@ public class HashUtil {
         return chunkLookup.get(key);
     }
 
+    // ------------------------------------------------------------
+
+    public static final Map<Long, int[]> chunkRanges = new ConcurrentHashMap<>();
+
+    public static void updateChunkYRange(long chunkPos, int sectionY) {
+        int[] range = chunkRanges.get(chunkPos);
+        int minY = sectionY - 8;
+        int maxY = sectionY + 8;
+        if (range == null) {
+            chunkRanges.put(chunkPos, new int[]{minY, maxY});
+        } else {
+            if (minY < range[0]) range[0] = minY;
+            if (maxY > range[1]) range[1] = maxY;
+        }
+    }
+
     // --------------------------------------------
 
     public static void trimLookups(long currentTick) {
