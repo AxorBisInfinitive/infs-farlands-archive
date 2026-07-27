@@ -28,17 +28,12 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import java.lang.reflect.Field;
 import java.util.Map;
 import java.util.function.Consumer;
 
 @Mixin(LevelChunk.class)
 public abstract class LevelChunkMixin {
-
-    private static final Logger LOGGER = LoggerFactory.getLogger(LevelChunkMixin.class);
 
     private static final Field F_ALL_SECTIONS;
     private static final Field F_CACHED_BIOME_REGISTRY;
@@ -121,10 +116,8 @@ public abstract class LevelChunkMixin {
             Map<Integer, LevelChunkSection> all = (Map<Integer, LevelChunkSection>) f.get(this);
             LevelHeightAccessor lha = getLevelHeightAccessor(ca);
             int sectionCount = buffer.readVarInt();
-            LOGGER.info("[axisY] sectionCount={}", sectionCount);
             for (int i = 0; i < sectionCount; i++) {
                 int sectionY = buffer.readVarInt();
-                LOGGER.info("[axisY]   section[{}] Y={}", i, sectionY);
                 int index = lha.getSectionIndexFromSectionY(sectionY);
                 LevelChunkSection s = all.get(sectionY);
                 if (s == null) {
