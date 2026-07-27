@@ -31,6 +31,7 @@ public class ClientboundLevelChunkPacketDataMixin {
         LevelChunkSection[] sections = chunk.getSections();
         int count = 0;
         for (LevelChunkSection s : sections) if (s != null) count++;
+        System.err.println("[axisY extractData] sections.length=" + sections.length + " count=" + count);
         buffer.writeVarInt(count);
         for (int i = 0; i < sections.length; i++) {
             LevelChunkSection s = sections[i];
