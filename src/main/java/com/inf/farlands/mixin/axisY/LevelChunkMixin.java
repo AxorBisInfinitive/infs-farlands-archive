@@ -135,11 +135,10 @@ public abstract class LevelChunkMixin {
     @SuppressWarnings("null")
     @Overwrite
     public void replaceBiomes(FriendlyByteBuf buffer) {
-        int sectionCount = buffer.readVarInt();
-        for (int i = 0; i < sectionCount; i++) {
-            buffer.readVarInt(); // skip sectionY
-            LevelChunkSection s = new LevelChunkSection(getBiomeRegistry());
-            s.readBiomes(buffer);
+        for (LevelChunkSection s : ((ChunkAccess) (Object) this).getSections()) {
+            if (s != null) {
+                s.readBiomes(buffer);
+            }
         }
     }
 
