@@ -13,12 +13,13 @@ public class ClientboundLevelChunkPacketDataMixin {
 
     @Overwrite
     private static int calculateChunkSize(LevelChunk chunk) {
-        int size = 5; // sectionCount varInt
+        int size = 5; // sectionCount varInt max
         LevelChunkSection[] sections = chunk.getSections();
         for (int i = 0; i < sections.length; i++) {
             LevelChunkSection s = sections[i];
             if (s != null) {
-                size += 5 + s.getSerializedSize(); // sectionY varInt + data
+                size += 5; // sectionY varInt max
+                size += s.getSerializedSize();
             }
         }
         return size;
