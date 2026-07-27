@@ -1,6 +1,5 @@
 package com.inf.farlands.mixin.axisY;
 
-import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
 import com.inf.farlands.HashUtil;
@@ -20,6 +19,9 @@ import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.blending.Blender;
 
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.Blocks;
+
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
@@ -31,11 +33,12 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
     protected Holder<NoiseGeneratorSettings> settings;
 
     @Shadow
-    public abstract NoiseChunk createNoiseChunk(ChunkAccess chunk, StructureManager manager, Blender blender, RandomState random);
+    public abstract NoiseChunk createNoiseChunk(ChunkAccess chunk, StructureManager manager, Blender blender,
+            RandomState random);
 
     @Shadow
-    public abstract net.minecraft.world.level.block.state.BlockState debugPreliminarySurfaceLevel(
-        NoiseChunk noisechunk, int x, int y, int z, net.minecraft.world.level.block.state.BlockState state);
+    public abstract BlockState debugPreliminarySurfaceLevel(
+            NoiseChunk noisechunk, int x, int y, int z, BlockState state);
 
     private static final Method M_CELL_WIDTH;
     private static final Method M_CELL_HEIGHT;
@@ -132,13 +135,13 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
                                     int blockZ = baseZ + cz * cw + kz;
                                     int rz = blockZ & 15;
                                     M_UPDATE_FOR_Z.invoke(noisechunk, blockZ, (double) kz / (double) cw);
-                                    net.minecraft.world.level.block.state.BlockState bs =
-                                        (net.minecraft.world.level.block.state.BlockState) M_GET_INTERP_STATE.invoke(noisechunk);
+                                    BlockState bs = (BlockState) M_GET_INTERP_STATE
+                                            .invoke(noisechunk);
                                     if (bs == null) {
                                         bs = settings.value().defaultBlock();
                                     }
                                     bs = debugPreliminarySurfaceLevel(noisechunk, blockX, blockY, blockZ, bs);
-                                    if (bs != net.minecraft.world.level.block.Blocks.AIR.defaultBlockState()
+                                    if (bs != Blocks.AIR.defaultBlockState()
                                             && !SharedConstants.debugVoidTerrain(cpos)) {
                                         section.setBlockState(rx, ry, rz, bs, false);
                                         hmOcean.update(rx, blockY, rz, bs);
