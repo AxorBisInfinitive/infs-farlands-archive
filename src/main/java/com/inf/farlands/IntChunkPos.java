@@ -16,9 +16,20 @@ public class IntChunkPos {
             cp.lastAccess = InfFarlands.getServerTickCount();
             return cp;
         }
+        // 28-8-28 fallback
         int x = (int) (key >> 36);
         int y = (byte) (key >> 28);
         int z = (int) (key << 36 >> 36);
         return new IntChunkPos(x, y, z);
+    }
+
+    public static long asLong(int x, int y, int z) {
+        long key = ((long) x << 36) | (((long) y & 0xFF) << 28) | ((long) z & 0xFFFFFFFL);
+        HashUtil.putChunk(key, new IntChunkPos(x, y, z));
+        return key;
+    }
+
+    public static int getY(long key) {
+        return getChunkPos(key).y;
     }
 }

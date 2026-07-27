@@ -6,6 +6,7 @@ import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 
+import com.inf.farlands.HashUtil;
 import com.inf.farlands.IntChunkPos;
 
 @Mixin(ChunkPos.class)
@@ -48,7 +49,9 @@ public abstract class ChunkPosMixin {
 
     @Overwrite
     public static long asLong(int x, int z) {
-        return ((long)x << 36) | ((long)z & 0xFFFFFFFL);
+        long key = ((long)x << 36) | ((long)z & 0xFFFFFFFL);
+        HashUtil.putChunk(key, new IntChunkPos(x, 0, z));
+        return key;
     }
 
     @Overwrite
