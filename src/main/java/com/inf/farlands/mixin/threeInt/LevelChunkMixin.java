@@ -10,20 +10,21 @@ import net.minecraft.network.protocol.game.ClientboundLevelChunkPacketData;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 
 import java.util.Map;
 import java.util.function.Consumer;
 
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.chunk.ChunkAccess;
-import net.minecraft.world.level.chunk.ProtoChunk;
 
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -35,26 +36,7 @@ public abstract class LevelChunkMixin {
     @Shadow
     protected LevelHeightAccessor levelHeightAccessor;
 
-    @Shadow
-    public abstract void clearAllBlockEntities();
-
-    @Shadow
-    public abstract void initializeLightSources();
-
-    @Shadow
-    public abstract void setHeightmap(Heightmap.Types type, long[] data);
-
-    @Shadow
-    public abstract net.minecraft.world.level.block.entity.BlockEntity getBlockEntity(
-        BlockPos pos, LevelChunk.EntityCreationType creationType
-    );
-
-    @Shadow
-    public abstract void setBlockEntity(net.minecraft.world.level.block.entity.BlockEntity be);
-
-    @Shadow
-    public abstract void removeBlockEntity(BlockPos pos);
-
+    @Unique
     private static net.minecraft.core.Registry<net.minecraft.world.level.biome.Biome> getBiomeRegistry() {
         try {
             java.lang.reflect.Field f = ChunkAccess.class.getDeclaredField("cachedBiomeRegistry");
@@ -93,7 +75,8 @@ public abstract class LevelChunkMixin {
     @Overwrite
     public BlockState getBlockState(int x, int y, int z) {
         try {
-            LevelChunkSection s = ((ChunkAccess)(Object)this).getSection(this.levelHeightAccessor.getSectionIndex(y));
+            ChunkAccess ca = (ChunkAccess) (Object) this;
+            LevelChunkSection s = ca.getSection(this.levelHeightAccessor.getSectionIndex(y));
             if (s != null && !s.hasOnlyAir()) {
                 return s.getBlockState(x & 15, y & 15, z & 15);
             }
@@ -111,7 +94,8 @@ public abstract class LevelChunkMixin {
     @Overwrite
     public net.minecraft.world.level.material.FluidState getFluidState(int x, int y, int z) {
         try {
-            LevelChunkSection s = ((ChunkAccess)(Object)this).getSection(this.levelHeightAccessor.getSectionIndex(y));
+            ChunkAccess ca = (ChunkAccess) (Object) this;
+            LevelChunkSection s = ca.getSection(this.levelHeightAccessor.getSectionIndex(y));
             if (s != null && !s.hasOnlyAir()) {
                 return s.getFluidState(x & 15, y & 15, z & 15);
             }
@@ -131,10 +115,11 @@ public abstract class LevelChunkMixin {
         FriendlyByteBuf buffer, CompoundTag tag,
         Consumer<ClientboundLevelChunkPacketData.BlockEntityTagOutput> outputTagConsumer
     ) {
-        this.clearAllBlockEntities();
         LevelChunk self = (LevelChunk) (Object) this;
+        ChunkAccess ca = (ChunkAccess) (Object) this;
+        self.clearAllBlockEntities();
         LevelChunkSection dummy = null;
-        for (LevelChunkSection s : self.getSections()) {
+        for (LevelChunkSection s : ca.getSections()) {
             if (s == null) {
                 if (dummy == null) dummy = new LevelChunkSection(getBiomeRegistry());
                 s = dummy;
@@ -144,12 +129,12 @@ public abstract class LevelChunkMixin {
         for (Heightmap.Types type : Heightmap.Types.values()) {
             String key = type.getSerializationKey();
             if (tag.contains(key, 12)) {
-                this.setHeightmap(type, tag.getLongArray(key));
+                ca.setHeightmap(type, tag.getLongArray(key));
             }
         }
-        this.initializeLightSources();
+        ca.initializeLightSources();
         outputTagConsumer.accept((pos, beType, updateTag) -> {
-            net.minecraft.world.level.block.entity.BlockEntity be = this.getBlockEntity(pos, LevelChunk.EntityCreationType.IMMEDIATE);
+            net.minecraft.world.level.block.entity.BlockEntity be = self.getBlockEntity(pos, LevelChunk.EntityCreationType.IMMEDIATE);
             if (be != null && updateTag != null && be.getType() == beType) {
                 be.handleUpdateTag(updateTag, self.getLevel().registryAccess());
             }
@@ -160,9 +145,9 @@ public abstract class LevelChunkMixin {
 
     @Overwrite
     public void replaceBiomes(FriendlyByteBuf buffer) {
-        LevelChunk self = (LevelChunk) (Object) this;
+        ChunkAccess ca = (ChunkAccess) (Object) this;
         LevelChunkSection dummy = null;
-        for (LevelChunkSection s : self.getSections()) {
+        for (LevelChunkSection s : ca.getSections()) {
             if (s == null) {
                 if (dummy == null) dummy = new LevelChunkSection(getBiomeRegistry());
                 s = dummy;
