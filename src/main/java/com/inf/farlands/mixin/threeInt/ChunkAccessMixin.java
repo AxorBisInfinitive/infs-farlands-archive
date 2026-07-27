@@ -139,7 +139,13 @@ public abstract class ChunkAccessMixin {
 
     @Overwrite
     public LevelChunkSection getSection(int index) {
-        return this.allSections.get(_yFromIndex(index));
+        int sy = _yFromIndex(index);
+        LevelChunkSection s = this.allSections.get(sy);
+        if (s == null) {
+            s = new LevelChunkSection(_getBiomeRegistry());
+            this.allSections.put(sy, s);
+        }
+        return s;
     }
 
     // ---------------- getHighestFilledSectionIndex ----------------
