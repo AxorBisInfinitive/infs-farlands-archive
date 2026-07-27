@@ -45,12 +45,16 @@ public class NoiseBasedChunkGeneratorFillMixin {
     private LevelChunkSection redirectGetSection(ChunkAccess chunk, int index) {
         int sectionY = chunk.getSectionYFromSectionIndex(index);
         int worldMin = chunk.getMinSection(), worldMax = chunk.getMaxSection() - 1;
-        if (sectionY >= worldMin && sectionY <= worldMax) {
-            return chunk.getSection(index);
-        }
         long key = chunk.getPos().toLong();
         int[] range = HashUtil.chunkRanges.get(key);
-        if (range != null && sectionY >= range[0] && sectionY <= range[1]) {
+        if (range != null) {
+            if (sectionY >= range[0] && sectionY <= range[1]) {
+                return chunk.getSection(index);
+            }
+            return DUMMY.get();
+        }
+        // No player range: generate within world height, capped at 128 sections
+        if (sectionY >= worldMin && sectionY < worldMin + 128) {
             return chunk.getSection(index);
         }
         return DUMMY.get();
