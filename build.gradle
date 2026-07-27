@@ -40,6 +40,7 @@ runs {
     client {
         systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         jvmArguments "-javaagent:${layout.projectDirectory.file("build/libs/${mod_id}-${mod_version}.jar").asFile.absolutePath}"
+        jvmArguments '-XX:+HeapDumpOnOutOfMemoryError', '-XX:HeapDumpPath=D:/Desktop/inf_farlands/heap.hprof'
     }
 
     server {
