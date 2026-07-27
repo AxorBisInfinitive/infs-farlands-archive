@@ -6,7 +6,6 @@ import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 
-import com.inf.farlands.HashUtil;
 import com.inf.farlands.IntChunkPos;
 
 @Mixin(ChunkPos.class)
@@ -39,6 +38,9 @@ public abstract class ChunkPosMixin {
 
     // -------------------- ChunkPos 3int --------------------
 
+    // 28-8-28 bit encoding: preserves x/z locality for Long2ByteOpenHashMap
+    // X=bits 63..36, Y=bits 35..28, Z=bits 27..0
+
     @Overwrite
     public long toLong() {
         return asLong(this.x, this.z);
@@ -46,9 +48,7 @@ public abstract class ChunkPosMixin {
 
     @Overwrite
     public static long asLong(int x, int z) {
-        long key = HashUtil.hashChunk((long) x, (long) 0, (long) z);
-        HashUtil.putChunk(key, new IntChunkPos(x, 0, z));
-        return key;
+        return ((long)x << 36) | ((long)z & 0xFFFFFFFL);
     }
 
     @Overwrite
