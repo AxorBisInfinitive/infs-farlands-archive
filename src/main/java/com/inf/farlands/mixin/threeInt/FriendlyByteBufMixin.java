@@ -4,6 +4,7 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.world.level.ChunkPos;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 
@@ -37,5 +38,19 @@ public class FriendlyByteBufMixin {
     public SectionPos readSectionPos() {
         FriendlyByteBuf self = (FriendlyByteBuf) (Object) this;
         return SectionPos.of(self.readInt(), self.readInt(), self.readInt());
+    }
+
+    @Overwrite
+    public FriendlyByteBuf writeChunkPos(ChunkPos pos) {
+        FriendlyByteBuf self = (FriendlyByteBuf) (Object) this;
+        self.writeInt(pos.x);
+        self.writeInt(pos.z);
+        return self;
+    }
+
+    @Overwrite
+    public ChunkPos readChunkPos() {
+        FriendlyByteBuf self = (FriendlyByteBuf) (Object) this;
+        return new ChunkPos(self.readInt(), self.readInt());
     }
 }

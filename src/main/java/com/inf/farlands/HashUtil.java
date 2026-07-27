@@ -55,12 +55,32 @@ public class HashUtil {
         return sectionLookup.get(key);
     }
 
+    // ------------------------------------------------------------
+
+    public static long hashChunk(long x, long y, long z) {
+        long h = x * 0x9E3779B97F4A7C15L;
+        h ^= Long.rotateLeft(y * 0x9E3779B97F4A7C15L, 17);
+        h ^= Long.rotateLeft(z * 0x9E3779B97F4A7C15L, 49);
+        return h;
+    }
+
+    public static final Map<Long, IntChunkPos> chunkLookup = new ConcurrentHashMap<>();
+
+    public static void putChunk(long key, IntChunkPos val) {
+        chunkLookup.put(key, val);
+    }
+
+    public static IntChunkPos getChunk(long key) {
+        return chunkLookup.get(key);
+    }
+
     // --------------------------------------------
 
     public static void trimLookups(long currentTick) {
         long cutoff = currentTick - 600;
         swapBlockLookup();
         sectionLookup.values().removeIf(p -> p.lastAccess < cutoff);
+        chunkLookup.values().removeIf(p -> p.lastAccess < cutoff);
     }
 
     // --------------------------------------------
