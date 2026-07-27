@@ -15,15 +15,20 @@ public class ClientboundLevelChunkPacketDataMixin {
     private static int calculateChunkSize(LevelChunk chunk) {
         int i = 0;
         for (LevelChunkSection s : chunk.getSections()) {
-            if (s != null) i += s.getSerializedSize();
+            if (s != null) {
+                i += s.getSerializedSize();
+            }
         }
         return i;
     }
 
+    @SuppressWarnings("null")
     @Overwrite
     public static void extractChunkData(FriendlyByteBuf buffer, LevelChunk chunk) {
         for (LevelChunkSection s : chunk.getSections()) {
-            if (s != null) s.write(buffer);
+            if (s != null) {
+                s.write(buffer);
+            }
         }
     }
 }

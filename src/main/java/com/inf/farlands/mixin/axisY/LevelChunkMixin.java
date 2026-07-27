@@ -23,10 +23,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import net.minecraft.core.Registry;
 import net.minecraft.world.level.material.FluidState;
-import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.block.entity.BlockEntity;
 
 import java.lang.reflect.Field;
 import java.util.Map;
@@ -105,44 +102,48 @@ public abstract class LevelChunkMixin {
     @SuppressWarnings("null")
     @Overwrite
     public void replaceWithPacketData(
-        FriendlyByteBuf buffer, CompoundTag tag,
-        Consumer<ClientboundLevelChunkPacketData.BlockEntityTagOutput> outputTagConsumer
-    ) {
+            FriendlyByteBuf buffer, CompoundTag tag,
+            Consumer<ClientboundLevelChunkPacketData.BlockEntityTagOutput> outputTagConsumer) {
         LevelChunk self = (LevelChunk) (Object) this;
         self.clearAllBlockEntities();
-        for (LevelChunkSection s : ((ChunkAccess)(Object)this).getSections()) {
-            if (s != null) s.read(buffer);
+        for (LevelChunkSection s : ((ChunkAccess) (Object) this).getSections()) {
+            if (s != null)
+                s.read(buffer);
         }
         for (Heightmap.Types type : Heightmap.Types.values()) {
             String key = type.getSerializationKey();
             if (tag.contains(key, 12)) {
-                ((ChunkAccess)(Object)this).setHeightmap(type, tag.getLongArray(key));
+                ((ChunkAccess) (Object) this).setHeightmap(type, tag.getLongArray(key));
             }
         }
-        ((ChunkAccess)(Object)this).initializeLightSources();
+        ((ChunkAccess) (Object) this).initializeLightSources();
         outputTagConsumer.accept((pos, beType, updateTag) -> {
-            net.minecraft.world.level.block.entity.BlockEntity be = self.getBlockEntity(pos, LevelChunk.EntityCreationType.IMMEDIATE);
+            net.minecraft.world.level.block.entity.BlockEntity be = self.getBlockEntity(pos,
+                    LevelChunk.EntityCreationType.IMMEDIATE);
             if (be != null && updateTag != null && be.getType() == beType) {
                 be.handleUpdateTag(updateTag, self.getLevel().registryAccess());
             }
         });
     }
 
+    @SuppressWarnings("null")
     @Overwrite
     public void replaceBiomes(FriendlyByteBuf buffer) {
-        for (LevelChunkSection s : ((ChunkAccess)(Object)this).getSections()) {
-            if (s != null) s.readBiomes(buffer);
+        for (LevelChunkSection s : ((ChunkAccess) (Object) this).getSections()) {
+            if (s != null) {
+                s.readBiomes(buffer);
+            }
         }
     }
 
-    @SuppressWarnings("unchecked")
-    private static Registry<Biome> getBiomeRegistry() {
-        try {
-            return (Registry<Biome>) F_CACHED_BIOME_REGISTRY.get(null);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
-    }
+    // @SuppressWarnings("unchecked")
+    // private static Registry<Biome> getBiomeRegistry() {
+    //     try {
+    //         return (Registry<Biome>) F_CACHED_BIOME_REGISTRY.get(null);
+    //     } catch (Exception e) {
+    //         throw new RuntimeException(e);
+    //     }
+    // }
 
     private static LevelHeightAccessor getLevelHeightAccessor(ChunkAccess ca) {
         try {
