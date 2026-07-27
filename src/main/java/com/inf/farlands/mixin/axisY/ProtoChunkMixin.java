@@ -14,41 +14,15 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 
 import java.lang.reflect.Field;
-import java.util.*;
 
 @Mixin(ProtoChunk.class)
 public abstract class ProtoChunkMixin {
 
     private static final Field F_LHA;
-    private static final Field F_ALL_SECTIONS;
     static {
         try {
             F_LHA = ChunkAccess.class.getDeclaredField("levelHeightAccessor");
             F_LHA.setAccessible(true);
-            F_ALL_SECTIONS = ChunkAccess.class.getDeclaredField("allSections");
-            F_ALL_SECTIONS.setAccessible(true);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
-    }
-
-    @SuppressWarnings("unchecked")
-    @Overwrite
-    public LevelChunkSection[] getSections() {
-        try {
-            Map<Integer, LevelChunkSection> all = (Map<Integer, LevelChunkSection>) F_ALL_SECTIONS.get(this);
-            if (all == null || all.isEmpty()) {
-                ChunkAccess ca = (ChunkAccess) (Object) this;
-                return ca.getSections();
-            }
-            int min = ((ChunkAccess)(Object)this).getMinSection();
-            int max = ((ChunkAccess)(Object)this).getMaxSection();
-            List<LevelChunkSection> list = new ArrayList<>();
-            for (int sy = min; sy < max; sy++) {
-                LevelChunkSection s = all.get(sy);
-                if (s != null) list.add(s);
-            }
-            return list.toArray(new LevelChunkSection[0]);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
