@@ -1,5 +1,8 @@
 package com.inf.farlands.mixin.threeInt;
 
+import net.minecraft.CrashReport;
+import net.minecraft.CrashReportCategory;
+import net.minecraft.ReportedException;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
@@ -74,29 +77,43 @@ public abstract class LevelChunkMixin {
         }
     }
 
-    // ---------------- getBlockState: null-safe getSection ----------------
+    // ---------------- getBlockState: null-safe getSection + CrashReport ----------------
 
     @Overwrite
     public BlockState getBlockState(int x, int y, int z) {
-        LevelChunkSection s = this.getSection(this.getSectionIndex(y));
-        if (s != null && !s.hasOnlyAir()) {
-            return s.getBlockState(x & 15, y & 15, z & 15);
+        try {
+            LevelChunkSection s = this.getSection(this.getSectionIndex(y));
+            if (s != null && !s.hasOnlyAir()) {
+                return s.getBlockState(x & 15, y & 15, z & 15);
+            }
+            return Blocks.AIR.defaultBlockState();
+        } catch (Throwable throwable) {
+            CrashReport crashreport = CrashReport.forThrowable(throwable, "Getting block state");
+            CrashReportCategory crashreportcategory = crashreport.addCategory("Block being got");
+            crashreportcategory.setDetail("Location", () -> CrashReportCategory.formatLocation(((LevelChunk)(Object)this), x, y, z));
+            throw new ReportedException(crashreport);
         }
-        return Blocks.AIR.defaultBlockState();
     }
 
-    // ---------------- getFluidState: null-safe getSection ----------------
+    // ---------------- getFluidState: null-safe getSection + CrashReport ----------------
 
     @Overwrite
     public net.minecraft.world.level.material.FluidState getFluidState(int x, int y, int z) {
-        LevelChunkSection s = this.getSection(this.getSectionIndex(y));
-        if (s != null && !s.hasOnlyAir()) {
-            return s.getFluidState(x & 15, y & 15, z & 15);
+        try {
+            LevelChunkSection s = this.getSection(this.getSectionIndex(y));
+            if (s != null && !s.hasOnlyAir()) {
+                return s.getFluidState(x & 15, y & 15, z & 15);
+            }
+            return net.minecraft.world.level.material.Fluids.EMPTY.defaultFluidState();
+        } catch (Throwable throwable) {
+            CrashReport crashreport = CrashReport.forThrowable(throwable, "Getting fluid state");
+            CrashReportCategory crashreportcategory = crashreport.addCategory("Block being got");
+            crashreportcategory.setDetail("Location", () -> CrashReportCategory.formatLocation(((LevelChunk)(Object)this), x, y, z));
+            throw new ReportedException(crashreport);
         }
-        return net.minecraft.world.level.material.Fluids.EMPTY.defaultFluidState();
     }
 
-    // ---------------- replaceWithPacketData: null skip ----------------
+    // ---------------- replaceWithPacketData: consume buffer on null section ----------------
 
     @Overwrite
     public void replaceWithPacketData(
@@ -105,8 +122,12 @@ public abstract class LevelChunkMixin {
     ) {
         this.clearAllBlockEntities();
         LevelChunk self = (LevelChunk) (Object) this;
+        LevelChunkSection dummy = null;
         for (LevelChunkSection s : self.getSections()) {
-            if (s == null) continue;
+            if (s == null) {
+                if (dummy == null) dummy = new LevelChunkSection(ChunkAccessMixin._getBiomeRegistry());
+                s = dummy;
+            }
             s.read(buffer);
         }
         for (Heightmap.Types type : Heightmap.Types.values()) {
@@ -124,13 +145,17 @@ public abstract class LevelChunkMixin {
         });
     }
 
-    // ---------------- replaceBiomes: null skip ----------------
+    // ---------------- replaceBiomes: consume buffer on null section ----------------
 
     @Overwrite
     public void replaceBiomes(FriendlyByteBuf buffer) {
         LevelChunk self = (LevelChunk) (Object) this;
+        LevelChunkSection dummy = null;
         for (LevelChunkSection s : self.getSections()) {
-            if (s == null) continue;
+            if (s == null) {
+                if (dummy == null) dummy = new LevelChunkSection(ChunkAccessMixin._getBiomeRegistry());
+                s = dummy;
+            }
             s.readBiomes(buffer);
         }
     }

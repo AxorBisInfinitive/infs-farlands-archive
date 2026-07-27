@@ -11,6 +11,9 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.CrashReport;
+import net.minecraft.CrashReportCategory;
+import net.minecraft.ReportedException;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelHeightAccessor;
@@ -167,18 +170,26 @@ public abstract class ChunkAccessMixin {
         return max;
     }
 
-    // ---------------- getNoiseBiome: use getSection ----------------
+    // ---------------- getNoiseBiome: use getSection + CrashReport ----------------
 
     @Overwrite
     public Holder<Biome> getNoiseBiome(int x, int y, int z) {
-        int j = getSectionIndex(QuartPos.toBlock(Mth.clamp(y,
-            QuartPos.fromBlock(this.getMinBuildHeight()),
-            QuartPos.fromBlock(this.getMinBuildHeight()) + QuartPos.fromBlock(this.getHeight()) - 1)));
-        LevelChunkSection s = this.getSection(j);
-        if (s != null) return s.getNoiseBiome(x & 3, y & 3, z & 3);
-        ChunkAccess self = (ChunkAccess) (Object) this;
-        return self.getLevel().registryAccess()
-            .registryOrThrow(Registries.BIOME).getHolderOrThrow(Biomes.PLAINS);
+        try {
+            int j = getSectionIndex(QuartPos.toBlock(Mth.clamp(y,
+                QuartPos.fromBlock(this.getMinBuildHeight()),
+                QuartPos.fromBlock(this.getMinBuildHeight()) + QuartPos.fromBlock(this.getHeight()) - 1)));
+            LevelChunkSection s = this.getSection(j);
+            if (s != null) return s.getNoiseBiome(x & 3, y & 3, z & 3);
+            return ChunkAccessMixin._getBiomeRegistry() != null
+                ? ChunkAccessMixin._getBiomeRegistry().getHolderOrThrow(Biomes.PLAINS)
+                : ((ChunkAccess) (Object) this).getLevel().registryAccess()
+                    .registryOrThrow(Registries.BIOME).getHolderOrThrow(Biomes.PLAINS);
+        } catch (Throwable throwable) {
+            CrashReport crashreport = CrashReport.forThrowable(throwable, "Getting biome");
+            CrashReportCategory crashreportcategory = crashreport.addCategory("Biome being got");
+            crashreportcategory.setDetail("Location", () -> CrashReportCategory.formatLocation(((ChunkAccess)(Object)this), x, y, z));
+            throw new ReportedException(crashreport);
+        }
     }
 
     // ---------------- isYSpaceEmpty ----------------

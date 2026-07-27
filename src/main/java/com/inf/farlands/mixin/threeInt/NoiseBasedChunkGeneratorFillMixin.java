@@ -12,8 +12,13 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 
 import com.inf.farlands.HashUtil;
 
+import org.spongepowered.asm.mixin.Mixin;
 @Mixin(NoiseBasedChunkGenerator.class)
 public class NoiseBasedChunkGeneratorFillMixin {
+
+    private static net.minecraft.core.Registry<net.minecraft.world.level.biome.Biome> getBiomeRegistry() {
+        return ChunkAccessMixin._getBiomeRegistry();
+    }
 
     @Redirect(
         method = "fillFromNoise",
@@ -26,7 +31,7 @@ public class NoiseBasedChunkGeneratorFillMixin {
         if (range != null && sectionY >= range[0] && sectionY <= range[1]) {
             LevelChunkSection s = chunk.getSection(index);
             if (s == null) {
-                s = new LevelChunkSection(ChunkAccessMixin._getBiomeRegistry());
+                s = new LevelChunkSection(getBiomeRegistry());
                 try {
                     java.lang.reflect.Field f = ChunkAccess.class.getDeclaredField("allSections");
                     f.setAccessible(true);
