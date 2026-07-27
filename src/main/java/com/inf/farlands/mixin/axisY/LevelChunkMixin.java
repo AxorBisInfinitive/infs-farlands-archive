@@ -16,15 +16,13 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.level.block.entity.BlockEntity;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-
-import net.minecraft.world.level.material.FluidState;
-import net.minecraft.world.level.block.entity.BlockEntity;
 
 import java.lang.reflect.Field;
 import java.util.Map;
@@ -34,14 +32,14 @@ import java.util.function.Consumer;
 public abstract class LevelChunkMixin {
 
     private static final Field F_ALL_SECTIONS;
-    // private static final Field F_CACHED_BIOME_REGISTRY;
+    private static final Field F_CACHED_BIOME_REGISTRY;
     private static final Field F_LHA;
     static {
         try {
             F_ALL_SECTIONS = ChunkAccess.class.getDeclaredField("allSections");
             F_ALL_SECTIONS.setAccessible(true);
-            // F_CACHED_BIOME_REGISTRY = ChunkAccess.class.getDeclaredField("cachedBiomeRegistry");
-            // F_CACHED_BIOME_REGISTRY.setAccessible(true);
+            F_CACHED_BIOME_REGISTRY = ChunkAccess.class.getDeclaredField("cachedBiomeRegistry");
+            F_CACHED_BIOME_REGISTRY.setAccessible(true);
             F_LHA = ChunkAccess.class.getDeclaredField("levelHeightAccessor");
             F_LHA.setAccessible(true);
         } catch (Exception e) {
@@ -84,7 +82,7 @@ public abstract class LevelChunkMixin {
     }
 
     @Overwrite
-    public FluidState getFluidState(int x, int y, int z) {
+    public net.minecraft.world.level.material.FluidState getFluidState(int x, int y, int z) {
         try {
             ChunkAccess ca = (ChunkAccess) (Object) this;
             LevelChunkSection s = ca.getSection(getLevelHeightAccessor(ca).getSectionIndex(y));
@@ -100,16 +98,24 @@ public abstract class LevelChunkMixin {
         }
     }
 
-    @SuppressWarnings("null")
+    @SuppressWarnings({ "null", "unchecked" })
     @Overwrite
     public void replaceWithPacketData(
             FriendlyByteBuf buffer, CompoundTag tag,
             Consumer<ClientboundLevelChunkPacketData.BlockEntityTagOutput> outputTagConsumer) {
         LevelChunk self = (LevelChunk) (Object) this;
         self.clearAllBlockEntities();
-        for (LevelChunkSection s : ((ChunkAccess) (Object) this).getSections()) {
-            if (s != null)
+        try {
+            Map<Integer, LevelChunkSection> all = (Map<Integer, LevelChunkSection>) F_ALL_SECTIONS.get(this);
+            int sectionCount = buffer.readVarInt();
+            for (int i = 0; i < sectionCount; i++) {
+                int sectionY = buffer.readVarInt();
+                LevelChunkSection s = new LevelChunkSection(getBiomeRegistry());
                 s.read(buffer);
+                all.put(sectionY, s);
+            }
+        } catch (Exception e) {
+            throw new RuntimeException(e);
         }
         for (Heightmap.Types type : Heightmap.Types.values()) {
             String key = type.getSerializationKey();
@@ -119,8 +125,7 @@ public abstract class LevelChunkMixin {
         }
         ((ChunkAccess) (Object) this).initializeLightSources();
         outputTagConsumer.accept((pos, beType, updateTag) -> {
-            BlockEntity be = self.getBlockEntity(pos,
-                    LevelChunk.EntityCreationType.IMMEDIATE);
+            BlockEntity be = self.getBlockEntity(pos, LevelChunk.EntityCreationType.IMMEDIATE);
             if (be != null && updateTag != null && be.getType() == beType) {
                 be.handleUpdateTag(updateTag, self.getLevel().registryAccess());
             }
@@ -130,21 +135,22 @@ public abstract class LevelChunkMixin {
     @SuppressWarnings("null")
     @Overwrite
     public void replaceBiomes(FriendlyByteBuf buffer) {
-        for (LevelChunkSection s : ((ChunkAccess) (Object) this).getSections()) {
-            if (s != null) {
-                s.readBiomes(buffer);
-            }
+        int sectionCount = buffer.readVarInt();
+        for (int i = 0; i < sectionCount; i++) {
+            buffer.readVarInt(); // skip sectionY
+            LevelChunkSection s = new LevelChunkSection(getBiomeRegistry());
+            s.readBiomes(buffer);
         }
     }
 
-    // @SuppressWarnings("unchecked")
-    // private static Registry<Biome> getBiomeRegistry() {
-    // try {
-    // return (Registry<Biome>) F_CACHED_BIOME_REGISTRY.get(null);
-    // } catch (Exception e) {
-    // throw new RuntimeException(e);
-    // }
-    // }
+    @SuppressWarnings("unchecked")
+    private static net.minecraft.core.Registry<net.minecraft.world.level.biome.Biome> getBiomeRegistry() {
+        try {
+            return (net.minecraft.core.Registry<net.minecraft.world.level.biome.Biome>) F_CACHED_BIOME_REGISTRY.get(null);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
 
     private static LevelHeightAccessor getLevelHeightAccessor(ChunkAccess ca) {
         try {
