@@ -56,34 +56,21 @@ public abstract class ChunkAccessMixin {
     }
 
     @Shadow
-    public abstract int getSectionYFromSectionIndex(int index);
+    protected LevelHeightAccessor levelHeightAccessor;
 
-    @Shadow
-    public abstract int getSectionIndexFromSectionY(int y);
-
-    @Shadow
-    public abstract int getMinSection();
-
-    @Shadow
-    public abstract int getMaxSection();
-
-    @Shadow
-    public abstract int getMinBuildHeight();
-
-    @Shadow
-    public abstract int getHeight();
-
-    @Shadow
-    public abstract int getMaxBuildHeight();
-
-    @Shadow
-    public abstract int getSectionIndex(int y);
+    // helpers delegating to levelHeightAccessor (not directly on ChunkAccess)
+    private int _yFromIndex(int idx) { return this.levelHeightAccessor.getSectionYFromSectionIndex(idx); }
+    private int _indexFromY(int y) { return this.levelHeightAccessor.getSectionIndexFromSectionY(y); }
+    private int _minSection() { return this.levelHeightAccessor.getMinSection(); }
+    private int _maxSection() { return this.levelHeightAccessor.getMaxSection(); }
+    private int _maxBuild() { return this.levelHeightAccessor.getMaxBuildHeight(); }
+    private int _sectIdx(int y) { return this.levelHeightAccessor.getSectionIndex(y); }
 
     // ---------------- disable replaceMissingSections ----------------
 
     @Overwrite
     private static void replaceMissingSections(net.minecraft.core.Registry<Biome> biomeRegistry, LevelChunkSection[] sections) {
-        // NO-OP: null sections stay null
+        // NO-OP
     }
 
     // ---------------- redirect sections array size ----------------
@@ -96,29 +83,23 @@ public abstract class ChunkAccessMixin {
         return Math.min(lha.getSectionsCount(), 48);
     }
 
-    // ---------------- move sections to allSections after construction ----------------
+    // ---------------- move sections to allSections ----------------
 
     @Inject(
         method = "<init>(Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/world/level/chunk/UpgradeData;Lnet/minecraft/world/level/LevelHeightAccessor;Lnet/minecraft/core/Registry;J[Lnet/minecraft/world/level/chunk/LevelChunkSection;Lnet/minecraft/world/level/levelgen/blending/BlendingData;)V",
         at = @At("RETURN")
     )
     private void initAllSections(
-        ChunkPos chunkPos,
-        UpgradeData upgradeData,
-        LevelHeightAccessor lha,
-        net.minecraft.core.Registry<Biome> biomes,
-        long inhabitedTime,
-        LevelChunkSection[] sectionsParam,
-        BlendingData blendingData,
-        CallbackInfo ci
+        ChunkPos chunkPos, UpgradeData upgradeData, LevelHeightAccessor lha,
+        net.minecraft.core.Registry<Biome> biomes, long inhabitedTime,
+        LevelChunkSection[] sectionsParam, BlendingData blendingData, CallbackInfo ci
     ) {
         if (sectionsParam != null) {
             cachedBiomeRegistry = biomes;
             int fullCount = lha.getSectionsCount();
             for (int i = 0; i < sectionsParam.length && i < fullCount; i++) {
                 if (sectionsParam[i] != null) {
-                    int sectionY = getSectionYFromSectionIndex(i);
-                    this.allSections.put(sectionY, sectionsParam[i]);
+                    this.allSections.put(_yFromIndex(i), sectionsParam[i]);
                 }
             }
         }
@@ -132,7 +113,7 @@ public abstract class ChunkAccessMixin {
         if (range != null) {
             buildWindow(range[0], range[1]);
         } else {
-            buildWindow(getMinSection(), getMaxSection() - 1);
+            buildWindow(_minSection(), _maxSection() - 1);
         }
     }
 
@@ -146,7 +127,7 @@ public abstract class ChunkAccessMixin {
         this.windowSections = win;
     }
 
-    // ---------------- getSections: return window ----------------
+    // ---------------- getSections / getSection ----------------
 
     @Overwrite
     public LevelChunkSection[] getSections() {
@@ -155,7 +136,7 @@ public abstract class ChunkAccessMixin {
 
     @Overwrite
     public LevelChunkSection getSection(int index) {
-        return this.allSections.get(getSectionYFromSectionIndex(index));
+        return this.allSections.get(_yFromIndex(index));
     }
 
     // ---------------- getHighestFilledSectionIndex ----------------
@@ -164,24 +145,24 @@ public abstract class ChunkAccessMixin {
     public int getHighestFilledSectionIndex() {
         int max = -1;
         for (Integer sy : this.allSections.keySet()) {
-            int idx = getSectionIndexFromSectionY(sy);
+            int idx = _indexFromY(sy);
             if (idx > max) max = idx;
         }
         return max;
     }
 
-    // ---------------- getNoiseBiome: use getSection + CrashReport ----------------
+    // ---------------- getNoiseBiome ----------------
 
     @Overwrite
     public Holder<Biome> getNoiseBiome(int x, int y, int z) {
         try {
-            int j = getSectionIndex(QuartPos.toBlock(Mth.clamp(y,
-                QuartPos.fromBlock(this.getMinBuildHeight()),
-                QuartPos.fromBlock(this.getMinBuildHeight()) + QuartPos.fromBlock(this.getHeight()) - 1)));
+            int j = _sectIdx(QuartPos.toBlock(Mth.clamp(y,
+                QuartPos.fromBlock(this.levelHeightAccessor.getMinBuildHeight()),
+                QuartPos.fromBlock(this.levelHeightAccessor.getMinBuildHeight()) + QuartPos.fromBlock(this.levelHeightAccessor.getHeight()) - 1)));
             LevelChunkSection s = this.getSection(j);
             if (s != null) return s.getNoiseBiome(x & 3, y & 3, z & 3);
-            return ChunkAccessMixin._getBiomeRegistry() != null
-                ? ChunkAccessMixin._getBiomeRegistry().getHolderOrThrow(Biomes.PLAINS)
+            return _getBiomeRegistry() != null
+                ? _getBiomeRegistry().getHolderOrThrow(Biomes.PLAINS)
                 : ((ChunkAccess) (Object) this).getLevel().registryAccess()
                     .registryOrThrow(Registries.BIOME).getHolderOrThrow(Biomes.PLAINS);
         } catch (Throwable throwable) {
@@ -196,10 +177,10 @@ public abstract class ChunkAccessMixin {
 
     @Overwrite
     public boolean isYSpaceEmpty(int startY, int endY) {
-        if (startY < this.getMinBuildHeight()) startY = this.getMinBuildHeight();
-        if (endY >= this.getMaxBuildHeight()) endY = this.getMaxBuildHeight() - 1;
+        if (startY < this.levelHeightAccessor.getMinBuildHeight()) startY = this.levelHeightAccessor.getMinBuildHeight();
+        if (endY >= _maxBuild()) endY = _maxBuild() - 1;
         for (int i = startY; i <= endY; i += 16) {
-            LevelChunkSection s = this.getSection(this.getSectionIndex(i));
+            LevelChunkSection s = this.getSection(_sectIdx(i));
             if (s != null && !s.hasOnlyAir()) return false;
         }
         return true;
@@ -209,7 +190,7 @@ public abstract class ChunkAccessMixin {
 
     @Overwrite
     public boolean isSectionEmpty(int y) {
-        LevelChunkSection s = this.getSection(this.getSectionIndexFromSectionY(y));
+        LevelChunkSection s = this.getSection(_indexFromY(y));
         return s == null || s.hasOnlyAir();
     }
 
@@ -223,8 +204,8 @@ public abstract class ChunkAccessMixin {
     ) {
         ChunkAccess self = (ChunkAccess) (Object) this;
         BlockPos.MutableBlockPos mpos = new BlockPos.MutableBlockPos();
-        for (int i = this.getMinSection(); i < this.getMaxSection(); i++) {
-            LevelChunkSection s = this.getSection(this.getSectionIndexFromSectionY(i));
+        for (int i = _minSection(); i < _maxSection(); i++) {
+            LevelChunkSection s = this.getSection(_indexFromY(i));
             if (s == null) continue;
             if (s.maybeHas(quickFilter)) {
                 BlockPos origin = SectionPos.of(self.getPos(), i).origin();
@@ -249,7 +230,7 @@ public abstract class ChunkAccessMixin {
         int j = QuartPos.fromBlock(cpos.getMinBlockZ());
         LevelHeightAccessor lha = self.getHeightAccessorForGeneration();
         for (int k = lha.getMinSection(); k < lha.getMaxSection(); k++) {
-            LevelChunkSection s = this.getSection(this.getSectionIndexFromSectionY(k));
+            LevelChunkSection s = this.getSection(_indexFromY(k));
             if (s == null) continue;
             int l = QuartPos.fromSection(k);
             s.fillBiomesFromNoise(resolver, sampler, i, l, j);
