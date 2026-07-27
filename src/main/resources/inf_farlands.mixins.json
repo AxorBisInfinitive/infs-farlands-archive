@@ -26,7 +26,6 @@
     "threeInt.ChunkAccessMixin",
     "threeInt.ChunkGeneratorMixin",
     "threeInt.LevelChunkMixin",
-    "threeInt.NoiseBasedChunkGeneratorFillMixin",
     "threeInt.ProtoChunkMixin",
     "threeInt.ClientboundLevelChunkPacketDataMixin",
     "threeInt.ClientboundChunksBiomesPacketMixin",
