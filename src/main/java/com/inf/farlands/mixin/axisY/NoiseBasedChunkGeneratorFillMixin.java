@@ -105,7 +105,7 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
                         processCellRange(noisechunk, chunk, range[0], range[1], minCellY, cellCountY, ch,
                                 cw, cx, cz, baseX, baseZ, hmOcean, hmSurface, aquifer, mpos, cpos);
                     } else {
-                        processCellRange(noisechunk, chunk, -4, 19, minCellY, cellCountY, ch,
+                        processCellRange(noisechunk, chunk, 4, 4, minCellY, cellCountY, ch,
                                 cw, cx, cz, baseX, baseZ, hmOcean, hmSurface, aquifer, mpos, cpos);
                     }
                 }
