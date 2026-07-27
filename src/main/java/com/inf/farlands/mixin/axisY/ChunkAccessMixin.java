@@ -134,10 +134,10 @@ public abstract class ChunkAccessMixin {
             if (range != null) {
                 buildWindow(range[0], range[1]);
             } else {
-                buildWindow(_minSection(), _maxSection() - 1);
+                buildWindow(-4, 19);
             }
         } catch (Exception ignored) {
-            buildWindow(_minSection(), _maxSection() - 1);
+            buildWindow(-4, 19);
         }
     }
 
