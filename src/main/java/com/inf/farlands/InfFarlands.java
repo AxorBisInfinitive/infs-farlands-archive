@@ -18,7 +18,6 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import com.inf.farlands.network.FarLandsSectionBlocksUpdatePacket;
 import com.inf.farlands.terrain.BetaTerrain;
 
-import net.minecraft.world.level.chunk.ChunkAccess;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 
 import org.slf4j.Logger;

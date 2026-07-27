@@ -7,6 +7,9 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import java.lang.reflect.Field;
+import sun.misc.Unsafe;
+
 import com.inf.farlands.HashUtil;
 import com.inf.farlands.IntChunkPos;
 
@@ -17,12 +20,12 @@ public abstract class ChunkPosMixin {
 
     @Overwrite
     public long toLong() {
-        return asLong(((ChunkPos)(Object)this).x, ((ChunkPos)(Object)this).z);
+        return asLong(((ChunkPos) (Object) this).x, ((ChunkPos) (Object) this).z);
     }
 
     @Overwrite
     public static long asLong(int x, int z) {
-        long key = ((long)x << 36) | ((long)z & 0xFFFFFFFL);
+        long key = ((long) x << 36) | ((long) z & 0xFFFFFFFL);
         if (HashUtil.getChunk(key) == null) {
             HashUtil.putChunk(key, new IntChunkPos(x, 0, z));
         }
@@ -39,12 +42,13 @@ public abstract class ChunkPosMixin {
         return IntChunkPos.getChunkPos(chunkAsLong).z;
     }
 
+    @SuppressWarnings("deprecation")
     @Inject(method = "<init>(J)V", at = @At("TAIL"))
     private void fixConstructor(long packedPos, CallbackInfo ci) {
         IntChunkPos ip = IntChunkPos.getChunkPos(packedPos);
         try {
-            java.lang.reflect.Field xf = ChunkPos.class.getDeclaredField("x");
-            java.lang.reflect.Field zf = ChunkPos.class.getDeclaredField("z");
+            Field xf = ChunkPos.class.getDeclaredField("x");
+            Field zf = ChunkPos.class.getDeclaredField("z");
             long xo = UNSAFE.objectFieldOffset(xf);
             long zo = UNSAFE.objectFieldOffset(zf);
             UNSAFE.putInt(this, xo, ip.x);
@@ -54,12 +58,12 @@ public abstract class ChunkPosMixin {
         }
     }
 
-    private static final sun.misc.Unsafe UNSAFE;
+    private static final Unsafe UNSAFE;
     static {
         try {
-            java.lang.reflect.Field f = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+            Field f = Unsafe.class.getDeclaredField("theUnsafe");
             f.setAccessible(true);
-            UNSAFE = (sun.misc.Unsafe) f.get(null);
+            UNSAFE = (Unsafe) f.get(null);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }

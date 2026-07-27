@@ -10,10 +10,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 @Mixin(ServerLevel.class)
 public class ServerLevelMixin {
 
-    @Redirect(
-        method = "tickChunk",
-        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/chunk/LevelChunkSection;isRandomlyTicking()Z")
-    )
+    @Redirect(method = "tickChunk", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/chunk/LevelChunkSection;isRandomlyTicking()Z"))
     private boolean redirectIsRandomlyTicking(LevelChunkSection section) {
         return section != null && section.isRandomlyTicking();
     }

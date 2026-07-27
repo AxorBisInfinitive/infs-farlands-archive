@@ -32,6 +32,8 @@ import net.minecraft.world.level.levelgen.XoroshiroRandomSource;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.biome.BiomeSource;
+import net.minecraft.core.Registry;
 
 import it.unimi.dsi.fastutil.ints.IntArraySet;
 import it.unimi.dsi.fastutil.ints.IntSet;
@@ -48,7 +50,7 @@ public abstract class ChunkGeneratorMixin {
     private Supplier<List<FeatureSorter.StepFeatureData>> featuresPerStep;
 
     @Shadow
-    private net.minecraft.world.level.biome.BiomeSource biomeSource;
+    private BiomeSource biomeSource;
 
     @Shadow
     private Function<Holder<Biome>, BiomeGenerationSettings> generationSettingsGetter;
@@ -60,16 +62,21 @@ public abstract class ChunkGeneratorMixin {
         if (!SharedConstants.debugVoidTerrain(chunkpos)) {
             SectionPos sectionpos = SectionPos.of(chunkpos, level.getMinSection());
             BlockPos blockpos = sectionpos.origin();
-            net.minecraft.core.Registry<Structure> registry = level.registryAccess().registryOrThrow(Registries.STRUCTURE);
-            Map<Integer, List<Structure>> map = registry.stream().collect(Collectors.groupingBy(s -> s.step().ordinal()));
+            Registry<Structure> registry = level.registryAccess()
+                    .registryOrThrow(Registries.STRUCTURE);
+            Map<Integer, List<Structure>> map = registry.stream()
+                    .collect(Collectors.groupingBy(s -> s.step().ordinal()));
             List<FeatureSorter.StepFeatureData> list = this.featuresPerStep.get();
-            WorldgenRandom worldgenrandom = new WorldgenRandom(new XoroshiroRandomSource(RandomSupport.generateUniqueSeed()));
+            WorldgenRandom worldgenrandom = new WorldgenRandom(
+                    new XoroshiroRandomSource(RandomSupport.generateUniqueSeed()));
             long i = worldgenrandom.setDecorationSeed(level.getSeed(), blockpos.getX(), blockpos.getZ());
             ObjectArraySet<Holder<Biome>> set = new ObjectArraySet<>();
             ChunkPos.rangeClosed(sectionpos.chunk(), 1).forEach(p -> {
                 ChunkAccess ca = level.getChunk(p.x, p.z);
                 for (LevelChunkSection s : ca.getSections()) {
-                    if (s == null) continue;
+                    if (s == null) {
+                        continue;
+                    }
                     s.getBiomes().getAll(set::add);
                 }
             });
@@ -77,7 +84,8 @@ public abstract class ChunkGeneratorMixin {
             int j = list.size();
 
             try {
-                net.minecraft.core.Registry<PlacedFeature> registry1 = level.registryAccess().registryOrThrow(Registries.PLACED_FEATURE);
+                Registry<PlacedFeature> registry1 = level.registryAccess()
+                        .registryOrThrow(Registries.PLACED_FEATURE);
                 int i1 = Math.max(GenerationStep.Decoration.values().length, j);
 
                 for (int k = 0; k < i1; k++) {
@@ -85,11 +93,14 @@ public abstract class ChunkGeneratorMixin {
                     if (structureManager.shouldGenerateStructures()) {
                         for (Structure structure : map.getOrDefault(k, Collections.emptyList())) {
                             worldgenrandom.setFeatureSeed(i, l, k);
-                            Supplier<String> supplier = () -> registry.getResourceKey(structure).map(Object::toString).orElseGet(structure::toString);
+                            Supplier<String> supplier = () -> registry.getResourceKey(structure).map(Object::toString)
+                                    .orElseGet(structure::toString);
                             try {
                                 level.setCurrentlyGenerating(supplier);
                                 structureManager.startsForStructure(sectionpos, structure)
-                                    .forEach(s1 -> s1.placeInChunk(level, structureManager, (ChunkGenerator)(Object)this, worldgenrandom, getWritableArea(chunk), chunkpos));
+                                        .forEach(s1 -> s1.placeInChunk(level, structureManager,
+                                                (ChunkGenerator) (Object) this, worldgenrandom, getWritableArea(chunk),
+                                                chunkpos));
                             } catch (Exception exception) {
                                 CrashReport crashreport1 = CrashReport.forThrowable(exception, "Feature placement");
                                 crashreport1.addCategory("Feature").setDetail("Description", supplier::get);
@@ -102,11 +113,13 @@ public abstract class ChunkGeneratorMixin {
                     if (k < j) {
                         IntSet intset = new IntArraySet();
                         for (Holder<Biome> holder : set) {
-                            List<HolderSet<PlacedFeature>> list1 = this.generationSettingsGetter.apply(holder).features();
+                            List<HolderSet<PlacedFeature>> list1 = this.generationSettingsGetter.apply(holder)
+                                    .features();
                             if (k < list1.size()) {
                                 HolderSet<PlacedFeature> holderset = list1.get(k);
                                 FeatureSorter.StepFeatureData d = list.get(k);
-                                holderset.stream().map(Holder::value).forEach(f -> intset.add(d.indexMapping().applyAsInt(f)));
+                                holderset.stream().map(Holder::value)
+                                        .forEach(f -> intset.add(d.indexMapping().applyAsInt(f)));
                             }
                         }
                         int j1 = intset.size();
@@ -116,11 +129,13 @@ public abstract class ChunkGeneratorMixin {
                         for (int k1 = 0; k1 < j1; k1++) {
                             int l1 = aint[k1];
                             PlacedFeature placedfeature = featuresorter$stepfeaturedata.features().get(l1);
-                            Supplier<String> supplier1 = () -> registry1.getResourceKey(placedfeature).map(Object::toString).orElseGet(placedfeature::toString);
+                            Supplier<String> supplier1 = () -> registry1.getResourceKey(placedfeature)
+                                    .map(Object::toString).orElseGet(placedfeature::toString);
                             worldgenrandom.setFeatureSeed(i, l1, k);
                             try {
                                 level.setCurrentlyGenerating(supplier1);
-                                placedfeature.placeWithBiomeCheck(level, (ChunkGenerator)(Object)this, worldgenrandom, blockpos);
+                                placedfeature.placeWithBiomeCheck(level, (ChunkGenerator) (Object) this, worldgenrandom,
+                                        blockpos);
                             } catch (Exception exception1) {
                                 CrashReport crashreport2 = CrashReport.forThrowable(exception1, "Feature placement");
                                 crashreport2.addCategory("Feature").setDetail("Description", supplier1::get);
@@ -132,7 +147,8 @@ public abstract class ChunkGeneratorMixin {
                 level.setCurrentlyGenerating(null);
             } catch (Exception exception2) {
                 CrashReport crashreport = CrashReport.forThrowable(exception2, "Biome decoration");
-                crashreport.addCategory("Generation").setDetail("CenterX", chunkpos.x).setDetail("CenterZ", chunkpos.z).setDetail("Decoration Seed", i);
+                crashreport.addCategory("Generation").setDetail("CenterX", chunkpos.x).setDetail("CenterZ", chunkpos.z)
+                        .setDetail("Decoration Seed", i);
                 throw new ReportedException(crashreport);
             }
         }

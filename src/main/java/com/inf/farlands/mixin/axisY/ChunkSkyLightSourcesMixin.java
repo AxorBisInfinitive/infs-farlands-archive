@@ -10,10 +10,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 @Mixin(ChunkSkyLightSources.class)
 public class ChunkSkyLightSourcesMixin {
 
-    @Redirect(
-        method = "findLowestSourceY",
-        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/chunk/LevelChunkSection;hasOnlyAir()Z")
-    )
+    @Redirect(method = "findLowestSourceY", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/chunk/LevelChunkSection;hasOnlyAir()Z"))
     private boolean redirectHasOnlyAir(LevelChunkSection section) {
         return section == null || section.hasOnlyAir();
     }
