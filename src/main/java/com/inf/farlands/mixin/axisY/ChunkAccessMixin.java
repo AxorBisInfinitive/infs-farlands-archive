@@ -36,7 +36,6 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ChunkAccess.class)
@@ -97,10 +96,7 @@ public abstract class ChunkAccessMixin {
 
     // ---------------- redirect sections array size ----------------
 
-    @Redirect(method = "<init>", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/LevelHeightAccessor;getSectionsCount()I"))
-    private int redirectSectionsCount(LevelHeightAccessor lha) {
-        return Math.min(lha.getSectionsCount(), 48);
-    }
+    // Replaced by LevelHeightAccessorMixin — getSectionsCount returns window size globally
 
     // ---------------- move sections to allSections ----------------
 
@@ -155,6 +151,7 @@ public abstract class ChunkAccessMixin {
 
     // ---------------- getSections / getSection ----------------
 
+    @SuppressWarnings("null")
     @Overwrite
     public LevelChunkSection[] getSections() {
         return this.windowSections;
