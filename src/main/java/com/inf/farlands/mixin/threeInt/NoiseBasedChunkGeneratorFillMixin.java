@@ -12,7 +12,6 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 
 import com.inf.farlands.HashUtil;
 
-import org.spongepowered.asm.mixin.Mixin;
 @Mixin(NoiseBasedChunkGenerator.class)
 public class NoiseBasedChunkGeneratorFillMixin {
 
