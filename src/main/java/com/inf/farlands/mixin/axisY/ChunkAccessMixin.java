@@ -160,6 +160,11 @@ public abstract class ChunkAccessMixin {
         return this.windowSections;
     }
 
+    @Overwrite
+    public int getSectionsCount() {
+        return this.windowSections.length;
+    }
+
     @SuppressWarnings("null")
     @Overwrite
     public LevelChunkSection getSection(int index) {
