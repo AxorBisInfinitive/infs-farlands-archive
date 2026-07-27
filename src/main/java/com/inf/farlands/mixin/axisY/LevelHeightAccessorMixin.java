@@ -14,13 +14,8 @@ public interface LevelHeightAccessorMixin {
     @Overwrite
     default int getSectionsCount() {
         if ((Object) this instanceof ChunkAccess ca) {
-            try {
-                java.lang.reflect.Field f = ChunkAccess.class.getDeclaredField("windowSections");
-                f.setAccessible(true);
-                LevelChunkSection[] w = (LevelChunkSection[]) f.get(ca);
-                return w.length;
-            } catch (Exception ignored) {
-            }
+            LevelChunkSection[] w = ca.getSections();
+            return w.length;
         }
         return ((LevelHeightAccessor) this).getMaxSection() - ((LevelHeightAccessor) this).getMinSection();
     }
