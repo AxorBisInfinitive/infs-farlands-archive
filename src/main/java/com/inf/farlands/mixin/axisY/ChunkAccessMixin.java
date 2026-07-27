@@ -148,6 +148,7 @@ public abstract class ChunkAccessMixin {
     }
 
     public void buildWindow(int sectionYMin, int sectionYMax) {
+        new Throwable("[axisY buildWindow] " + sectionYMin + "-" + sectionYMax).printStackTrace();
         if (sectionYMin > sectionYMax) {
             return;
         }
