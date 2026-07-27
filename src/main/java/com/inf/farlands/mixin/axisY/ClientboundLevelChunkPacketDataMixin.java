@@ -28,27 +28,29 @@ public class ClientboundLevelChunkPacketDataMixin {
     @SuppressWarnings("unchecked")
     @Overwrite
     private static int calculateChunkSize(LevelChunk chunk) {
-        try {
-            Map<Integer, LevelChunkSection> all = (Map<Integer, LevelChunkSection>) F_ALL_SECTIONS.get(chunk);
-            int size = 5; // sectionCount varInt
-            for (Map.Entry<Integer, LevelChunkSection> e : all.entrySet()) {
-                size += 5 + e.getValue().getSerializedSize(); // sectionY varInt + data
+        LevelChunkSection[] window = chunk.getSections();
+        int size = 5; // sectionCount varInt
+        for (int i = 0; i < window.length; i++) {
+            LevelChunkSection s = window[i];
+            if (s != null) {
+                size += 5 + s.getSerializedSize();
             }
-            return size;
-        } catch (Exception ex) {
-            throw new RuntimeException(ex);
         }
+        return size;
     }
 
     @SuppressWarnings({ "null", "unchecked" })
     @Overwrite
     public static void extractChunkData(FriendlyByteBuf buffer, LevelChunk chunk) {
         try {
-            Map<Integer, LevelChunkSection> all = (Map<Integer, LevelChunkSection>) F_ALL_SECTIONS.get(chunk);
-            buffer.writeVarInt(all.size());
-            for (Map.Entry<Integer, LevelChunkSection> e : all.entrySet()) {
-                buffer.writeVarInt(e.getKey());
-                e.getValue().write(buffer);
+            LevelChunkSection[] window = chunk.getSections();
+            buffer.writeVarInt(window.length);
+            for (int i = 0; i < window.length; i++) {
+                LevelChunkSection s = window[i];
+                if (s != null) {
+                    buffer.writeVarInt(chunk.getSectionYFromSectionIndex(i));
+                    s.write(buffer);
+                }
             }
         } catch (Exception ex) {
             throw new RuntimeException(ex);
