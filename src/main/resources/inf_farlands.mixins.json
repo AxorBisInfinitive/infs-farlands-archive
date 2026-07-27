@@ -33,7 +33,6 @@
     "threeInt.ChunkSerializerMixin",
     "threeInt.ChunkSkyLightSourcesMixin",
     "threeInt.DistanceManagerMixin",
-    "threeInt.ThreadedLevelLightEngineMixin",
     "threeInt.BlockLightSectionStorageMixin",
     "threeInt.BlockPosMixin",
     "threeInt.ChunkPosMixin",
