@@ -80,11 +80,7 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
     private static boolean outsideRange(ChunkAccess chunk, int sectionY) {
         long key = chunk.getPos().toLong();
         int[] range = HashUtil.chunkRanges.get(key);
-        if (range != null) {
-            return sectionY < range[0] || sectionY > range[1];
-        }
-        int worldMin = chunk.getMinSection();
-        return sectionY >= worldMin + 128;
+        return range != null && (sectionY < range[0] || sectionY > range[1]);
     }
 
     @SuppressWarnings("null")
