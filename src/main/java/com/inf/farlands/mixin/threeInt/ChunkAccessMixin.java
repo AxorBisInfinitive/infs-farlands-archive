@@ -97,8 +97,8 @@ public abstract class ChunkAccessMixin {
         net.minecraft.core.Registry<Biome> biomes, long inhabitedTime,
         LevelChunkSection[] sectionsParam, BlendingData blendingData, CallbackInfo ci
     ) {
+        cachedBiomeRegistry = biomes;
         if (sectionsParam != null) {
-            cachedBiomeRegistry = biomes;
             int fullCount = lha.getSectionsCount();
             for (int i = 0; i < sectionsParam.length && i < fullCount; i++) {
                 if (sectionsParam[i] != null) {
