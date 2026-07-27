@@ -57,6 +57,10 @@ public abstract class ChunkAccessMixin {
     @Shadow
     protected LevelHeightAccessor levelHeightAccessor;
 
+    public LevelHeightAccessor _getLevelHeightAccessor() {
+        return this.levelHeightAccessor;
+    }
+
     // helpers delegating to levelHeightAccessor (not directly on ChunkAccess)
     private int _yFromIndex(int idx) { return this.levelHeightAccessor.getSectionYFromSectionIndex(idx); }
     private int _indexFromY(int y) { return this.levelHeightAccessor.getSectionIndexFromSectionY(y); }

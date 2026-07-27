@@ -18,7 +18,6 @@ import net.minecraft.world.level.levelgen.Heightmap;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 
 import java.util.Map;
@@ -33,8 +32,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(LevelChunk.class)
 public abstract class LevelChunkMixin {
 
-    @Shadow
-    protected LevelHeightAccessor levelHeightAccessor;
+    @Unique
+    private static LevelHeightAccessor getLHA(ChunkAccess ca) {
+        try {
+            java.lang.reflect.Field f = ChunkAccess.class.getDeclaredField("levelHeightAccessor");
+            f.setAccessible(true);
+            return (LevelHeightAccessor) f.get(ca);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
 
     @Unique
     private static net.minecraft.core.Registry<net.minecraft.world.level.biome.Biome> getBiomeRegistry() {
@@ -70,14 +77,14 @@ public abstract class LevelChunkMixin {
         }
     }
 
-    // ---------------- getBlockState: null-safe getSection + CrashReport ----------------
+    // ---------------- getBlockState: null-safe + CrashReport ----------------
 
     @Overwrite
     public BlockState getBlockState(BlockPos pos) {
         int x = pos.getX(), y = pos.getY(), z = pos.getZ();
         try {
             ChunkAccess ca = (ChunkAccess) (Object) this;
-            LevelChunkSection s = ca.getSection(this.levelHeightAccessor.getSectionIndex(y));
+            LevelChunkSection s = ca.getSection(getLHA(ca).getSectionIndex(y));
             if (s != null && !s.hasOnlyAir()) {
                 return s.getBlockState(x & 15, y & 15, z & 15);
             }
@@ -90,13 +97,13 @@ public abstract class LevelChunkMixin {
         }
     }
 
-    // ---------------- getFluidState: null-safe getSection + CrashReport ----------------
+    // ---------------- getFluidState: null-safe + CrashReport ----------------
 
     @Overwrite
     public net.minecraft.world.level.material.FluidState getFluidState(int x, int y, int z) {
         try {
             ChunkAccess ca = (ChunkAccess) (Object) this;
-            LevelChunkSection s = ca.getSection(this.levelHeightAccessor.getSectionIndex(y));
+            LevelChunkSection s = ca.getSection(getLHA(ca).getSectionIndex(y));
             if (s != null && !s.hasOnlyAir()) {
                 return s.getFluidState(x & 15, y & 15, z & 15);
             }
