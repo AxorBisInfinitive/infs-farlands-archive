@@ -105,13 +105,14 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
                     int prevSecIdx = chunk.getSectionsCount() - 1;
                     LevelChunkSection section = chunk.getSection(prevSecIdx);
 
-                    // Process each relevant section range
+                    // Process only relevant section ranges
                     if (range != null) {
                         processCellRange(noisechunk, chunk, range[0], range[1], minCellY, cellCountY, ch,
                                 cw, cx, cz, baseX, baseZ, hmOcean, hmSurface, aquifer, mpos, cpos);
+                    } else {
+                        processCellRange(noisechunk, chunk, -4, 19, minCellY, cellCountY, ch,
+                                cw, cx, cz, baseX, baseZ, hmOcean, hmSurface, aquifer, mpos, cpos);
                     }
-                    processCellRange(noisechunk, chunk, -4, 19, minCellY, cellCountY, ch,
-                            cw, cx, cz, baseX, baseZ, hmOcean, hmSurface, aquifer, mpos, cpos);
                 }
             }
             return chunk;
