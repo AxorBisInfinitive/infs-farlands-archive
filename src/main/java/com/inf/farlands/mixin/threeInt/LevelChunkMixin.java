@@ -7,6 +7,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkPacketData;
+import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -32,10 +33,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class LevelChunkMixin {
 
     @Shadow
-    public abstract int getSectionIndex(int y);
+    public abstract LevelChunkSection getSection(int index);
 
     @Shadow
-    public abstract LevelChunkSection getSection(int index);
+    protected LevelHeightAccessor levelHeightAccessor;
 
     @Shadow
     public abstract void clearAllBlockEntities();
@@ -70,6 +71,8 @@ public abstract class LevelChunkMixin {
         }
     }
 
+    // ---------------- ProtoChunk → LevelChunk section transfer ----------------
+
     @SuppressWarnings("unchecked")
     @Inject(
         method = "<init>(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/chunk/ProtoChunk;Lnet/minecraft/world/level/chunk/LevelChunk$PostLoadProcessor;)V",
@@ -93,7 +96,7 @@ public abstract class LevelChunkMixin {
     @Overwrite
     public BlockState getBlockState(int x, int y, int z) {
         try {
-            LevelChunkSection s = this.getSection(this.getSectionIndex(y));
+            LevelChunkSection s = this.getSection(this.levelHeightAccessor.getSectionIndex(y));
             if (s != null && !s.hasOnlyAir()) {
                 return s.getBlockState(x & 15, y & 15, z & 15);
             }
@@ -111,7 +114,7 @@ public abstract class LevelChunkMixin {
     @Overwrite
     public net.minecraft.world.level.material.FluidState getFluidState(int x, int y, int z) {
         try {
-            LevelChunkSection s = this.getSection(this.getSectionIndex(y));
+            LevelChunkSection s = this.getSection(this.levelHeightAccessor.getSectionIndex(y));
             if (s != null && !s.hasOnlyAir()) {
                 return s.getFluidState(x & 15, y & 15, z & 15);
             }
