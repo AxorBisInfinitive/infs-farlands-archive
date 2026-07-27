@@ -125,7 +125,7 @@ public abstract class ChunkAccessMixin {
         int count = sectionYMax - sectionYMin + 1;
         LevelChunkSection[] win = new LevelChunkSection[count];
         for (int sy = sectionYMin; sy <= sectionYMax; sy++) {
-            win[sy - sectionYMin] = this.allSections.get(sy);
+            win[sy - sectionYMin] = this.getSection(_indexFromY(sy));
         }
         this.windowSections = win;
     }
