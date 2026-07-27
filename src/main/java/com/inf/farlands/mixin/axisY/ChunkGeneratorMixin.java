@@ -1,4 +1,4 @@
-package com.inf.farlands.mixin.threeInt;
+package com.inf.farlands.mixin.axisY;
 
 import java.util.Arrays;
 import java.util.Collections;

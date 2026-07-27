@@ -1,4 +1,4 @@
-package com.inf.farlands.mixin.threeInt;
+package com.inf.farlands.mixin.axisY;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.chunk.LevelChunkSection;

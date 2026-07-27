@@ -1,4 +1,4 @@
-package com.inf.farlands.mixin.threeInt;
+package com.inf.farlands.mixin.axisY;
 
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.lighting.ChunkSkyLightSources;

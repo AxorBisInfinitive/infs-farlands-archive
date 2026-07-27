@@ -1,4 +1,4 @@
-package com.inf.farlands.mixin.threeInt;
+package com.inf.farlands.mixin.axisY;
 
 import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.DistanceManager;
