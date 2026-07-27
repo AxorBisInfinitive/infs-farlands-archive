@@ -44,7 +44,7 @@ public class NoiseBasedChunkGeneratorFillMixin {
     @Redirect(method = "doFill", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/chunk/ChunkAccess;getSection(I)Lnet/minecraft/world/level/chunk/LevelChunkSection;"))
     private LevelChunkSection redirectGetSection(ChunkAccess chunk, int index) {
         int sectionY = chunk.getSectionYFromSectionIndex(index);
-        int worldMin = chunk.getMinSection(), worldMax = chunk.getMaxSection() - 1;
+        int worldMin = chunk.getMinSection();
         long key = chunk.getPos().toLong();
         int[] range = HashUtil.chunkRanges.get(key);
         if (range != null) {
