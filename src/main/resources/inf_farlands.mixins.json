@@ -24,6 +24,7 @@
     "threeInt.Aquifer$NoiseBasedAquiferMixin",
     "threeInt.BlockLightEngineMixin",
     "threeInt.ChunkAccessMixin",
+    "threeInt.ChunkGeneratorMixin",
     "threeInt.LevelChunkMixin",
     "threeInt.NoiseBasedChunkGeneratorFillMixin",
     "threeInt.ProtoChunkMixin",
