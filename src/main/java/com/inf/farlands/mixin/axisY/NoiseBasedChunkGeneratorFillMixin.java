@@ -1,5 +1,7 @@
 package com.inf.farlands.mixin.axisY;
 
+import java.lang.reflect.Field;
+
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
@@ -9,11 +11,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
 import com.inf.farlands.HashUtil;
-
-import net.minecraft.core.Registry;
-import net.minecraft.world.level.biome.Biome;
-
-import java.lang.reflect.Field;
 
 @Mixin(NoiseBasedChunkGenerator.class)
 public class NoiseBasedChunkGeneratorFillMixin {
@@ -29,9 +26,9 @@ public class NoiseBasedChunkGeneratorFillMixin {
     }
 
     @SuppressWarnings("unchecked")
-    private static Registry<Biome> getBiomeRegistry() {
+    private static net.minecraft.core.Registry<net.minecraft.world.level.biome.Biome> getBiomeRegistry() {
         try {
-            return (Registry<Biome>) F_CACHED_BIOME_REGISTRY.get(null);
+            return (net.minecraft.core.Registry<net.minecraft.world.level.biome.Biome>) F_CACHED_BIOME_REGISTRY.get(null);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
