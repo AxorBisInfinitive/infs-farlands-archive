@@ -16,7 +16,16 @@ import com.inf.farlands.HashUtil;
 public class NoiseBasedChunkGeneratorFillMixin {
 
     private static net.minecraft.core.Registry<net.minecraft.world.level.biome.Biome> getBiomeRegistry() {
-        return ChunkAccessMixin._getBiomeRegistry();
+        try {
+            java.lang.reflect.Field f = ChunkAccess.class.getDeclaredField("cachedBiomeRegistry");
+            f.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            net.minecraft.core.Registry<net.minecraft.world.level.biome.Biome> r =
+                (net.minecraft.core.Registry<net.minecraft.world.level.biome.Biome>) f.get(null);
+            return r;
+        } catch (Exception e) {
+            throw new RuntimeException("Cannot access cachedBiomeRegistry", e);
+        }
     }
 
     @Redirect(

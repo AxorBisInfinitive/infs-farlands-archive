@@ -50,8 +50,7 @@ public abstract class ChunkAccessMixin {
     @Unique
     private static net.minecraft.core.Registry<Biome> cachedBiomeRegistry;
 
-    @Unique
-    public static net.minecraft.core.Registry<Biome> _getBiomeRegistry() {
+    private static net.minecraft.core.Registry<Biome> _getBiomeRegistry() {
         return cachedBiomeRegistry;
     }
 

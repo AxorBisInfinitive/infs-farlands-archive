@@ -57,7 +57,18 @@ public abstract class LevelChunkMixin {
     @Shadow
     public abstract void removeBlockEntity(BlockPos pos);
 
-    // ---------------- ProtoChunk → LevelChunk section transfer ----------------
+    private static net.minecraft.core.Registry<net.minecraft.world.level.biome.Biome> getBiomeRegistry() {
+        try {
+            java.lang.reflect.Field f = ChunkAccess.class.getDeclaredField("cachedBiomeRegistry");
+            f.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            net.minecraft.core.Registry<net.minecraft.world.level.biome.Biome> r =
+                (net.minecraft.core.Registry<net.minecraft.world.level.biome.Biome>) f.get(null);
+            return r;
+        } catch (Exception e) {
+            throw new RuntimeException("Cannot access cachedBiomeRegistry", e);
+        }
+    }
 
     @SuppressWarnings("unchecked")
     @Inject(
@@ -125,7 +136,7 @@ public abstract class LevelChunkMixin {
         LevelChunkSection dummy = null;
         for (LevelChunkSection s : self.getSections()) {
             if (s == null) {
-                if (dummy == null) dummy = new LevelChunkSection(ChunkAccessMixin._getBiomeRegistry());
+                if (dummy == null) dummy = new LevelChunkSection(getBiomeRegistry());
                 s = dummy;
             }
             s.read(buffer);
@@ -153,7 +164,7 @@ public abstract class LevelChunkMixin {
         LevelChunkSection dummy = null;
         for (LevelChunkSection s : self.getSections()) {
             if (s == null) {
-                if (dummy == null) dummy = new LevelChunkSection(ChunkAccessMixin._getBiomeRegistry());
+                if (dummy == null) dummy = new LevelChunkSection(getBiomeRegistry());
                 s = dummy;
             }
             s.readBiomes(buffer);
