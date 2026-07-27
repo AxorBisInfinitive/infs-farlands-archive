@@ -77,7 +77,6 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
         }
     }
 
-    @SuppressWarnings("null")
     @Overwrite
     private ChunkAccess doFill(Blender blender, StructureManager structureManager, RandomState random,
             ChunkAccess chunk, int minCellY, int cellCountY) {
@@ -102,10 +101,6 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             for (int cx = 0; cx < cellsX; cx++) {
                 M_ADVANCE_CELL_X.invoke(noisechunk, cx);
                 for (int cz = 0; cz < cellsZ; cz++) {
-                    int prevSecIdx = chunk.getSectionsCount() - 1;
-                    LevelChunkSection section = chunk.getSection(prevSecIdx);
-
-                    // Process only relevant section ranges
                     if (range != null) {
                         processCellRange(noisechunk, chunk, range[0], range[1], minCellY, cellCountY, ch,
                                 cw, cx, cz, baseX, baseZ, hmOcean, hmSurface, aquifer, mpos, cpos);
@@ -121,16 +116,30 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
         }
     }
 
+    @SuppressWarnings("null")
     private void processCellRange(
-            NoiseChunk noisechunk, ChunkAccess chunk,
-            int minSection, int maxSection,
-            int minCellY, int cellCountY, int ch, int cw,
-            int cx, int cz, int baseX, int baseZ,
-            Heightmap hmOcean, Heightmap hmSurface, Aquifer aquifer,
-            BlockPos.MutableBlockPos mpos, ChunkPos cpos) throws Exception {
+            NoiseChunk noisechunk,
+            ChunkAccess chunk,
+            int minSection,
+            int maxSection,
+            int minCellY,
+            int cellCountY,
+            int ch,
+            int cw,
+            int cx,
+            int cz,
+            int baseX,
+            int baseZ,
+            Heightmap hmOcean,
+            Heightmap hmSurface,
+            Aquifer aquifer,
+            BlockPos.MutableBlockPos mpos,
+            ChunkPos cpos) throws Exception {
         int cyStart = Math.max(0, minSection * 16 / ch - minCellY);
         int cyEnd = Math.min(cellCountY - 1, (maxSection * 16 + 15) / ch - minCellY);
-        if (cyStart > cyEnd) return;
+        if (cyStart > cyEnd) {
+            return;
+        }
 
         int prevSecIdx = chunk.getSectionsCount() - 1;
         LevelChunkSection section = chunk.getSection(prevSecIdx);
@@ -154,7 +163,9 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
                         int rz = blockZ & 15;
                         M_UPDATE_FOR_Z.invoke(noisechunk, blockZ, (double) kz / (double) cw);
                         BlockState bs = (BlockState) M_GET_INTERP_STATE.invoke(noisechunk);
-                        if (bs == null) bs = settings.value().defaultBlock();
+                        if (bs == null) {
+                            bs = settings.value().defaultBlock();
+                        }
                         bs = debugPreliminarySurfaceLevel(noisechunk, blockX, blockY, blockZ, bs);
                         if (bs != Blocks.AIR.defaultBlockState() && !SharedConstants.debugVoidTerrain(cpos)) {
                             section.setBlockState(rx, ry, rz, bs, false);
