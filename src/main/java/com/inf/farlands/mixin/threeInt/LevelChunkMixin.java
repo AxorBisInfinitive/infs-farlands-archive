@@ -14,7 +14,16 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 
+import java.util.Map;
 import java.util.function.Consumer;
+
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.ProtoChunk;
+
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(LevelChunk.class)
 public abstract class LevelChunkMixin {
@@ -44,6 +53,26 @@ public abstract class LevelChunkMixin {
 
     @Shadow
     public abstract void removeBlockEntity(BlockPos pos);
+
+    // ---------------- ProtoChunk → LevelChunk section transfer ----------------
+
+    @SuppressWarnings("unchecked")
+    @Inject(
+        method = "<init>(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/chunk/ProtoChunk;Lnet/minecraft/world/level/chunk/LevelChunk$PostLoadProcessor;)V",
+        at = @At("TAIL")
+    )
+    private void transferAllSections(ServerLevel level, ProtoChunk protoChunk,
+                                      LevelChunk.PostLoadProcessor postLoad, CallbackInfo ci) {
+        try {
+            java.lang.reflect.Field f = ChunkAccess.class.getDeclaredField("allSections");
+            f.setAccessible(true);
+            Map<Integer, LevelChunkSection> protoAll = (Map<Integer, LevelChunkSection>) f.get(protoChunk);
+            Map<Integer, LevelChunkSection> selfAll = (Map<Integer, LevelChunkSection>) f.get(this);
+            selfAll.putAll(protoAll);
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to transfer allSections from ProtoChunk", e);
+        }
+    }
 
     // ---------------- getBlockState: null-safe getSection ----------------
 
