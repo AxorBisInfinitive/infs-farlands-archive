@@ -124,7 +124,12 @@ public abstract class ChunkAccessMixin {
             }
         }
         buildDefaultWindow();
-        System.err.println("[axisY init END] ch=" + chunkPos + " sections.length=" + ((ChunkAccess)(Object)this).getSections().length);
+        try {
+            java.lang.reflect.Field sf = ChunkAccess.class.getDeclaredField("sections");
+            sf.setAccessible(true);
+            LevelChunkSection[] ss = (LevelChunkSection[]) sf.get(this);
+            System.err.println("[axisY init END] ch=" + chunkPos + " sections.length=" + ss.length);
+        } catch (Exception e) {}
     }
 
     private void buildDefaultWindow() {
