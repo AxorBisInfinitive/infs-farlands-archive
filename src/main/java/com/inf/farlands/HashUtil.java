@@ -108,6 +108,7 @@ public class HashUtil {
         swapBlockLookup();
         sectionLookup.values().removeIf(p -> p.lastAccess < cutoff);
         chunkLookup.values().removeIf(p -> p.lastAccess < cutoff);
+        chunkRanges.keySet().removeIf(k -> !chunkLookup.containsKey(k));
     }
 
     // --------------------------------------------
