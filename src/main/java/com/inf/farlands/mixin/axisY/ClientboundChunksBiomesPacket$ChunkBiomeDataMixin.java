@@ -13,20 +13,30 @@ public class ClientboundChunksBiomesPacket$ChunkBiomeDataMixin {
 
     @Overwrite
     private static int calculateChunkSize(LevelChunk chunk) {
-        int i = 0;
-        for (LevelChunkSection s : chunk.getSections()) {
+        int size = 5; // sectionCount varInt max
+        LevelChunkSection[] sections = chunk.getSections();
+        for (int i = 0; i < sections.length; i++) {
+            LevelChunkSection s = sections[i];
             if (s != null) {
-                i += s.getBiomes().getSerializedSize();
+                size += 5; // sectionY varInt max
+                size += s.getBiomes().getSerializedSize();
             }
         }
-        return i;
+        return size;
     }
 
     @SuppressWarnings("null")
     @Overwrite
     public static void extractChunkData(FriendlyByteBuf buffer, LevelChunk chunk) {
-        for (LevelChunkSection s : chunk.getSections()) {
+        LevelChunkSection[] sections = chunk.getSections();
+        int count = 0;
+        for (LevelChunkSection s : sections) if (s != null) count++;
+        buffer.writeVarInt(count);
+        for (int i = 0; i < sections.length; i++) {
+            LevelChunkSection s = sections[i];
             if (s != null) {
+                int sectionY = chunk.getSectionYFromSectionIndex(i);
+                buffer.writeVarInt(sectionY);
                 s.getBiomes().write(buffer);
             }
         }

@@ -110,16 +110,12 @@ public abstract class LevelChunkMixin {
         LevelChunk self = (LevelChunk) (Object) this;
         self.clearAllBlockEntities();
         ChunkAccess ca = (ChunkAccess) (Object) this;
+        LevelHeightAccessor lha = getLevelHeightAccessor(ca);
         try {
-            Field f = ChunkAccess.class.getDeclaredField("allSections");
-            f.setAccessible(true);
-            Map<Integer, LevelChunkSection> all = (Map<Integer, LevelChunkSection>) f.get(this);
-            LevelHeightAccessor lha = getLevelHeightAccessor(ca);
+            Map<Integer, LevelChunkSection> all = (Map<Integer, LevelChunkSection>) F_ALL_SECTIONS.get(this);
             int sectionCount = buffer.readVarInt();
-            System.err.println("[axisY] sectionCount=" + sectionCount);
             for (int i = 0; i < sectionCount; i++) {
                 int sectionY = buffer.readVarInt();
-                int index = lha.getSectionIndexFromSectionY(sectionY);
                 LevelChunkSection s = all.get(sectionY);
                 if (s == null) {
                     s = new LevelChunkSection(getBiomeRegistry());
@@ -149,7 +145,12 @@ public abstract class LevelChunkMixin {
     @SuppressWarnings("null")
     @Overwrite
     public void replaceBiomes(FriendlyByteBuf buffer) {
-        for (LevelChunkSection s : ((ChunkAccess) (Object) this).getSections()) {
+        ChunkAccess ca = (ChunkAccess) (Object) this;
+        LevelHeightAccessor lha = getLevelHeightAccessor(ca);
+        int sectionCount = buffer.readVarInt();
+        for (int i = 0; i < sectionCount; i++) {
+            int sectionY = buffer.readVarInt();
+            LevelChunkSection s = ca.getSection(lha.getSectionIndexFromSectionY(sectionY));
             if (s != null) {
                 s.readBiomes(buffer);
             }
