@@ -77,16 +77,6 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
         }
     }
 
-    private static boolean outsideRange(ChunkAccess chunk, int sectionY) {
-        long key = chunk.getPos().toLong();
-        int[] range = HashUtil.chunkRanges.get(key);
-        if (range != null) {
-            return sectionY < range[0] || sectionY > range[1];
-        }
-        // No player: generate vanilla overworld core terrain only
-        return sectionY < -4 || sectionY > 19;
-    }
-
     @SuppressWarnings("null")
     @Overwrite
     private ChunkAccess doFill(Blender blender, StructureManager structureManager, RandomState random,
