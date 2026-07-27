@@ -57,13 +57,6 @@ public class HashUtil {
 
     // ------------------------------------------------------------
 
-    public static long hashChunk(long x, long y, long z) {
-        long h = x * 0x9E3779B97F4A7C15L;
-        h ^= Long.rotateLeft(y * 0x9E3779B97F4A7C15L, 17);
-        h ^= Long.rotateLeft(z * 0x9E3779B97F4A7C15L, 49);
-        return h;
-    }
-
     public static final Map<Long, IntChunkPos> chunkLookup = new ConcurrentHashMap<>();
 
     public static void putChunk(long key, IntChunkPos val) {
