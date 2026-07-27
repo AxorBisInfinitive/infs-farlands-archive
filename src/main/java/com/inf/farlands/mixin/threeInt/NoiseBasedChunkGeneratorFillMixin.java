@@ -2,20 +2,14 @@ package com.inf.farlands.mixin.threeInt;
 
 import java.util.Set;
 
-import net.minecraft.util.Mth;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
-import net.minecraft.world.level.levelgen.NoiseSettings;
-import net.minecraft.world.level.levelgen.RandomState;
-import net.minecraft.world.level.levelgen.blending.Blender;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
-import com.google.common.collect.Sets;
 import com.inf.farlands.HashUtil;
 
 @Mixin(NoiseBasedChunkGenerator.class)
@@ -32,11 +26,7 @@ public class NoiseBasedChunkGeneratorFillMixin {
         if (range != null && sectionY >= range[0] && sectionY <= range[1]) {
             LevelChunkSection s = chunk.getSection(index);
             if (s == null) {
-                s = new LevelChunkSection(
-                    chunk.getLevel().registryAccess()
-                        .registryOrThrow(net.minecraft.core.registries.Registries.BIOME)
-                );
-                // Put into allSections via reflection
+                s = new LevelChunkSection(ChunkAccessMixin._getBiomeRegistry());
                 try {
                     java.lang.reflect.Field f = ChunkAccess.class.getDeclaredField("allSections");
                     f.setAccessible(true);
@@ -50,7 +40,7 @@ public class NoiseBasedChunkGeneratorFillMixin {
             }
             return s;
         }
-        return null; // outside Y range — skip
+        return null;
     }
 
     @Redirect(

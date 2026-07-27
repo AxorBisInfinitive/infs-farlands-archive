@@ -44,6 +44,14 @@ public abstract class ChunkAccessMixin {
     @Unique
     private volatile LevelChunkSection[] windowSections = new LevelChunkSection[0];
 
+    @Unique
+    private static net.minecraft.core.Registry<Biome> cachedBiomeRegistry;
+
+    @Unique
+    public static net.minecraft.core.Registry<Biome> _getBiomeRegistry() {
+        return cachedBiomeRegistry;
+    }
+
     @Shadow
     public abstract int getSectionYFromSectionIndex(int index);
 
@@ -102,6 +110,7 @@ public abstract class ChunkAccessMixin {
         CallbackInfo ci
     ) {
         if (sectionsParam != null) {
+            cachedBiomeRegistry = biomes;
             int fullCount = lha.getSectionsCount();
             for (int i = 0; i < sectionsParam.length && i < fullCount; i++) {
                 if (sectionsParam[i] != null) {
