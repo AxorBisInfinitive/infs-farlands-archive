@@ -31,7 +31,6 @@
     "axisY.DistanceManagerMixin",
     "axisY.FriendlyByteBufMixin",
     "axisY.LevelChunkMixin",
-    "axisY.LevelHeightAccessorMixin",
     "axisY.NoiseBasedChunkGeneratorFillMixin",
     "axisY.ProtoChunkMixin",
     "axisY.ServerLevelMixin",
