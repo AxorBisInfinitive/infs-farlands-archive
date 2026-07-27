@@ -116,6 +116,7 @@ public abstract class LevelChunkMixin {
             Map<Integer, LevelChunkSection> all = (Map<Integer, LevelChunkSection>) f.get(this);
             LevelHeightAccessor lha = getLevelHeightAccessor(ca);
             int sectionCount = buffer.readVarInt();
+            System.err.println("[axisY] sectionCount=" + sectionCount);
             for (int i = 0; i < sectionCount; i++) {
                 int sectionY = buffer.readVarInt();
                 int index = lha.getSectionIndexFromSectionY(sectionY);
