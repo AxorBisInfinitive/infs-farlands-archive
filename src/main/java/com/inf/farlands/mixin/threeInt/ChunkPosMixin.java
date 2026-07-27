@@ -5,6 +5,9 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.inf.farlands.HashUtil;
 import com.inf.farlands.IntChunkPos;
@@ -64,5 +67,12 @@ public abstract class ChunkPosMixin {
     @Overwrite
     public static int getZ(long chunkAsLong) {
         return IntChunkPos.getChunkPos(chunkAsLong).z;
+    }
+
+    @Inject(method = "<init>(J)V", at = @At("TAIL"))
+    private void fixConstructor(long packedPos, CallbackInfo ci) {
+        IntChunkPos ip = IntChunkPos.getChunkPos(packedPos);
+        this.x = ip.x;
+        this.z = ip.z;
     }
 }
