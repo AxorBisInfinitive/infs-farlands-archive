@@ -111,7 +111,10 @@ public abstract class ChunkAccessMixin {
             BlendingData blendingData,
             CallbackInfo ci) {
         cachedBiomeRegistry = biomes;
-        System.err.println("[axisY init] sectionsCount=" + lha.getSectionsCount() + " windowLen=" + this.windowSections.length);
+        System.err.println("[axisY init] ch=" + chunkPos + " sectionsCount=" + lha.getSectionsCount() + " windowLen=" + this.windowSections.length);
+        if (sectionsParam == null) {
+            System.err.println("[axisY init]   sectionsParam is NULL");
+        }
         if (sectionsParam != null) {
             int fullCount = lha.getSectionsCount();
             for (int i = 0; i < sectionsParam.length && i < fullCount; i++) {
