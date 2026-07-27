@@ -24,6 +24,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.block.entity.BlockEntity;
 
 import java.lang.reflect.Field;
 import java.util.Map;
@@ -33,14 +34,14 @@ import java.util.function.Consumer;
 public abstract class LevelChunkMixin {
 
     private static final Field F_ALL_SECTIONS;
-    private static final Field F_CACHED_BIOME_REGISTRY;
+    // private static final Field F_CACHED_BIOME_REGISTRY;
     private static final Field F_LHA;
     static {
         try {
             F_ALL_SECTIONS = ChunkAccess.class.getDeclaredField("allSections");
             F_ALL_SECTIONS.setAccessible(true);
-            F_CACHED_BIOME_REGISTRY = ChunkAccess.class.getDeclaredField("cachedBiomeRegistry");
-            F_CACHED_BIOME_REGISTRY.setAccessible(true);
+            // F_CACHED_BIOME_REGISTRY = ChunkAccess.class.getDeclaredField("cachedBiomeRegistry");
+            // F_CACHED_BIOME_REGISTRY.setAccessible(true);
             F_LHA = ChunkAccess.class.getDeclaredField("levelHeightAccessor");
             F_LHA.setAccessible(true);
         } catch (Exception e) {
@@ -118,7 +119,7 @@ public abstract class LevelChunkMixin {
         }
         ((ChunkAccess) (Object) this).initializeLightSources();
         outputTagConsumer.accept((pos, beType, updateTag) -> {
-            net.minecraft.world.level.block.entity.BlockEntity be = self.getBlockEntity(pos,
+            BlockEntity be = self.getBlockEntity(pos,
                     LevelChunk.EntityCreationType.IMMEDIATE);
             if (be != null && updateTag != null && be.getType() == beType) {
                 be.handleUpdateTag(updateTag, self.getLevel().registryAccess());
@@ -138,11 +139,11 @@ public abstract class LevelChunkMixin {
 
     // @SuppressWarnings("unchecked")
     // private static Registry<Biome> getBiomeRegistry() {
-    //     try {
-    //         return (Registry<Biome>) F_CACHED_BIOME_REGISTRY.get(null);
-    //     } catch (Exception e) {
-    //         throw new RuntimeException(e);
-    //     }
+    // try {
+    // return (Registry<Biome>) F_CACHED_BIOME_REGISTRY.get(null);
+    // } catch (Exception e) {
+    // throw new RuntimeException(e);
+    // }
     // }
 
     private static LevelHeightAccessor getLevelHeightAccessor(ChunkAccess ca) {
