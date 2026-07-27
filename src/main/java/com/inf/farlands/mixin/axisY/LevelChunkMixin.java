@@ -114,8 +114,10 @@ public abstract class LevelChunkMixin {
         try {
             Map<Integer, LevelChunkSection> all = (Map<Integer, LevelChunkSection>) F_ALL_SECTIONS.get(this);
             int sectionCount = buffer.readVarInt();
+            System.err.println("[axisY replace] ch=" + ((LevelChunk)(Object)this).getPos() + " sectionCount=" + sectionCount);
             for (int i = 0; i < sectionCount; i++) {
                 int sectionY = buffer.readVarInt();
+                System.err.println("[axisY replace]   section[" + i + "] Y=" + sectionY + " before read");
                 LevelChunkSection s = all.get(sectionY);
                 if (s == null) {
                     s = new LevelChunkSection(getBiomeRegistry());
