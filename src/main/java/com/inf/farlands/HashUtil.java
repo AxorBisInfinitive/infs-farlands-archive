@@ -74,6 +74,12 @@ public class HashUtil {
         return chunkLookup.get(key);
     }
 
+    public static long asChunkLong(int x, int y, int z) {
+        long key = hashChunk((long) x, (long) y, (long) z);
+        putChunk(key, new IntChunkPos(x, y, z));
+        return key;
+    }
+
     // ------------------------------------------------------------
 
     public static final Map<Long, int[]> chunkRanges = new ConcurrentHashMap<>();

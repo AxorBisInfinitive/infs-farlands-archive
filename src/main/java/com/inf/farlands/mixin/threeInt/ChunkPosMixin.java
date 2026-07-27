@@ -51,12 +51,6 @@ public abstract class ChunkPosMixin {
         return key;
     }
 
-    public static long asLong(int x, int y, int z) {
-        long key = HashUtil.hashChunk((long) x, (long) y, (long) z);
-        HashUtil.putChunk(key, new IntChunkPos(x, y, z));
-        return key;
-    }
-
     @Overwrite
     public static int getX(long chunkAsLong) {
         return IntChunkPos.getChunkPos(chunkAsLong).x;
@@ -65,9 +59,5 @@ public abstract class ChunkPosMixin {
     @Overwrite
     public static int getZ(long chunkAsLong) {
         return IntChunkPos.getChunkPos(chunkAsLong).z;
-    }
-
-    public static int getY(long chunkAsLong) {
-        return IntChunkPos.getChunkPos(chunkAsLong).y;
     }
 }
