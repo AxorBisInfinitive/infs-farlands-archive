@@ -164,7 +164,9 @@ public abstract class ChunkAccessMixin {
     @SuppressWarnings("null")
     @Overwrite
     public LevelChunkSection[] getSections() {
-        return this.windowSections;
+        LevelChunkSection[] s = this.windowSections;
+        new Throwable("[axisY getSections] len=" + s.length).printStackTrace();
+        return s;
     }
 
     @Overwrite
