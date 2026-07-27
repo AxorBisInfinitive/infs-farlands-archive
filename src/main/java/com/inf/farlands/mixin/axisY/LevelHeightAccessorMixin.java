@@ -15,7 +15,7 @@ public interface LevelHeightAccessorMixin {
     default int getSectionsCount() {
         if ((Object) this instanceof ChunkAccess ca) {
             LevelChunkSection[] w = ca.getSections();
-            return w.length;
+            if (w.length > 0) return w.length;
         }
         return ((LevelHeightAccessor) this).getMaxSection() - ((LevelHeightAccessor) this).getMinSection();
     }
