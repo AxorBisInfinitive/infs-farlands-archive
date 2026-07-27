@@ -90,6 +90,24 @@ public class HashUtil {
         }
     }
 
+    public static void rebuildChunkWindow(net.minecraft.world.level.chunk.ChunkAccess chunk) {
+        try {
+            java.lang.reflect.Method m = chunk.getClass().getMethod("buildWindow", int.class, int.class);
+            long key = chunk.getPos().toLong();
+            int[] range = chunkRanges.get(key);
+            int minY, maxY;
+            if (range != null) {
+                minY = range[0];
+                maxY = range[1];
+            } else {
+                minY = chunk.getMinSection();
+                maxY = chunk.getMaxSection() - 1;
+            }
+            m.invoke(chunk, minY, maxY);
+        } catch (Exception ignored) {
+        }
+    }
+
     // --------------------------------------------
 
     public static void trimLookups(long currentTick) {

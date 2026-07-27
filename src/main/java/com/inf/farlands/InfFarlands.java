@@ -18,6 +18,9 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import com.inf.farlands.network.FarLandsSectionBlocksUpdatePacket;
 import com.inf.farlands.terrain.BetaTerrain;
 
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.neoforged.neoforge.event.level.ChunkEvent;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -41,6 +44,7 @@ public class InfFarlands {
         container.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
         NeoForge.EVENT_BUS.addListener(this::onServerTick);
         NeoForge.EVENT_BUS.addListener(this::onOverworldLoad);
+        NeoForge.EVENT_BUS.addListener(this::onChunkLoad);
     }
 
     private void onServerTick(ServerTickEvent.Post event) {
@@ -51,6 +55,12 @@ public class InfFarlands {
     private void onOverworldLoad(LevelEvent.Load event) {
         if (event.getLevel() instanceof ServerLevel sl && sl.dimension() == Level.OVERWORLD) {
             BetaTerrain.initialize(sl.getSeed());
+        }
+    }
+
+    private void onChunkLoad(ChunkEvent.Load event) {
+        if (event.getLevel() instanceof ServerLevel) {
+            HashUtil.rebuildChunkWindow(event.getChunk());
         }
     }
     // private void onClientTick(ClientTickEvent.Post event) {
