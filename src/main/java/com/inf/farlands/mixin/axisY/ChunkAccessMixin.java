@@ -90,7 +90,7 @@ public abstract class ChunkAccessMixin {
     // ---------------- disable replaceMissingSections ----------------
 
     @Overwrite
-    private static void replaceMissingSections(net.minecraft.core.Registry<Biome> biomeRegistry,
+    private static void replaceMissingSections(Registry<Biome> biomeRegistry,
             LevelChunkSection[] sections) {
         // NO-OP
     }
@@ -197,12 +197,18 @@ public abstract class ChunkAccessMixin {
                     QuartPos.fromBlock(this.levelHeightAccessor.getMinBuildHeight())
                             + QuartPos.fromBlock(this.levelHeightAccessor.getHeight()) - 1)));
             LevelChunkSection s = this.getSection(j);
-            if (s != null)
+            if (s != null) {
                 return s.getNoiseBiome(x & 3, y & 3, z & 3);
+            }
+
             return _getBiomeRegistry() != null
                     ? _getBiomeRegistry().getHolderOrThrow(Biomes.PLAINS)
-                    : ((ChunkAccess) (Object) this).getLevel().registryAccess()
-                            .registryOrThrow(Registries.BIOME).getHolderOrThrow(Biomes.PLAINS);
+                    : ((ChunkAccess) (Object) this)
+                            .getLevel()
+                            .registryAccess()
+                            .registryOrThrow(Registries.BIOME)
+                            .getHolderOrThrow(Biomes.PLAINS);
+
         } catch (Throwable throwable) {
             CrashReport crashreport = CrashReport.forThrowable(throwable, "Getting biome");
             CrashReportCategory crashreportcategory = crashreport.addCategory("Biome being got");

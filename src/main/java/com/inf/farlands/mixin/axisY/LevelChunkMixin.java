@@ -23,6 +23,11 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import net.minecraft.core.Registry;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.entity.BlockEntity;
+
 import java.lang.reflect.Field;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -46,17 +51,13 @@ public abstract class LevelChunkMixin {
         }
     }
 
-    @Inject(
-        method = "<init>(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/chunk/ProtoChunk;Lnet/minecraft/world/level/chunk/LevelChunk$PostLoadProcessor;)V",
-        at = @At("TAIL")
-    )
+    @Inject(method = "<init>(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/chunk/ProtoChunk;Lnet/minecraft/world/level/chunk/LevelChunk$PostLoadProcessor;)V", at = @At("TAIL"))
     @SuppressWarnings("unchecked")
     private void transferAllSections(
-        net.minecraft.server.level.ServerLevel level,
-        ProtoChunk protoChunk,
-        LevelChunk.PostLoadProcessor postLoad,
-        CallbackInfo ci
-    ) {
+            net.minecraft.server.level.ServerLevel level,
+            ProtoChunk protoChunk,
+            LevelChunk.PostLoadProcessor postLoad,
+            CallbackInfo ci) {
         try {
             Map<Integer, LevelChunkSection> protoAll = (Map<Integer, LevelChunkSection>) F_ALL_SECTIONS.get(protoChunk);
             Map<Integer, LevelChunkSection> selfAll = (Map<Integer, LevelChunkSection>) F_ALL_SECTIONS.get(this);
@@ -79,13 +80,13 @@ public abstract class LevelChunkMixin {
         } catch (Throwable t) {
             CrashReport cr = CrashReport.forThrowable(t, "Getting block state");
             CrashReportCategory cat = cr.addCategory("Block being got");
-            cat.setDetail("Location", () -> CrashReportCategory.formatLocation(((LevelChunk)(Object)this), x, y, z));
+            cat.setDetail("Location", () -> CrashReportCategory.formatLocation(((LevelChunk) (Object) this), x, y, z));
             throw new ReportedException(cr);
         }
     }
 
     @Overwrite
-    public net.minecraft.world.level.material.FluidState getFluidState(int x, int y, int z) {
+    public FluidState getFluidState(int x, int y, int z) {
         try {
             ChunkAccess ca = (ChunkAccess) (Object) this;
             LevelChunkSection s = ca.getSection(getLevelHeightAccessor(ca).getSectionIndex(y));
@@ -96,22 +97,23 @@ public abstract class LevelChunkMixin {
         } catch (Throwable t) {
             CrashReport cr = CrashReport.forThrowable(t, "Getting fluid state");
             CrashReportCategory cat = cr.addCategory("Block being got");
-            cat.setDetail("Location", () -> CrashReportCategory.formatLocation(((LevelChunk)(Object)this), x, y, z));
+            cat.setDetail("Location", () -> CrashReportCategory.formatLocation(((LevelChunk) (Object) this), x, y, z));
             throw new ReportedException(cr);
         }
     }
 
+    @SuppressWarnings("null")
     @Overwrite
     public void replaceWithPacketData(
-        FriendlyByteBuf buffer, CompoundTag tag,
-        Consumer<ClientboundLevelChunkPacketData.BlockEntityTagOutput> outputTagConsumer
-    ) {
+            FriendlyByteBuf buffer, CompoundTag tag,
+            Consumer<ClientboundLevelChunkPacketData.BlockEntityTagOutput> outputTagConsumer) {
         LevelChunk self = (LevelChunk) (Object) this;
         self.clearAllBlockEntities();
         LevelChunkSection dummy = null;
-        for (LevelChunkSection s : ((ChunkAccess)(Object)this).getSections()) {
+        for (LevelChunkSection s : ((ChunkAccess) (Object) this).getSections()) {
             if (s == null) {
-                if (dummy == null) dummy = new LevelChunkSection(getBiomeRegistry());
+                if (dummy == null)
+                    dummy = new LevelChunkSection(getBiomeRegistry());
                 s = dummy;
             }
             s.read(buffer);
@@ -119,24 +121,26 @@ public abstract class LevelChunkMixin {
         for (Heightmap.Types type : Heightmap.Types.values()) {
             String key = type.getSerializationKey();
             if (tag.contains(key, 12)) {
-                ((ChunkAccess)(Object)this).setHeightmap(type, tag.getLongArray(key));
+                ((ChunkAccess) (Object) this).setHeightmap(type, tag.getLongArray(key));
             }
         }
-        ((ChunkAccess)(Object)this).initializeLightSources();
+        ((ChunkAccess) (Object) this).initializeLightSources();
         outputTagConsumer.accept((pos, beType, updateTag) -> {
-            net.minecraft.world.level.block.entity.BlockEntity be = self.getBlockEntity(pos, LevelChunk.EntityCreationType.IMMEDIATE);
+            BlockEntity be = self.getBlockEntity(pos, LevelChunk.EntityCreationType.IMMEDIATE);
             if (be != null && updateTag != null && be.getType() == beType) {
                 be.handleUpdateTag(updateTag, self.getLevel().registryAccess());
             }
         });
     }
 
+    @SuppressWarnings("null")
     @Overwrite
     public void replaceBiomes(FriendlyByteBuf buffer) {
         LevelChunkSection dummy = null;
-        for (LevelChunkSection s : ((ChunkAccess)(Object)this).getSections()) {
+        for (LevelChunkSection s : ((ChunkAccess) (Object) this).getSections()) {
             if (s == null) {
-                if (dummy == null) dummy = new LevelChunkSection(getBiomeRegistry());
+                if (dummy == null)
+                    dummy = new LevelChunkSection(getBiomeRegistry());
                 s = dummy;
             }
             s.readBiomes(buffer);
@@ -144,9 +148,9 @@ public abstract class LevelChunkMixin {
     }
 
     @SuppressWarnings("unchecked")
-    private static net.minecraft.core.Registry<net.minecraft.world.level.biome.Biome> getBiomeRegistry() {
+    private static Registry<Biome> getBiomeRegistry() {
         try {
-            return (net.minecraft.core.Registry<net.minecraft.world.level.biome.Biome>) F_CACHED_BIOME_REGISTRY.get(null);
+            return (Registry<Biome>) F_CACHED_BIOME_REGISTRY.get(null);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }

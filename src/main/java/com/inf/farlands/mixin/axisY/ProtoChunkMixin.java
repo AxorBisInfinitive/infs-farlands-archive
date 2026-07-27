@@ -12,7 +12,6 @@ import net.minecraft.world.level.material.Fluids;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
-import org.spongepowered.asm.mixin.Shadow;
 
 import java.lang.reflect.Field;
 
@@ -29,33 +28,30 @@ public abstract class ProtoChunkMixin {
         }
     }
 
-    @Shadow
-    public abstract boolean isOutsideBuildHeight(int y);
-
     @Overwrite
     public BlockState getBlockState(BlockPos pos) {
         int y = pos.getY();
-        if (this.isOutsideBuildHeight(y)) {
+        ChunkAccess ca = (ChunkAccess) (Object) this;
+        if (y < ca.getMinBuildHeight() || y >= ca.getMaxBuildHeight()) {
             return Blocks.VOID_AIR.defaultBlockState();
         }
-        ChunkAccess ca = (ChunkAccess) (Object) this;
         LevelChunkSection s = ca.getSection(getLevelHeightAccessor(ca).getSectionIndex(y));
         return (s == null || s.hasOnlyAir())
-            ? Blocks.AIR.defaultBlockState()
-            : s.getBlockState(pos.getX() & 15, y & 15, pos.getZ() & 15);
+                ? Blocks.AIR.defaultBlockState()
+                : s.getBlockState(pos.getX() & 15, y & 15, pos.getZ() & 15);
     }
 
     @Overwrite
     public FluidState getFluidState(BlockPos pos) {
         int y = pos.getY();
-        if (this.isOutsideBuildHeight(y)) {
+        ChunkAccess ca = (ChunkAccess) (Object) this;
+        if (y < ca.getMinBuildHeight() || y >= ca.getMaxBuildHeight()) {
             return Fluids.EMPTY.defaultFluidState();
         }
-        ChunkAccess ca = (ChunkAccess) (Object) this;
         LevelChunkSection s = ca.getSection(getLevelHeightAccessor(ca).getSectionIndex(y));
         return (s == null || s.hasOnlyAir())
-            ? Fluids.EMPTY.defaultFluidState()
-            : s.getFluidState(pos.getX() & 15, y & 15, pos.getZ() & 15);
+                ? Fluids.EMPTY.defaultFluidState()
+                : s.getFluidState(pos.getX() & 15, y & 15, pos.getZ() & 15);
     }
 
     private static LevelHeightAccessor getLevelHeightAccessor(ChunkAccess ca) {

@@ -89,58 +89,67 @@ public abstract class ChunkGeneratorMixin {
                 int i1 = Math.max(GenerationStep.Decoration.values().length, j);
 
                 for (int k = 0; k < i1; k++) {
+                    if (!structureManager.shouldGenerateStructures()) {
+                        continue;
+                    }
                     int l = 0;
-                    if (structureManager.shouldGenerateStructures()) {
-                        for (Structure structure : map.getOrDefault(k, Collections.emptyList())) {
-                            worldgenrandom.setFeatureSeed(i, l, k);
-                            Supplier<String> supplier = () -> registry.getResourceKey(structure).map(Object::toString)
-                                    .orElseGet(structure::toString);
-                            try {
-                                level.setCurrentlyGenerating(supplier);
-                                structureManager.startsForStructure(sectionpos, structure)
-                                        .forEach(s1 -> s1.placeInChunk(level, structureManager,
-                                                (ChunkGenerator) (Object) this, worldgenrandom, getWritableArea(chunk),
-                                                chunkpos));
-                            } catch (Exception exception) {
-                                CrashReport crashreport1 = CrashReport.forThrowable(exception, "Feature placement");
-                                crashreport1.addCategory("Feature").setDetail("Description", supplier::get);
-                                throw new ReportedException(crashreport1);
-                            }
-                            l++;
+                    for (Structure structure : map.getOrDefault(k, Collections.emptyList())) {
+                        worldgenrandom.setFeatureSeed(i, l, k);
+                        Supplier<String> supplier = () -> registry.getResourceKey(structure).map(Object::toString)
+                                .orElseGet(structure::toString);
+                        try {
+                            level.setCurrentlyGenerating(supplier);
+                            structureManager
+                                    .startsForStructure(sectionpos, structure)
+                                    .forEach(s1 -> s1.placeInChunk(
+                                            level,
+                                            structureManager,
+                                            (ChunkGenerator) (Object) this,
+                                            worldgenrandom,
+                                            getWritableArea(chunk),
+                                            chunkpos));
+                        } catch (Exception exception) {
+                            CrashReport crashreport1 = CrashReport.forThrowable(exception, "Feature placement");
+                            crashreport1.addCategory("Feature").setDetail("Description", supplier::get);
+                            throw new ReportedException(crashreport1);
+                        }
+                        l++;
+                    }
+
+                    if (k >= j) {
+                        continue;
+                    }
+
+                    IntSet intset = new IntArraySet();
+                    for (Holder<Biome> holder : set) {
+                        List<HolderSet<PlacedFeature>> list1 = this.generationSettingsGetter.apply(holder)
+                                .features();
+                        if (k < list1.size()) {
+                            HolderSet<PlacedFeature> holderset = list1.get(k);
+                            FeatureSorter.StepFeatureData d = list.get(k);
+                            holderset.stream().map(Holder::value)
+                                    .forEach(f -> intset.add(d.indexMapping().applyAsInt(f)));
                         }
                     }
 
-                    if (k < j) {
-                        IntSet intset = new IntArraySet();
-                        for (Holder<Biome> holder : set) {
-                            List<HolderSet<PlacedFeature>> list1 = this.generationSettingsGetter.apply(holder)
-                                    .features();
-                            if (k < list1.size()) {
-                                HolderSet<PlacedFeature> holderset = list1.get(k);
-                                FeatureSorter.StepFeatureData d = list.get(k);
-                                holderset.stream().map(Holder::value)
-                                        .forEach(f -> intset.add(d.indexMapping().applyAsInt(f)));
-                            }
-                        }
-                        int j1 = intset.size();
-                        int[] aint = intset.toIntArray();
-                        Arrays.sort(aint);
-                        FeatureSorter.StepFeatureData featuresorter$stepfeaturedata = list.get(k);
-                        for (int k1 = 0; k1 < j1; k1++) {
-                            int l1 = aint[k1];
-                            PlacedFeature placedfeature = featuresorter$stepfeaturedata.features().get(l1);
-                            Supplier<String> supplier1 = () -> registry1.getResourceKey(placedfeature)
-                                    .map(Object::toString).orElseGet(placedfeature::toString);
-                            worldgenrandom.setFeatureSeed(i, l1, k);
-                            try {
-                                level.setCurrentlyGenerating(supplier1);
-                                placedfeature.placeWithBiomeCheck(level, (ChunkGenerator) (Object) this, worldgenrandom,
-                                        blockpos);
-                            } catch (Exception exception1) {
-                                CrashReport crashreport2 = CrashReport.forThrowable(exception1, "Feature placement");
-                                crashreport2.addCategory("Feature").setDetail("Description", supplier1::get);
-                                throw new ReportedException(crashreport2);
-                            }
+                    int j1 = intset.size();
+                    int[] aint = intset.toIntArray();
+                    Arrays.sort(aint);
+                    FeatureSorter.StepFeatureData featuresorter$stepfeaturedata = list.get(k);
+                    for (int k1 = 0; k1 < j1; k1++) {
+                        int l1 = aint[k1];
+                        PlacedFeature placedfeature = featuresorter$stepfeaturedata.features().get(l1);
+                        Supplier<String> supplier1 = () -> registry1.getResourceKey(placedfeature)
+                                .map(Object::toString).orElseGet(placedfeature::toString);
+                        worldgenrandom.setFeatureSeed(i, l1, k);
+                        try {
+                            level.setCurrentlyGenerating(supplier1);
+                            placedfeature.placeWithBiomeCheck(level, (ChunkGenerator) (Object) this, worldgenrandom,
+                                    blockpos);
+                        } catch (Exception exception1) {
+                            CrashReport crashreport2 = CrashReport.forThrowable(exception1, "Feature placement");
+                            crashreport2.addCategory("Feature").setDetail("Description", supplier1::get);
+                            throw new ReportedException(crashreport2);
                         }
                     }
                 }

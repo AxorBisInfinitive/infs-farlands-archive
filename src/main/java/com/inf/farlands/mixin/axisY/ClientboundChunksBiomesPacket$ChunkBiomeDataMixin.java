@@ -13,7 +13,7 @@ import net.minecraft.world.level.biome.Biome;
 import java.lang.reflect.Field;
 
 @Mixin(ClientboundChunksBiomesPacket.ChunkBiomeData.class)
-public class ClientboundChunksBiomesPacketMixin {
+public class ClientboundChunksBiomesPacket$ChunkBiomeDataMixin {
 
     private static final Field CACHED_BIOME_REGISTRY_FIELD;
     static {
