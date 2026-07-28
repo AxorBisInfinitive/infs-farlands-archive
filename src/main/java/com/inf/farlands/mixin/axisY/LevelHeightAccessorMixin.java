@@ -23,7 +23,7 @@ public interface LevelHeightAccessorMixin {
         return 24;
     }
 
-    private static int logCount;
+    private static final java.util.concurrent.atomic.AtomicInteger logCount = new java.util.concurrent.atomic.AtomicInteger();
 
     @Overwrite
     default int getSectionYFromSectionIndex(int sectionIndex) {
@@ -31,7 +31,7 @@ public interface LevelHeightAccessorMixin {
             try {
                 int wy = LHAHelper.WINDOW_MIN_Y.getInt(ca);
                 int result = wy + sectionIndex;
-                if (logCount++ < 20) {
+                if (logCount.getAndIncrement() < 20) {
                     InfFarlands.LOGGER.info("getSectionYFromSectionIndex LevelChunk sectionIndex={} windowMinY={} result={} pos={}",
                             sectionIndex, wy, result, ca.getPos());
                 }
