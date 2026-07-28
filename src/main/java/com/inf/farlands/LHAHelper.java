@@ -1,12 +1,11 @@
-package com.inf.farlands.mixin.axisY;
+package com.inf.farlands;
 
 import java.lang.reflect.Field;
 
 import net.minecraft.world.level.chunk.ChunkAccess;
 
-/** Companion to LevelHeightAccessorMixin — holds reflected fields not allowed in interface Mixins. */
-final class LHAHelper {
-    static final Field WINDOW_MIN_Y;
+public final class LHAHelper {
+    public static final Field WINDOW_MIN_Y;
 
     static {
         Field f = null;
