@@ -15,56 +15,52 @@ import java.lang.reflect.Field;
 public class ClientboundLevelChunkPacketDataMixin {
 
     private static final Field F_WINDOW_SECTIONS;
+    private static final Field F_WINDOW_MIN_Y;
     static {
         Field f = null;
+        Field my = null;
         try {
             for (Field ff : ChunkAccess.class.getDeclaredFields()) {
                 if (ff.getName().endsWith("windowSections")) {
                     f = ff;
-                    break;
+                }
+                if (ff.getName().endsWith("windowMinY")) {
+                    my = ff;
                 }
             }
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
         if (f == null) throw new RuntimeException("windowSections field not found");
+        if (my == null) throw new RuntimeException("windowMinY field not found");
         f.setAccessible(true);
+        my.setAccessible(true);
         F_WINDOW_SECTIONS = f;
+        F_WINDOW_MIN_Y = my;
     }
 
     @Overwrite
     private static int calculateChunkSize(LevelChunk chunk) {
-        try {
-            LevelChunkSection[] w = (LevelChunkSection[]) F_WINDOW_SECTIONS.get(chunk);
-            int size = 5;
-            for (int i = 0; i < w.length; i++) {
-                LevelChunkSection s = w[i];
-                if (s != null) {
-                    size += 5 + s.getSerializedSize();
-                }
-            }
-            return size;
-        } catch (Exception e) {
-            throw new RuntimeException(e);
+        int i = 5;
+        for (LevelChunkSection s : chunk.getSections()) {
+            i += 5 + s.getSerializedSize();
         }
+        return i;
     }
 
     @Overwrite
     public static void extractChunkData(FriendlyByteBuf buffer, LevelChunk chunk) {
+        LevelChunkSection[] sections = chunk.getSections();
+        buffer.writeVarInt(sections.length);
+        int minY;
         try {
-            LevelChunkSection[] w = (LevelChunkSection[]) F_WINDOW_SECTIONS.get(chunk);
-            int count = 0;
-            for (LevelChunkSection s : w) if (s != null) count++;
-            buffer.writeVarInt(count);
-            for (int i = 0; i < w.length; i++) {
-                LevelChunkSection s = w[i];
-                if (s != null) {
-                    buffer.writeVarInt(chunk.getSectionYFromSectionIndex(i));
-                    s.write(buffer);
-                }
-            }
+            minY = F_WINDOW_MIN_Y.getInt(chunk);
         } catch (Exception e) {
             throw new RuntimeException(e);
+        }
+        for (int i = 0; i < sections.length; i++) {
+            buffer.writeVarInt(minY + i);
+            sections[i].write(buffer);
         }
     }
 }

@@ -32,7 +32,8 @@ public abstract class LayerLightSectionStorageMixin {
         long secKey = SectionPos.blockToSection(levelPos);
         DataLayer dl = HashUtil.callGetDataLayer(this, secKey, true);
         if (dl == null) {
-            return 15;
+            dl = new DataLayer();
+            updatingSectionData.setLayer(secKey, dl);
         }
         return dl.get(
                 SectionPos.sectionRelative(pos.x),
@@ -57,13 +58,18 @@ public abstract class LayerLightSectionStorageMixin {
     // SectionPos.aroundAndAtBlockPos(levelPos,
     // this.sectionsAffectedByLightUpdates::add);
     // }
+    @Shadow
+    @SuppressWarnings("rawtypes")
+    private net.minecraft.world.level.lighting.DataLayerStorageMap updatingSectionData;
+
     @Overwrite
     protected void setStoredLevel(long levelPos, int lightLevel) {
         IntBlockPos pos = IntBlockPos.getBlockPos(levelPos);
         long secKey = SectionPos.blockToSection(levelPos);
         DataLayer dl = HashUtil.callGetDataLayerToWrite(this, secKey);
         if (dl == null) {
-            return;
+            dl = new DataLayer();
+            updatingSectionData.setLayer(secKey, dl);
         }
         dl.set(SectionPos.sectionRelative(pos.x), SectionPos.sectionRelative(pos.y), SectionPos.sectionRelative(pos.z),
                 lightLevel);

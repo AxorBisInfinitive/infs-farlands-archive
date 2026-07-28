@@ -69,38 +69,6 @@ public class HashUtil {
 
     // ------------------------------------------------------------
 
-    public static final Map<Long, int[]> chunkRanges = new ConcurrentHashMap<>();
-
-    public static void updateChunkYRange(long chunkPos, int sectionY) {
-        int[] range = chunkRanges.get(chunkPos);
-        int minY = sectionY - 8;
-        int maxY = sectionY + 8;
-        if (range == null) {
-            chunkRanges.put(chunkPos, new int[]{minY, maxY});
-        } else {
-            if (minY < range[0]) range[0] = minY;
-            if (maxY > range[1]) range[1] = maxY;
-        }
-    }
-
-    public static void rebuildChunkWindow(net.minecraft.world.level.chunk.ChunkAccess chunk) {
-        try {
-            java.lang.reflect.Method m = chunk.getClass().getMethod("buildWindow", int.class, int.class);
-            long key = chunk.getPos().toLong();
-            int[] range = chunkRanges.get(key);
-            int minY, maxY;
-            if (range != null) {
-                minY = range[0];
-                maxY = range[1];
-            } else {
-                minY = chunk.getMinSection();
-                maxY = chunk.getMaxSection() - 1;
-            }
-            m.invoke(chunk, minY, maxY);
-        } catch (Exception ignored) {
-        }
-    }
-
     // --------------------------------------------
 
     public static void trimLookups(long currentTick) {
@@ -108,7 +76,6 @@ public class HashUtil {
         swapBlockLookup();
         sectionLookup.values().removeIf(p -> p.lastAccess < cutoff);
         chunkLookup.values().removeIf(p -> p.lastAccess < cutoff);
-        chunkRanges.keySet().removeIf(k -> !chunkLookup.containsKey(k));
     }
 
     // --------------------------------------------

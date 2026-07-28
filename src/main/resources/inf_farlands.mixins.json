@@ -23,12 +23,12 @@
 
     "axisY.ChunkAccessMixin",
     "axisY.ChunkGeneratorMixin",
+    "axisY.ChunkMapMixin",
     "axisY.ChunkPosMixin",
     "axisY.ChunkSerializerMixin",
     "axisY.ChunkSkyLightSourcesMixin",
     "axisY.ClientboundChunksBiomesPacket$ChunkBiomeDataMixin",
     "axisY.ClientboundLevelChunkPacketDataMixin",
-    "axisY.DistanceManagerMixin",
     "axisY.FriendlyByteBufMixin",
     "axisY.LevelChunkMixin",
     "axisY.LevelHeightAccessorMixin",

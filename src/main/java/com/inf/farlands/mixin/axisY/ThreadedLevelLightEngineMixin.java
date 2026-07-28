@@ -61,15 +61,16 @@ public abstract class ThreadedLevelLightEngineMixin {
         try {
             M_ADD_TASK.invoke(self, chunkpos.x, chunkpos.z, PRE_UPDATE,
                 net.minecraft.Util.name(() -> {
-                    LevelChunkSection[] sections = chunk.getSections();
                     try {
                         net.minecraft.world.level.LevelHeightAccessor lha =
                             (net.minecraft.world.level.LevelHeightAccessor) lhaField.get(self);
-                        for (int i = 0; i < sections.length; i++) {
-                            LevelChunkSection s = sections[i];
+                        int min = chunk.getMinSection();
+                        int max = chunk.getMaxSection();
+                        for (int i = min; i < max; i++) {
+                            int idx = chunk.getSectionIndexFromSectionY(i);
+                            LevelChunkSection s = chunk.getSection(idx);
                             if (s != null && !s.hasOnlyAir()) {
-                                M_SUPER_UPDATE_SECTION_STATUS.invoke(self, SectionPos.of(chunkpos,
-                                    lha.getSectionYFromSectionIndex(i)), false);
+                                M_SUPER_UPDATE_SECTION_STATUS.invoke(self, SectionPos.of(chunkpos, i), false);
                             }
                         }
                     } catch (Exception e) {

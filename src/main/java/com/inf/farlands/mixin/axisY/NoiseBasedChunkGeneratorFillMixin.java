@@ -2,8 +2,6 @@ package com.inf.farlands.mixin.axisY;
 
 import java.lang.reflect.Method;
 
-import com.inf.farlands.HashUtil;
-
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -95,19 +93,18 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             int ch = (int) M_CELL_HEIGHT.invoke(noisechunk);
             int cellsX = 16 / cw;
             int cellsZ = 16 / cw;
-            long key = chunk.getPos().toLong();
-            int[] range = HashUtil.chunkRanges.get(key);
+
+            // sync original sections array for light engine
+            int totalSections = chunk.getMaxSection() - chunk.getMinSection();
+            for (int i = 0; i < totalSections; i++) {
+                chunk.getSection(i);
+            }
 
             for (int cx = 0; cx < cellsX; cx++) {
                 M_ADVANCE_CELL_X.invoke(noisechunk, cx);
                 for (int cz = 0; cz < cellsZ; cz++) {
-                    if (range != null) {
-                        processCellRange(noisechunk, chunk, range[0], range[1], minCellY, cellCountY, ch,
-                                cw, cx, cz, baseX, baseZ, hmOcean, hmSurface, aquifer, mpos, cpos);
-                    } else {
-                        processCellRange(noisechunk, chunk, 4, 4, minCellY, cellCountY, ch,
-                                cw, cx, cz, baseX, baseZ, hmOcean, hmSurface, aquifer, mpos, cpos);
-                    }
+                    processCellRange(noisechunk, chunk, 4, 4, minCellY, cellCountY, ch,
+                            cw, cx, cz, baseX, baseZ, hmOcean, hmSurface, aquifer, mpos, cpos);
                 }
             }
             return chunk;

@@ -28,8 +28,6 @@ import net.minecraft.world.level.chunk.UpgradeData;
 import net.minecraft.world.level.levelgen.blending.BlendingData;
 import net.minecraft.core.Registry;
 
-import com.inf.farlands.HashUtil;
-
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
@@ -48,10 +46,19 @@ public abstract class ChunkAccessMixin {
     private volatile LevelChunkSection[] windowSections = new LevelChunkSection[0];
 
     @Unique
-    private static Registry<Biome> cachedBiomeRegistry;
+    private int windowMinY = 4;
 
-    private static Registry<Biome> _getBiomeRegistry() {
-        return cachedBiomeRegistry;
+    @Unique
+    private Registry<Biome> biomeRegistry;
+
+    private static final java.lang.reflect.Field F_SECTIONS;
+    static {
+        try {
+            F_SECTIONS = ChunkAccess.class.getDeclaredField("sections");
+            F_SECTIONS.setAccessible(true);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
     }
 
     @Shadow
@@ -91,7 +98,11 @@ public abstract class ChunkAccessMixin {
     @Overwrite
     private static void replaceMissingSections(Registry<Biome> biomeRegistry,
             LevelChunkSection[] sections) {
-        // NO-OP
+        for (int i = 0; i < sections.length; i++) {
+            if (sections[i] == null) {
+                sections[i] = new LevelChunkSection(biomeRegistry);
+            }
+        }
     }
 
     // ---------------- redirect sections array size ----------------
@@ -110,11 +121,7 @@ public abstract class ChunkAccessMixin {
             LevelChunkSection[] sectionsParam,
             BlendingData blendingData,
             CallbackInfo ci) {
-        cachedBiomeRegistry = biomes;
-        System.err.println("[axisY init] ch=" + chunkPos + " sectionsCount=" + lha.getSectionsCount() + " windowLen=" + this.windowSections.length);
-        if (sectionsParam == null) {
-            System.err.println("[axisY init]   sectionsParam is NULL");
-        }
+        this.biomeRegistry = biomes;
         if (sectionsParam != null) {
             int fullCount = lha.getSectionsCount();
             for (int i = 0; i < sectionsParam.length && i < fullCount; i++) {
@@ -124,38 +131,29 @@ public abstract class ChunkAccessMixin {
             }
         }
         buildDefaultWindow();
-        try {
-            java.lang.reflect.Field sf = ChunkAccess.class.getDeclaredField("sections");
-            sf.setAccessible(true);
-            LevelChunkSection[] ss = (LevelChunkSection[]) sf.get(this);
-            System.err.println("[axisY init END] ch=" + chunkPos + " sections.length=" + ss.length);
-        } catch (Exception e) {}
     }
 
     private void buildDefaultWindow() {
-        try {
-            ChunkAccess self = (ChunkAccess) (Object) this;
-            long key = self.getPos().toLong();
-            int[] range = HashUtil.chunkRanges.get(key);
-            if (range != null) {
-                buildWindow(range[0], range[1]);
-            } else {
-                buildWindow(4, 4);
-            }
-        } catch (Exception ignored) {
-            buildWindow(4, 4);
-        }
+        buildWindow(4, 4);
     }
 
     public void buildWindow(int sectionYMin, int sectionYMax) {
-        new Throwable("[axisY buildWindow] " + sectionYMin + " " + sectionYMax).printStackTrace();
         if (sectionYMin > sectionYMax) {
             return;
         }
         int count = sectionYMax - sectionYMin + 1;
+        this.windowMinY = sectionYMin;
         LevelChunkSection[] win = new LevelChunkSection[count];
         for (int sy = sectionYMin; sy <= sectionYMax; sy++) {
-            win[sy - sectionYMin] = this.getSection(_indexFromY(sy));
+            int idx = _indexFromY(sy);
+            LevelChunkSection s = this.getSection(idx);
+            win[sy - sectionYMin] = s;
+            try {
+                LevelChunkSection[] arr = (LevelChunkSection[]) F_SECTIONS.get(this);
+                if (idx >= 0 && idx < arr.length && arr[idx] != s) {
+                    arr[idx] = s;
+                }
+            } catch (Exception ignored) {}
         }
         this.windowSections = win;
     }
@@ -168,14 +166,21 @@ public abstract class ChunkAccessMixin {
         return this.windowSections;
     }
 
+    @SuppressWarnings("null")
     @Overwrite
     public LevelChunkSection getSection(int index) {
         int sy = _yFromIndex(index);
         LevelChunkSection s = this.allSections.get(sy);
         if (s == null) {
-            s = new LevelChunkSection(_getBiomeRegistry());
+            s = new LevelChunkSection(this.biomeRegistry);
             this.allSections.put(sy, s);
         }
+        try {
+            LevelChunkSection[] arr = (LevelChunkSection[]) F_SECTIONS.get(this);
+            if (index >= 0 && index < arr.length) {
+                arr[index] = s;
+            }
+        } catch (Exception ignored) {}
         return s;
     }
 
@@ -208,8 +213,8 @@ public abstract class ChunkAccessMixin {
                 return s.getNoiseBiome(x & 3, y & 3, z & 3);
             }
 
-            return _getBiomeRegistry() != null
-                    ? _getBiomeRegistry().getHolderOrThrow(Biomes.PLAINS)
+            return this.biomeRegistry != null
+                    ? this.biomeRegistry.getHolderOrThrow(Biomes.PLAINS)
                     : ((ChunkAccess) (Object) this)
                             .getLevel()
                             .registryAccess()

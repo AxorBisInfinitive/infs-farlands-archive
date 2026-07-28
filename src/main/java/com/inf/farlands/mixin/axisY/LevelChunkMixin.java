@@ -36,16 +36,19 @@ import java.util.function.Consumer;
 public abstract class LevelChunkMixin {
 
     private static final Field F_ALL_SECTIONS;
-    private static final Field F_CACHED_BIOME_REGISTRY;
+    private static final Field F_BIOME_REGISTRY;
     private static final Field F_LHA;
+    private static final java.lang.reflect.Method M_BUILD_WINDOW;
     static {
         try {
             F_ALL_SECTIONS = ChunkAccess.class.getDeclaredField("allSections");
             F_ALL_SECTIONS.setAccessible(true);
-            F_CACHED_BIOME_REGISTRY = ChunkAccess.class.getDeclaredField("cachedBiomeRegistry");
-            F_CACHED_BIOME_REGISTRY.setAccessible(true);
+            F_BIOME_REGISTRY = ChunkAccess.class.getDeclaredField("biomeRegistry");
+            F_BIOME_REGISTRY.setAccessible(true);
             F_LHA = ChunkAccess.class.getDeclaredField("levelHeightAccessor");
             F_LHA.setAccessible(true);
+            M_BUILD_WINDOW = ChunkAccess.class.getDeclaredMethod("buildWindow", int.class, int.class);
+            M_BUILD_WINDOW.setAccessible(true);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
@@ -114,17 +117,19 @@ public abstract class LevelChunkMixin {
         try {
             Map<Integer, LevelChunkSection> all = (Map<Integer, LevelChunkSection>) F_ALL_SECTIONS.get(this);
             int sectionCount = buffer.readVarInt();
-            System.err.println("[axisY replace] ch=" + ((LevelChunk)(Object)this).getPos() + " sectionCount=" + sectionCount);
+            int minY = Integer.MAX_VALUE, maxY = Integer.MIN_VALUE;
             for (int i = 0; i < sectionCount; i++) {
                 int sectionY = buffer.readVarInt();
-                System.err.println("[axisY replace]   section[" + i + "] Y=" + sectionY + " before read");
                 LevelChunkSection s = all.get(sectionY);
                 if (s == null) {
-                    s = new LevelChunkSection(getBiomeRegistry());
+                    s = new LevelChunkSection(getBiomeRegistry(ca));
                     all.put(sectionY, s);
                 }
                 s.read(buffer);
+                if (sectionY < minY) minY = sectionY;
+                if (sectionY > maxY) maxY = sectionY;
             }
+            M_BUILD_WINDOW.invoke(ca, minY, maxY);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
@@ -160,9 +165,9 @@ public abstract class LevelChunkMixin {
     }
 
     @SuppressWarnings("unchecked")
-    private static Registry<Biome> getBiomeRegistry() {
+    private static Registry<Biome> getBiomeRegistry(ChunkAccess ca) {
         try {
-            return (Registry<Biome>) F_CACHED_BIOME_REGISTRY.get(null);
+            return (Registry<Biome>) F_BIOME_REGISTRY.get(ca);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }

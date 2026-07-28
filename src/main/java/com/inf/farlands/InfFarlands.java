@@ -58,9 +58,6 @@ public class InfFarlands {
     }
 
     private void onChunkLoad(ChunkEvent.Load event) {
-        if (event.getLevel() instanceof ServerLevel) {
-            HashUtil.rebuildChunkWindow(event.getChunk());
-        }
     }
     // private void onClientTick(ClientTickEvent.Post event) {
     // if (++tickCounter % TRIM_INTERVAL == 0)
