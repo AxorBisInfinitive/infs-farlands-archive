@@ -28,13 +28,16 @@ public interface LevelHeightAccessorMixin {
     default int getSectionYFromSectionIndex(int sectionIndex) {
         if ((Object) this instanceof LevelChunk ca) {
             try {
-                int wy = LHAHelper.WINDOW_MIN_Y.getInt(ca);
-                int result = wy + sectionIndex;
-                if (LHAHelper.LOG_COUNT.getAndIncrement() < 20) {
-                    InfFarlands.LOGGER.info("getSectionYFromSectionIndex LevelChunk sectionIndex={} windowMinY={} result={} pos={}",
-                            sectionIndex, wy, result, ca.getPos());
+                LevelChunkSection[] ws = ca.getSections();
+                if (ws.length > 0 && sectionIndex < ws.length) {
+                    int wy = LHAHelper.WINDOW_MIN_Y.getInt(ca);
+                    int result = wy + sectionIndex;
+                    if (LHAHelper.LOG_COUNT.getAndIncrement() < 20) {
+                        InfFarlands.LOGGER.info("getSectionYFromSectionIndex LevelChunk sectionIndex={} windowMinY={} result={} pos={}",
+                                sectionIndex, wy, result, ca.getPos());
+                    }
+                    return result;
                 }
-                return result;
             } catch (Exception ignored) {
             }
         }
