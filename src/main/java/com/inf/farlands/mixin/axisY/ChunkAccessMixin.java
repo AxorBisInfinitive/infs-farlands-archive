@@ -146,7 +146,11 @@ public abstract class ChunkAccessMixin {
     }
 
     private void buildDefaultWindow() {
-        buildWindow(4, 4);
+        if ((Object) this instanceof net.minecraft.world.level.chunk.ProtoChunk) {
+            buildWindow(4, 4);
+        } else {
+            buildWindow(_minSection(), _minSection());
+        }
     }
 
     public void buildWindow(int sectionYMin, int sectionYMax) {
