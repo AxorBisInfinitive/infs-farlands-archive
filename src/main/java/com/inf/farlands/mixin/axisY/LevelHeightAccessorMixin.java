@@ -23,7 +23,7 @@ public interface LevelHeightAccessorMixin {
         return 24;
     }
 
-    private static final java.util.concurrent.atomic.AtomicInteger logCount = new java.util.concurrent.atomic.AtomicInteger();
+    java.util.concurrent.atomic.AtomicInteger logCount = new java.util.concurrent.atomic.AtomicInteger();
 
     @Overwrite
     default int getSectionYFromSectionIndex(int sectionIndex) {
