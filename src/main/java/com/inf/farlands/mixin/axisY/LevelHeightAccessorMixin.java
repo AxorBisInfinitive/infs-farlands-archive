@@ -33,16 +33,4 @@ public interface LevelHeightAccessorMixin {
         LevelHeightAccessor self = (LevelHeightAccessor) (Object) this;
         return sectionIndex + self.getMinSection();
     }
-
-    @Overwrite
-    default int getSectionIndexFromSectionY(int sectionY) {
-        if ((Object) this instanceof net.minecraft.world.level.chunk.LevelChunk ca) {
-            try {
-                return sectionY - LHAHelper.WINDOW_MIN_Y.getInt(ca);
-            } catch (Exception ignored) {
-            }
-        }
-        LevelHeightAccessor self = (LevelHeightAccessor) (Object) this;
-        return sectionY - self.getMinSection();
-    }
 }
