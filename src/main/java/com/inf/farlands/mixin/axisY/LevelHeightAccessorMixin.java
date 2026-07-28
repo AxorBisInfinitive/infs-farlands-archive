@@ -26,7 +26,9 @@ public interface LevelHeightAccessorMixin {
     default int getSectionYFromSectionIndex(int sectionIndex) {
         if ((Object) this instanceof ChunkAccess ca) {
             try {
-                return LHAHelper.WINDOW_MIN_Y.getInt(ca) + sectionIndex;
+                LevelChunkSection[] ws = ca.getSections();
+                if (ws.length > 0)
+                    return LHAHelper.WINDOW_MIN_Y.getInt(ca) + sectionIndex;
             } catch (Exception ignored) {
             }
         }
@@ -38,7 +40,9 @@ public interface LevelHeightAccessorMixin {
     default int getSectionIndexFromSectionY(int sectionY) {
         if ((Object) this instanceof ChunkAccess ca) {
             try {
-                return sectionY - LHAHelper.WINDOW_MIN_Y.getInt(ca);
+                LevelChunkSection[] ws = ca.getSections();
+                if (ws.length > 0)
+                    return sectionY - LHAHelper.WINDOW_MIN_Y.getInt(ca);
             } catch (Exception ignored) {
             }
         }
