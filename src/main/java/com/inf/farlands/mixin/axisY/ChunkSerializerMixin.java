@@ -28,10 +28,7 @@ public class ChunkSerializerMixin {
         }
     }
 
-    @Redirect(
-        method = "write",
-        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/chunk/ChunkAccess;getSections()[Lnet/minecraft/world/level/chunk/LevelChunkSection;")
-    )
+    @Redirect(method = "write", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/chunk/ChunkAccess;getSections()[Lnet/minecraft/world/level/chunk/LevelChunkSection;"))
     @SuppressWarnings("unchecked")
     private static LevelChunkSection[] redirectGetSections(ChunkAccess chunk) {
         try {

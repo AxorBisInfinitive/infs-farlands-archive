@@ -113,7 +113,6 @@ public abstract class LevelChunkMixin {
         LevelChunk self = (LevelChunk) (Object) this;
         self.clearAllBlockEntities();
         ChunkAccess ca = (ChunkAccess) (Object) this;
-        LevelHeightAccessor lha = getLevelHeightAccessor(ca);
         try {
             Map<Integer, LevelChunkSection> all = (Map<Integer, LevelChunkSection>) F_ALL_SECTIONS.get(this);
             int sectionCount = buffer.readVarInt();
@@ -126,8 +125,12 @@ public abstract class LevelChunkMixin {
                     all.put(sectionY, s);
                 }
                 s.read(buffer);
-                if (sectionY < minY) minY = sectionY;
-                if (sectionY > maxY) maxY = sectionY;
+                if (sectionY < minY) {
+                    minY = sectionY;
+                }
+                if (sectionY > maxY) {
+                    maxY = sectionY;
+                }
             }
             M_BUILD_WINDOW.invoke(ca, minY, maxY);
         } catch (Exception e) {
@@ -149,7 +152,6 @@ public abstract class LevelChunkMixin {
         });
     }
 
-    @SuppressWarnings("null")
     @Overwrite
     public void replaceBiomes(FriendlyByteBuf buffer) {
         ChunkAccess ca = (ChunkAccess) (Object) this;

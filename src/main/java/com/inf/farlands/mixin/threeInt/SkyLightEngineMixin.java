@@ -21,6 +21,7 @@ import net.minecraft.world.level.lighting.LayerLightSectionStorage;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.LightChunkGetter;
 import net.minecraft.world.level.chunk.LightChunk;
+import net.minecraft.world.level.ChunkPos;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -657,7 +658,7 @@ public abstract class SkyLightEngineMixin {
     }
 
     @Overwrite
-    public void propagateLightSources(net.minecraft.world.level.ChunkPos chunkPos) {
+    public void propagateLightSources(ChunkPos chunkPos) {
         long zeroNode = SectionPos.getZeroNode(chunkPos.x, chunkPos.z);
         storageSetLightEnabled(zeroNode, true);
 

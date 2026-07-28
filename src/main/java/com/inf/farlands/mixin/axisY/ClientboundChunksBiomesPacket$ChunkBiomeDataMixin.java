@@ -25,7 +25,6 @@ public class ClientboundChunksBiomesPacket$ChunkBiomeDataMixin {
         return size;
     }
 
-    @SuppressWarnings("null")
     @Overwrite
     public static void extractChunkData(FriendlyByteBuf buffer, LevelChunk chunk) {
         LevelChunkSection[] sections = chunk.getSections();

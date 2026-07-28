@@ -14,7 +14,6 @@ import java.lang.reflect.Field;
 @Mixin(ClientboundLevelChunkPacketData.class)
 public class ClientboundLevelChunkPacketDataMixin {
 
-    private static final Field F_WINDOW_SECTIONS;
     private static final Field F_WINDOW_MIN_Y;
     static {
         Field f = null;
@@ -31,11 +30,14 @@ public class ClientboundLevelChunkPacketDataMixin {
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
-        if (f == null) throw new RuntimeException("windowSections field not found");
-        if (my == null) throw new RuntimeException("windowMinY field not found");
+        if (f == null) {
+            throw new RuntimeException("windowSections field not found");
+        }
+        if (my == null) {
+            throw new RuntimeException("windowMinY field not found");
+        }
         f.setAccessible(true);
         my.setAccessible(true);
-        F_WINDOW_SECTIONS = f;
         F_WINDOW_MIN_Y = my;
     }
 

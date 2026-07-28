@@ -28,6 +28,8 @@ import net.minecraft.world.level.chunk.UpgradeData;
 import net.minecraft.world.level.levelgen.blending.BlendingData;
 import net.minecraft.core.Registry;
 
+import java.lang.reflect.Field;
+
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
@@ -48,8 +50,7 @@ public abstract class ChunkAccessMixin {
     @Unique
     private volatile LevelChunkSection[] windowSections = new LevelChunkSection[0];
 
-    @Redirect(method = "<init>(Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/world/level/chunk/UpgradeData;Lnet/minecraft/world/level/LevelHeightAccessor;Lnet/minecraft/core/Registry;J[Lnet/minecraft/world/level/chunk/LevelChunkSection;Lnet/minecraft/world/level/levelgen/blending/BlendingData;)V",
-            at = @At(value = "INVOKE", target = "Lorg/slf4j/Logger;warn(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V"), require = 0)
+    @Redirect(method = "<init>(Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/world/level/chunk/UpgradeData;Lnet/minecraft/world/level/LevelHeightAccessor;Lnet/minecraft/core/Registry;J[Lnet/minecraft/world/level/chunk/LevelChunkSection;Lnet/minecraft/world/level/levelgen/blending/BlendingData;)V", at = @At(value = "INVOKE", target = "Lorg/slf4j/Logger;warn(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V"), require = 0)
     private void suppressSectionMismatchWarn(Logger logger, String msg, Object a, Object b) {
         // suppress "Could not set level chunk sections, array length is X instead of Y"
     }
@@ -60,7 +61,7 @@ public abstract class ChunkAccessMixin {
     @Unique
     private Registry<Biome> biomeRegistry;
 
-    private static final java.lang.reflect.Field F_SECTIONS;
+    private static final Field F_SECTIONS;
     static {
         try {
             F_SECTIONS = ChunkAccess.class.getDeclaredField("sections");
@@ -104,6 +105,7 @@ public abstract class ChunkAccessMixin {
 
     // ---------------- disable replaceMissingSections ----------------
 
+    @SuppressWarnings("null")
     @Overwrite
     private static void replaceMissingSections(Registry<Biome> biomeRegistry,
             LevelChunkSection[] sections) {
@@ -116,7 +118,8 @@ public abstract class ChunkAccessMixin {
 
     // ---------------- redirect sections array size ----------------
 
-    // Replaced by LevelHeightAccessorMixin — getSectionsCount returns window size globally
+    // Replaced by LevelHeightAccessorMixin — getSectionsCount returns window size
+    // globally
 
     // ---------------- move sections to allSections ----------------
 
@@ -162,14 +165,14 @@ public abstract class ChunkAccessMixin {
                 if (idx >= 0 && idx < arr.length && arr[idx] != s) {
                     arr[idx] = s;
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            }
         }
         this.windowSections = win;
     }
 
     // ---------------- getSections / getSection ----------------
 
-    @SuppressWarnings("null")
     @Overwrite
     public LevelChunkSection[] getSections() {
         return this.windowSections;
@@ -189,7 +192,8 @@ public abstract class ChunkAccessMixin {
             if (index >= 0 && index < arr.length) {
                 arr[index] = s;
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+        }
         return s;
     }
 
