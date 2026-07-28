@@ -3,8 +3,11 @@ package com.inf.farlands.mixin.axisY;
 import com.inf.farlands.InfFarlands;
 import com.inf.farlands.LHAHelper;
 
+import java.util.concurrent.atomic.AtomicInteger;
+
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 
 import org.spongepowered.asm.mixin.Mixin;
@@ -23,11 +26,11 @@ public interface LevelHeightAccessorMixin {
         return 24;
     }
 
-    java.util.concurrent.atomic.AtomicInteger logCount = new java.util.concurrent.atomic.AtomicInteger();
+    AtomicInteger logCount = new AtomicInteger();
 
     @Overwrite
     default int getSectionYFromSectionIndex(int sectionIndex) {
-        if ((Object) this instanceof net.minecraft.world.level.chunk.LevelChunk ca) {
+        if ((Object) this instanceof LevelChunk ca) {
             try {
                 int wy = LHAHelper.WINDOW_MIN_Y.getInt(ca);
                 int result = wy + sectionIndex;
