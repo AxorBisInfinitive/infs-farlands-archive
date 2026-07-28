@@ -62,15 +62,15 @@ public abstract class ThreadedLevelLightEngineMixin {
             M_ADD_TASK.invoke(self, chunkpos.x, chunkpos.z, PRE_UPDATE,
                 net.minecraft.Util.name(() -> {
                     try {
-                        net.minecraft.world.level.LevelHeightAccessor lha =
-                            (net.minecraft.world.level.LevelHeightAccessor) lhaField.get(self);
-                        int min = chunk.getMinSection();
-                        int max = chunk.getMaxSection();
-                        for (int i = min; i < max; i++) {
-                            int idx = chunk.getSectionIndexFromSectionY(i);
-                            LevelChunkSection s = chunk.getSection(idx);
+                        java.lang.reflect.Field allSectionsField = net.minecraft.world.level.chunk.ChunkAccess.class.getDeclaredField("allSections");
+                        allSectionsField.setAccessible(true);
+                        @SuppressWarnings("unchecked")
+                        java.util.Map<Integer, LevelChunkSection> all = (java.util.Map<Integer, LevelChunkSection>) allSectionsField.get(chunk);
+                        for (java.util.Map.Entry<Integer, LevelChunkSection> e : all.entrySet()) {
+                            int sectionY = e.getKey();
+                            LevelChunkSection s = e.getValue();
                             if (s != null && !s.hasOnlyAir()) {
-                                M_SUPER_UPDATE_SECTION_STATUS.invoke(self, SectionPos.of(chunkpos, i), false);
+                                M_SUPER_UPDATE_SECTION_STATUS.invoke(self, SectionPos.of(chunkpos, sectionY), false);
                             }
                         }
                     } catch (Exception e) {

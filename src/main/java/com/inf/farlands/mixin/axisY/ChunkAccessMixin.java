@@ -34,7 +34,10 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import org.slf4j.Logger;
 
 @Mixin(ChunkAccess.class)
 public abstract class ChunkAccessMixin {
@@ -44,6 +47,12 @@ public abstract class ChunkAccessMixin {
 
     @Unique
     private volatile LevelChunkSection[] windowSections = new LevelChunkSection[0];
+
+    @Redirect(method = "<init>(Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/world/level/chunk/UpgradeData;Lnet/minecraft/world/level/LevelHeightAccessor;Lnet/minecraft/core/Registry;J[Lnet/minecraft/world/level/chunk/LevelChunkSection;Lnet/minecraft/world/level/levelgen/blending/BlendingData;)V",
+            at = @At(value = "INVOKE", target = "Lorg/slf4j/Logger;warn(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V"), require = 0)
+    private void suppressSectionMismatchWarn(Logger logger, String msg, Object a, Object b) {
+        // suppress "Could not set level chunk sections, array length is X instead of Y"
+    }
 
     @Unique
     private int windowMinY = 4;

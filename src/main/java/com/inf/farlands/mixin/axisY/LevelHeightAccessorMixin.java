@@ -17,6 +17,6 @@ public interface LevelHeightAccessorMixin {
             LevelChunkSection[] w = ca.getSections();
             if (w.length > 0) return w.length;
         }
-        return ((LevelHeightAccessor) this).getMaxSection() - ((LevelHeightAccessor) this).getMinSection();
+        return 24;
     }
 }
