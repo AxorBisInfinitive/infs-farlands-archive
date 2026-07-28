@@ -1,5 +1,6 @@
 package com.inf.farlands.mixin.axisY;
 
+import com.inf.farlands.InfFarlands;
 import com.inf.farlands.LHAHelper;
 
 import net.minecraft.world.level.LevelHeightAccessor;
@@ -26,7 +27,11 @@ public interface LevelHeightAccessorMixin {
     default int getSectionYFromSectionIndex(int sectionIndex) {
         if ((Object) this instanceof net.minecraft.world.level.chunk.LevelChunk ca) {
             try {
-                return LHAHelper.WINDOW_MIN_Y.getInt(ca) + sectionIndex;
+                int wy = LHAHelper.WINDOW_MIN_Y.getInt(ca);
+                int result = wy + sectionIndex;
+                InfFarlands.LOGGER.info("getSectionYFromSectionIndex LevelChunk sectionIndex={} windowMinY={} result={} pos={}",
+                        sectionIndex, wy, result, ca.getPos());
+                return result;
             } catch (Exception ignored) {
             }
         }

@@ -1,5 +1,7 @@
 package com.inf.farlands.mixin.axisY;
 
+import com.inf.farlands.InfFarlands;
+
 import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -32,6 +34,8 @@ public class ChunkMapMixin {
             int sectionY = player.getBlockY() / 16;
             int minY = sectionY - 8;
             int maxY = sectionY + 8;
+            InfFarlands.LOGGER.info("markChunkPendingToSend playerY={} sectionY={} window=[{},{}] chunk={}",
+                    player.getBlockY(), sectionY, minY, maxY, chunk.getPos());
             M_BUILD_WINDOW.invoke(chunk, minY, maxY);
         } catch (Exception e) {
             throw new RuntimeException(e);
