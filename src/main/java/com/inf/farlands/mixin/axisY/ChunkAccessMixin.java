@@ -146,7 +146,7 @@ public abstract class ChunkAccessMixin {
     }
 
     private void buildDefaultWindow() {
-        buildWindow(4, 4);
+        buildWindow(_minSection(), _maxSection() - 1);
     }
 
     public void buildWindow(int sectionYMin, int sectionYMax) {
