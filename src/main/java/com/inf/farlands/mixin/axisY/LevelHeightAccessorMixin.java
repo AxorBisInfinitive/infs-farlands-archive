@@ -23,14 +23,18 @@ public interface LevelHeightAccessorMixin {
         return 24;
     }
 
+    private static int logCount;
+
     @Overwrite
     default int getSectionYFromSectionIndex(int sectionIndex) {
         if ((Object) this instanceof net.minecraft.world.level.chunk.LevelChunk ca) {
             try {
                 int wy = LHAHelper.WINDOW_MIN_Y.getInt(ca);
                 int result = wy + sectionIndex;
-                InfFarlands.LOGGER.info("getSectionYFromSectionIndex LevelChunk sectionIndex={} windowMinY={} result={} pos={}",
-                        sectionIndex, wy, result, ca.getPos());
+                if (logCount++ < 20) {
+                    InfFarlands.LOGGER.info("getSectionYFromSectionIndex LevelChunk sectionIndex={} windowMinY={} result={} pos={}",
+                            sectionIndex, wy, result, ca.getPos());
+                }
                 return result;
             } catch (Exception ignored) {
             }

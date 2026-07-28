@@ -52,6 +52,8 @@ public class ClientboundLevelChunkPacketDataMixin {
         return i;
     }
 
+    private static int logCount;
+
     @Overwrite
     public static void extractChunkData(FriendlyByteBuf buffer, LevelChunk chunk) {
         LevelChunkSection[] sections = chunk.getSections();
@@ -62,7 +64,9 @@ public class ClientboundLevelChunkPacketDataMixin {
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
-        InfFarlands.LOGGER.info("extractChunkData count={} minY={} chunk={}", sections.length, minY, chunk.getPos());
+        if (logCount++ < 10) {
+            InfFarlands.LOGGER.info("extractChunkData count={} minY={} chunk={}", sections.length, minY, chunk.getPos());
+        }
         for (int i = 0; i < sections.length; i++) {
             buffer.writeVarInt(minY + i);
             sections[i].write(buffer);
