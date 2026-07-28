@@ -24,11 +24,9 @@ public interface LevelHeightAccessorMixin {
 
     @Overwrite
     default int getSectionYFromSectionIndex(int sectionIndex) {
-        if ((Object) this instanceof ChunkAccess ca) {
+        if ((Object) this instanceof net.minecraft.world.level.chunk.LevelChunk ca) {
             try {
-                LevelChunkSection[] ws = ca.getSections();
-                if (ws.length > 0)
-                    return LHAHelper.WINDOW_MIN_Y.getInt(ca) + sectionIndex;
+                return LHAHelper.WINDOW_MIN_Y.getInt(ca) + sectionIndex;
             } catch (Exception ignored) {
             }
         }
@@ -38,11 +36,9 @@ public interface LevelHeightAccessorMixin {
 
     @Overwrite
     default int getSectionIndexFromSectionY(int sectionY) {
-        if ((Object) this instanceof ChunkAccess ca) {
+        if ((Object) this instanceof net.minecraft.world.level.chunk.LevelChunk ca) {
             try {
-                LevelChunkSection[] ws = ca.getSections();
-                if (ws.length > 0)
-                    return sectionY - LHAHelper.WINDOW_MIN_Y.getInt(ca);
+                return sectionY - LHAHelper.WINDOW_MIN_Y.getInt(ca);
             } catch (Exception ignored) {
             }
         }
