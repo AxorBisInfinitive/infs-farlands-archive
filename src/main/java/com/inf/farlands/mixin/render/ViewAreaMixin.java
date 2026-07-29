@@ -67,7 +67,14 @@ public abstract class ViewAreaMixin {
 
         int playerSectionY = Mth.floorDiv(iy, 16);
         int halfGrid = this.sectionGridSizeY / 2;
-        this.gridBaseSectionY = clampGridBase(playerSectionY - halfGrid);
+        int newBase = clampGridBase(playerSectionY - halfGrid);
+
+        if (this.gridBaseSectionY != newBase) {
+            this.gridBaseSectionY = newBase;
+            for (SectionRenderDispatcher.RenderSection section : this.sections) {
+                section.setDirty(false);
+            }
+        }
 
         for (int kx = 0; kx < this.sectionGridSizeX; kx++) {
             int originX = baseX + Math.floorMod(kx * 16 - baseX, spanX);
