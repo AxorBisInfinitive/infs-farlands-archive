@@ -77,8 +77,9 @@ public class InfFarlands {
             int sectionY = player.getBlockY() / 16;
             Integer last = lastSectionY.put(player, sectionY);
             if (last != null && last.intValue() != sectionY) {
-                int minY = sectionY - 8;
-                int maxY = sectionY + 8;
+                int vd = Config.verticalRenderDistance;
+                int minY = sectionY - vd;
+                int maxY = sectionY + vd;
                 int viewDist = event.getServer().getPlayerList().getViewDistance();
                 ChunkPos center = player.chunkPosition();
                 for (int dx = -viewDist; dx <= viewDist; dx++) {
