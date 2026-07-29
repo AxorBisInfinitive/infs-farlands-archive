@@ -90,7 +90,9 @@ public class InfFarlands {
                             } catch (Exception e) {
                                 LOGGER.error("Failed to rebuild window for chunk {}", chunk.getPos(), e);
                             }
-                            player.connection.send(new ClientboundLevelChunkWithLightPacket(chunk, level.getLightEngine(), new BitSet(), new BitSet()));
+                            BitSet mask = new BitSet();
+                            mask.set(0, level.getSectionsCount() + 2);
+                            player.connection.send(new ClientboundLevelChunkWithLightPacket(chunk, level.getLightEngine(), mask, mask));
                         }
                     }
                 }
