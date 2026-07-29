@@ -38,8 +38,7 @@ public class MultiPlayerGameModeMixin {
         }
     }
 
-    @Inject(method = "destroyBlock", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/world/level/block/state/BlockState;onDestroyedByPlayer(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;ZLnet/minecraft/world/level/material/FluidState;)Z"))
+    @Inject(method = "destroyBlock", at = @At("HEAD"))
     private void ensureWindowExpandedForBreak(BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
         ClientLevel level = this.minecraft.level;
         if (level == null) return;
