@@ -26,7 +26,13 @@ public interface LevelHeightAccessorMixin {
 
     @Overwrite
     default int getSectionYFromSectionIndex(int sectionIndex) {
-        if ((Object) this instanceof LevelChunk ca) {
+        if ((Object) this instanceof net.minecraft.world.level.chunk.ImposterProtoChunk ipc) {
+            try {
+                return LHAHelper.WINDOW_MIN_Y.getInt(ipc.getWrapped()) + sectionIndex;
+            } catch (Exception ignored) {
+            }
+        }
+        if ((Object) this instanceof net.minecraft.world.level.chunk.LevelChunk ca) {
             try {
                 int wy = LHAHelper.WINDOW_MIN_Y.getInt(ca);
                 int result = wy + sectionIndex;
@@ -44,7 +50,13 @@ public interface LevelHeightAccessorMixin {
 
     @Overwrite
     default int getSectionIndexFromSectionY(int sectionY) {
-        if ((Object) this instanceof LevelChunk ca) {
+        if ((Object) this instanceof net.minecraft.world.level.chunk.ImposterProtoChunk ipc) {
+            try {
+                return sectionY - LHAHelper.WINDOW_MIN_Y.getInt(ipc.getWrapped());
+            } catch (Exception ignored) {
+            }
+        }
+        if ((Object) this instanceof net.minecraft.world.level.chunk.LevelChunk ca) {
             try {
                 return sectionY - LHAHelper.WINDOW_MIN_Y.getInt(ca);
             } catch (Exception ignored) {
