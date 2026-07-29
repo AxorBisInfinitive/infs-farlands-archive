@@ -92,24 +92,6 @@ public interface LevelHeightAccessorMixin {
     }
 
     @Overwrite
-    default int getMaxBuildHeight() {
-        if ((Object) this instanceof ImposterProtoChunk ipc) {
-            return ipc.getWrapped().getMaxSection() << 4;
-        }
-        if ((Object) this instanceof LevelChunk lc) {
-            return ((ChunkAccess) (Object) this).getMaxSection() << 4;
-        }
-        if ((Object) this instanceof ChunkAccess) {
-            return ((ChunkAccess) (Object) this).getMaxSection() << 4;
-        }
-        if (this.getClass().isAnonymousClass()) {
-            LevelHeightAccessor self = (LevelHeightAccessor) (Object) this;
-            return self.getMinBuildHeight() + self.getHeight();
-        }
-        return Config.worldGenMaxY;
-    }
-
-    @Overwrite
     default boolean isOutsideBuildHeight(int y) {
         if ((Object) this instanceof ChunkAccess) {
             LevelHeightAccessor self = (LevelHeightAccessor) (Object) this;
