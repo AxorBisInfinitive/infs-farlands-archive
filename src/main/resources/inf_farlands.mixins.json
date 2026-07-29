@@ -92,8 +92,8 @@
     "axisYOverflowFix.ClientLevelMixin",
     "axisYOverflowFix.DimensionTypeMixin",
     "axisYOverflowFix.HeightmapMixin",
+    "axisYOverflowFix.ServerGamePacketListenerImplMixin",
     "axisYOverflowFix.TheEndGatewayBlockEntityMixin",
-    "axisYOverflowFix.UpgradeDataMixin",
   ],
   "injectors": {
     "defaultRequire": 1
