@@ -175,21 +175,6 @@ public class ChunkSerializerMixin {
                     s = new LevelChunkSection(biomes);
                 }
                 all.put(sectionY, s);
-
-                if (target instanceof net.minecraft.world.level.chunk.LevelChunk lc) {
-                    try {
-                        Field wmy = F_LHA.getDeclaringClass().getDeclaredField("windowMinY");
-                        // Use LHAHelper pattern — find field by suffix
-                        for (Field f : ChunkAccess.class.getDeclaredFields()) {
-                            if (f.getName().endsWith("windowMinY")) {
-                                f.setAccessible(true);
-                                int currentWy = f.getInt(target);
-                                if (sectionY < currentWy) f.setInt(target, sectionY);
-                                break;
-                            }
-                        }
-                    } catch (Exception ignored) {}
-                }
             }
 
             // rebuild window to cover loaded sections
