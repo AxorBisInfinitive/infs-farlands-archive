@@ -5,11 +5,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -20,7 +17,6 @@ import java.lang.reflect.Method;
 @Mixin(net.minecraft.client.multiplayer.ClientLevel.class)
 public class ClientLevelSetBlockMixin {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger("inf_farlands.SetBlockDebug");
     private static final Method M_BUILD_WINDOW;
 
     static {
@@ -47,8 +43,6 @@ public class ClientLevelSetBlockMixin {
                 winMin = sectionY - 8;
                 winMax = sectionY + 8;
             }
-            LOGGER.info("expandWindow for Y={} oldWin=[{},{}] newWin=[{},{}]",
-                    pos.getY(), chunk.getMinSection(), chunk.getMaxSection(), winMin, winMax);
             try {
                 M_BUILD_WINDOW.invoke(chunk, winMin, winMax);
             } catch (Exception e) {
@@ -58,20 +52,12 @@ public class ClientLevelSetBlockMixin {
     }
 
     @Inject(method = "setBlock", at = @At("RETURN"))
-    private void forceBlockStateAndNukeRender(BlockPos pos, BlockState state, int flags, int recursionLeft,
+    private void nukeRenderOnClientBreak(BlockPos pos, BlockState state, int flags, int recursionLeft,
             CallbackInfoReturnable<Boolean> cir) {
-        boolean returned = cir.getReturnValue();
-        LOGGER.info("setBlock RETURN: pos=({},{},{}) newState={} flags={} returned={}",
-                pos.getX(), pos.getY(), pos.getZ(), state, flags, returned);
-        if (Boolean.FALSE.equals(returned)) {
-            net.minecraft.client.multiplayer.ClientLevel self = (net.minecraft.client.multiplayer.ClientLevel) (Object) this;
-            LevelChunk chunk = self.getChunkAt(pos);
-            LevelChunkSection section = chunk.getSection(chunk.getSectionIndex(pos.getY()));
-            BlockState before = section.getBlockState(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15);
-            section.setBlockState(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15, state, false);
-            BlockState after = section.getBlockState(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15);
-            LOGGER.info("setBlock FORCE: sectionY={} before={} after={} hasOnlyAir={}",
-                    pos.getY() >> 4, before, after, section.hasOnlyAir());
+        // flags=11 means client-side prediction break (destroyBlock path).
+        // When the section becomes all air after removal of its last block,
+        // the normal markAndNotifyBlock path may not trigger a visible recompile.
+        if (flags == 11 && state.isAir() && Boolean.TRUE.equals(cir.getReturnValue())) {
             Minecraft.getInstance().levelRenderer.allChanged();
         }
     }
