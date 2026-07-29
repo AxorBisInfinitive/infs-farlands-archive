@@ -2,7 +2,12 @@ package com.inf.farlands.mixin.axisYOverflowFix;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
 import net.minecraft.server.level.ChunkHolder;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 
 import org.spongepowered.asm.mixin.Final;
@@ -14,6 +19,8 @@ import org.spongepowered.asm.mixin.Shadow;
 import it.unimi.dsi.fastutil.shorts.ShortOpenHashSet;
 import it.unimi.dsi.fastutil.shorts.ShortSet;
 
+import java.util.List;
+
 @Mixin(ChunkHolder.class)
 public class ChunkHolderMixin {
 
@@ -24,7 +31,16 @@ public class ChunkHolderMixin {
     private boolean hasChangedSections;
 
     @Shadow
+    private ChunkHolder.PlayerProvider playerProvider;
+
+    @Shadow
+    private ChunkPos pos;
+
+    @Shadow
     private LevelChunk getTickingChunk() { return null; }
+
+    @Shadow
+    private void broadcast(List<ServerPlayer> players, Packet<?> packet) {}
 
     @Overwrite
     public void blockChanged(BlockPos pos) {
@@ -42,6 +58,11 @@ public class ChunkHolderMixin {
                 this.changedBlocksPerSection[i] = new ShortOpenHashSet();
             }
             this.changedBlocksPerSection[i].add(SectionPos.sectionRelativePos(pos));
+            BlockState state = levelchunk.getBlockState(pos);
+            List<ServerPlayer> players = this.playerProvider.getPlayers(this.pos, false);
+            if (!players.isEmpty()) {
+                this.broadcast(players, new ClientboundBlockUpdatePacket(pos, state));
+            }
         }
     }
 }
