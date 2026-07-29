@@ -120,6 +120,11 @@ public class ChunkSerializerMixin {
 
             Map<Integer, LevelChunkSection> all = (Map<Integer, LevelChunkSection>) F_ALL_SECTIONS.get(chunk);
             ListTag list = tag.getList("sections", 10);
+            // Remove stale extreme-Y entries from previous saves to prevent duplicates
+            list.removeIf(e -> {
+                int ey = ((CompoundTag)e).contains("Y", 3) ? ((CompoundTag)e).getInt("Y") : ((CompoundTag)e).getByte("Y");
+                return ey < lMin - 1 || ey > lMax;
+            });
             for (Map.Entry<Integer, LevelChunkSection> kv : all.entrySet()) {
                 int sy = kv.getKey();
                 if (sy >= lMin - 1 && sy <= lMax) continue;
