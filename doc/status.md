@@ -201,6 +201,7 @@ Inf's Farlands 是一个 NeoForge 1.21.1 mod，在现代 Minecraft 中恢复 bet
 22. **ThreadedLevelLightEngine 光照泄漏** — updateChunkStatus 遍历 chunk 实际 sections
 23. **ChunkSerializer 持久化数组范围错误** — redirect 覆盖 max(窗口, level) 范围
 24. **SectionStorage 持久化缺失** — writeColumn/flush 迭代 storage key，readColumn 世界范围初始化
+25. **ChunkSerializer ±2.14B 持久化 + OOM 防护** — 追加窗口 section (putInt)，read 补读 + buildWindow
 
 ### 未修复 ❌
 

@@ -50,6 +50,10 @@
     - `readColumn` NBT 分支只存入 NBT 中有 key 的 section，缺失 section 在 storage 里无条目 → `getOrLoad` crash。
     - 修复：`writeColumn`/`flush` 遍历 `storage.keySet()` 过滤 chunk。`readColumn` 先初始化世界范围全部 `Optional.empty()`，再用 NBT 数据覆盖。
 
+11. **ChunkSerializer ±2.14B 持久化缺失 + OOM 防护**（2026-07-29，第 5 代 session）
+    - redirect 在窗口与光照范围无交集时分配 1GB 数组。±2.14B 地形数据无法保存。
+    - 修复：无交集时返回空数组（0 字节）。`@Inject RETURN` 追加窗口 section（含 block/blome/light），`putInt("Y")` 存储。read 端 `@Inject RETURN` 补读 `getInt("Y")` section 放入 allSections + buildWindow。Overworld 透明（窗口在光照范围内，追加 0）。
+
 ### 不会修
 
 - `ChunkAccess` 构造器 warning "Could not set level chunk sections, array length is 1 instead of 24"：已在 `ChunkAccessMixin` 中 `@Redirect` 吞噬。无害。
