@@ -5,6 +5,8 @@ import net.minecraft.util.SimpleBitStorage;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.Heightmap;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Mutable;
@@ -16,6 +18,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Heightmap.class)
 public class HeightmapMixin {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger("inf_farlands.HeightmapRedirect");
 
     @Shadow @Final @Mutable
     private BitStorage data;
@@ -40,6 +44,11 @@ public class HeightmapMixin {
 
     @Redirect(method = "update", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/chunk/ChunkAccess;getMinBuildHeight()I"))
     private int capUpdateLoop(ChunkAccess chunk) {
-        return Math.max(chunk.getMinBuildHeight(), chunk.getMinSection() * 16);
+        int vanillaMin = chunk.getMinBuildHeight();
+        int minSection = chunk.getMinSection();
+        int cap = Math.max(vanillaMin, minSection * 16);
+        LOGGER.info("capUpdateLoop: vanillaMin={}, minSection={}, cap={}, chunkClass={}",
+                vanillaMin, minSection, cap, chunk.getClass().getSimpleName());
+        return cap;
     }
 }
