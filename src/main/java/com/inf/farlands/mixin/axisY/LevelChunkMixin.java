@@ -77,7 +77,7 @@ public abstract class LevelChunkMixin {
         int x = pos.getX(), y = pos.getY(), z = pos.getZ();
         try {
             ChunkAccess ca = (ChunkAccess) (Object) this;
-            LevelChunkSection s = ca.getSection(getLevelHeightAccessor(ca).getSectionIndex(y));
+            LevelChunkSection s = ca.getSection(((LevelHeightAccessor) (Object) this).getSectionIndex(y));
             if (s != null && !s.hasOnlyAir()) {
                 return s.getBlockState(x & 15, y & 15, z & 15);
             }
@@ -94,7 +94,7 @@ public abstract class LevelChunkMixin {
     public FluidState getFluidState(int x, int y, int z) {
         try {
             ChunkAccess ca = (ChunkAccess) (Object) this;
-            LevelChunkSection s = ca.getSection(getLevelHeightAccessor(ca).getSectionIndex(y));
+            LevelChunkSection s = ca.getSection(((LevelHeightAccessor) (Object) this).getSectionIndex(y));
             if (s != null && !s.hasOnlyAir()) {
                 return s.getFluidState(x & 15, y & 15, z & 15);
             }
