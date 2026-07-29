@@ -1,9 +1,19 @@
 package com.inf.farlands;
 
+import java.lang.reflect.Method;
+import java.util.BitSet;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
 import net.minecraft.world.level.Level;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
@@ -37,6 +47,18 @@ public class InfFarlands {
         return tickCounter;
     }
 
+    private static final Method M_BUILD_WINDOW;
+    static {
+        try {
+            M_BUILD_WINDOW = ChunkAccess.class.getDeclaredMethod("buildWindow", int.class, int.class);
+            M_BUILD_WINDOW.setAccessible(true);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private final Map<ServerPlayer, Integer> lastSectionY = new ConcurrentHashMap<>();
+
     public InfFarlands(IEventBus modBus, ModContainer container) {
         modBus.addListener(this::registerPayloads);
         container.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
@@ -48,6 +70,32 @@ public class InfFarlands {
     private void onServerTick(ServerTickEvent.Post event) {
         if (++tickCounter % TRIM_INTERVAL == 0)
             HashUtil.trimLookups(tickCounter);
+        ServerLevel level = event.getServer().overworld();
+        if (level == null)
+            return;
+        for (ServerPlayer player : level.players()) {
+            int sectionY = player.getBlockY() / 16;
+            Integer last = lastSectionY.put(player, sectionY);
+            if (last != null && last.intValue() != sectionY) {
+                int minY = sectionY - 8;
+                int maxY = sectionY + 8;
+                int viewDist = event.getServer().getPlayerList().getViewDistance();
+                ChunkPos center = player.chunkPosition();
+                for (int dx = -viewDist; dx <= viewDist; dx++) {
+                    for (int dz = -viewDist; dz <= viewDist; dz++) {
+                        LevelChunk chunk = level.getChunkSource().getChunkNow(center.x + dx, center.z + dz);
+                        if (chunk != null) {
+                            try {
+                                M_BUILD_WINDOW.invoke(chunk, minY, maxY);
+                            } catch (Exception e) {
+                                LOGGER.error("Failed to rebuild window for chunk {}", chunk.getPos(), e);
+                            }
+                            player.connection.send(new ClientboundLevelChunkWithLightPacket(chunk, level.getLightEngine(), new BitSet(), new BitSet()));
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private void onOverworldLoad(LevelEvent.Load event) {
