@@ -86,7 +86,9 @@
     "worldOverflowFix.VoxelShapeMixin",
     "worldOverflowFix.WorldGenRegionMixin",
 
-    "FlowingFluidMixin"
+    "FlowingFluidMixin",
+
+    "axisYOverflowFix.TheEndGatewayBlockEntityMixin"
   ],
   "injectors": {
     "defaultRequire": 1
