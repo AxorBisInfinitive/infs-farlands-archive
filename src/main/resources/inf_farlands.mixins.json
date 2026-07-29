@@ -88,6 +88,7 @@
 
     "FlowingFluidMixin",
 
+    "axisYOverflowFix.ChunkHolderMixin",
     "axisYOverflowFix.DimensionTypeMixin",
     "axisYOverflowFix.HeightmapMixin",
     "axisYOverflowFix.TheEndGatewayBlockEntityMixin",
