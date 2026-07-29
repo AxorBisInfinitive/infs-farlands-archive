@@ -285,12 +285,6 @@ public abstract class ChunkAccessMixin {
 
     @Overwrite
     public boolean isSectionEmpty(int y) {
-        // For sections outside vanilla range [-4, 20], never report as empty.
-        // RenderRegionCache.createRegion short-circuits to null for empty sections,
-        // which leaves stale VertexBuffer data (ghost blocks) when a section
-        // becomes all-air at extreme Y. Returning false forces a proper recompile
-        // that produces empty vertex data, replacing the old buffers correctly.
-        if (y < -4 || y > 20) return false;
         LevelChunkSection s = this.getSection(_indexFromY(y));
         return s == null || s.hasOnlyAir();
     }
