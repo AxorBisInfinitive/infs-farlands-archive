@@ -1,0 +1,48 @@
+package com.inf.farlands.mixin.axisYOverflowFix;
+
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
+
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import java.lang.reflect.Method;
+
+@Mixin(ClientLevel.class)
+public class ClientLevelMixin {
+
+    private static final Method M_BUILD_WINDOW;
+
+    static {
+        try {
+            M_BUILD_WINDOW = LevelChunk.class.getDeclaredMethod("buildWindow", int.class, int.class);
+            M_BUILD_WINDOW.setAccessible(true);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    @Inject(method = "setServerVerifiedBlockState", at = @At("HEAD"))
+    private void ensureWindowExpanded(BlockPos pos, BlockState state, int flags, CallbackInfo ci) {
+        ClientLevel self = (ClientLevel)(Object)this;
+        int cx = SectionPos.blockToSectionCoord(pos.getX());
+        int cz = SectionPos.blockToSectionCoord(pos.getZ());
+        LevelChunk chunk = self.getChunkSource().getChunk(cx, cz, ChunkStatus.FULL, false);
+        if (chunk == null) return;
+        int sectionY = pos.getY() >> 4;
+        if (sectionY < chunk.getMinSection() || sectionY >= chunk.getMaxSection()) {
+            try {
+                M_BUILD_WINDOW.invoke(chunk, Math.min(sectionY, chunk.getMinSection()),
+                        Math.max(sectionY, chunk.getMaxSection() - 1));
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        }
+    }
+}
