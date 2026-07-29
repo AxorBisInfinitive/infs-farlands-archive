@@ -1,5 +1,6 @@
 package com.inf.farlands.mixin.axisYOverflowFix;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -29,14 +30,10 @@ public class ClientLevelSetBlockMixin {
         }
     }
 
-    @Unique
-    private BlockState farlands$oldStateBeforeSetBlock;
-
     @Inject(method = "setBlock", at = @At("HEAD"))
-    private void expandWindowAndCaptureOldState(BlockPos pos, BlockState state, int flags, int recursionLeft,
+    private void expandWindow(BlockPos pos, BlockState state, int flags, int recursionLeft,
             CallbackInfoReturnable<Boolean> cir) {
         net.minecraft.client.multiplayer.ClientLevel self = (net.minecraft.client.multiplayer.ClientLevel) (Object) this;
-        this.farlands$oldStateBeforeSetBlock = self.getBlockState(pos);
         LevelChunk chunk = self.getChunkSource().getChunk(pos.getX() >> 4, pos.getZ() >> 4, ChunkStatus.FULL, false);
         if (chunk == null) return;
         int sectionY = pos.getY() >> 4;
@@ -57,19 +54,14 @@ public class ClientLevelSetBlockMixin {
     }
 
     @Inject(method = "setBlock", at = @At("RETURN"))
-    private void forceBlockStateAndDirty(BlockPos pos, BlockState state, int flags, int recursionLeft,
+    private void forceBlockStateAndNukeRender(BlockPos pos, BlockState state, int flags, int recursionLeft,
             CallbackInfoReturnable<Boolean> cir) {
         if (Boolean.FALSE.equals(cir.getReturnValue())) {
-            // LevelChunk.setBlockState returned null (section all-air optimization),
-            // which means the block state was NOT actually changed. Force it.
             net.minecraft.client.multiplayer.ClientLevel self = (net.minecraft.client.multiplayer.ClientLevel) (Object) this;
             LevelChunk chunk = self.getChunkAt(pos);
             LevelChunkSection section = chunk.getSection(chunk.getSectionIndex(pos.getY()));
             section.setBlockState(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15, state, false);
-            BlockState oldState = this.farlands$oldStateBeforeSetBlock;
-            if (oldState != null && oldState != state) {
-                self.setBlocksDirty(pos, oldState, state);
-            }
+            Minecraft.getInstance().levelRenderer.allChanged();
         }
     }
 }
