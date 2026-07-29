@@ -203,7 +203,13 @@ public abstract class ChunkAccessMixin {
     @Overwrite
     public int getHeight() {
         if ((Object) this instanceof net.minecraft.world.level.chunk.LevelChunk) {
-            return ((LevelHeightAccessor) (Object) this).getSectionsCount() << 4;
+            int minSy = this.windowMinY;
+            int maxSy = this.windowMinY + this.windowSections.length;
+            for (int sy : this.allSections.keySet()) {
+                if (sy < minSy) minSy = sy;
+                if (sy > maxSy) maxSy = sy;
+            }
+            return (maxSy - minSy) << 4;
         }
         return this.levelHeightAccessor.getHeight();
     }
@@ -221,6 +227,12 @@ public abstract class ChunkAccessMixin {
         if (s == null) {
             s = new LevelChunkSection(this.biomeRegistry);
             this.allSections.put(sy, s);
+            // auto-expand window to cover new section
+            if (sy < this.windowMinY || sy > this.windowMinY + Math.max(0, this.windowSections.length - 1)) {
+                int newMin = Math.min(sy, this.windowMinY);
+                int newMax = Math.max(sy, this.windowMinY + Math.max(0, this.windowSections.length - 1));
+                buildWindow(newMin, newMax);
+            }
         }
         try {
             LevelChunkSection[] arr = (LevelChunkSection[]) F_SECTIONS.get(this);
