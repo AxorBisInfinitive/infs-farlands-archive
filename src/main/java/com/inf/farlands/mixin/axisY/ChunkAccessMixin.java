@@ -174,7 +174,8 @@ public abstract class ChunkAccessMixin {
         }
         int count = sectionYMax - sectionYMin + 1;
         this.windowMinY = sectionYMin;
-        LevelChunkSection[] win = new LevelChunkSection[count];
+        this.windowSections = new LevelChunkSection[count];
+        LevelChunkSection[] win = this.windowSections;
         for (int sy = sectionYMin; sy <= sectionYMax; sy++) {
             int idx = _indexFromY(sy);
             LevelChunkSection s = this.getSection(idx);
@@ -204,12 +205,12 @@ public abstract class ChunkAccessMixin {
     public int getHeight() {
         if ((Object) this instanceof net.minecraft.world.level.chunk.LevelChunk) {
             int minSy = this.windowMinY;
-            int maxSy = this.windowMinY + this.windowSections.length;
+            int maxSy = this.windowMinY + Math.max(0, this.windowSections.length - 1);
             for (int sy : this.allSections.keySet()) {
                 if (sy < minSy) minSy = sy;
                 if (sy > maxSy) maxSy = sy;
             }
-            return (maxSy - minSy) << 4;
+            return (maxSy - minSy + 1) << 4;
         }
         return this.levelHeightAccessor.getHeight();
     }
