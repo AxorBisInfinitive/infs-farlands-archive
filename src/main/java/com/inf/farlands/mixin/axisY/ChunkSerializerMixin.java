@@ -35,7 +35,10 @@ public class ChunkSerializerMixin {
         try {
             LevelHeightAccessor lha = (LevelHeightAccessor) F_LHA.get(chunk);
             Map<Integer, LevelChunkSection> all = (Map<Integer, LevelChunkSection>) F_ALL_SECTIONS.get(chunk);
-            int min = chunk.getMinSection(), max = chunk.getMaxSection();
+            int cMin = chunk.getMinSection(), cMax = chunk.getMaxSection();
+            int lMin = lha.getMinSection(), lMax = lha.getMaxSection();
+            int min = Math.min(cMin, lMin);
+            int max = Math.max(cMax, lMax);
             LevelChunkSection[] arr = new LevelChunkSection[max - min];
             for (int i = min; i < max; i++) {
                 LevelChunkSection s = all.get(i);
