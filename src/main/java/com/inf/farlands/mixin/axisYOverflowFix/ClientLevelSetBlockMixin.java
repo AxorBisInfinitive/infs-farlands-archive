@@ -7,6 +7,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -27,10 +28,14 @@ public class ClientLevelSetBlockMixin {
         }
     }
 
+    @Unique
+    private BlockState farlands$oldStateBeforeSetBlock;
+
     @Inject(method = "setBlock", at = @At("HEAD"))
-    private void ensureWindowExpanded(BlockPos pos, BlockState state, int flags, int recursionLeft,
+    private void expandWindowAndCaptureOldState(BlockPos pos, BlockState state, int flags, int recursionLeft,
             CallbackInfoReturnable<Boolean> cir) {
         net.minecraft.client.multiplayer.ClientLevel self = (net.minecraft.client.multiplayer.ClientLevel) (Object) this;
+        this.farlands$oldStateBeforeSetBlock = self.getBlockState(pos);
         LevelChunk chunk = self.getChunkSource().getChunk(pos.getX() >> 4, pos.getZ() >> 4, ChunkStatus.FULL, false);
         if (chunk == null) return;
         int sectionY = pos.getY() >> 4;
@@ -53,14 +58,10 @@ public class ClientLevelSetBlockMixin {
     @Inject(method = "setBlock", at = @At("RETURN"))
     private void forceDirtyWhenOptimizedAway(BlockPos pos, BlockState state, int flags, int recursionLeft,
             CallbackInfoReturnable<Boolean> cir) {
-        // LevelChunk.setBlockState returns null (and Level.setBlock returns false)
-        // when a section becomes all air and the new state is also air — an optimization
-        // that skips markAndNotifyBlock. At extreme Y there are no neighbor updates to
-        // compensate, so we must force the render dirty ourselves.
         if (Boolean.FALSE.equals(cir.getReturnValue())) {
-            net.minecraft.client.multiplayer.ClientLevel self = (net.minecraft.client.multiplayer.ClientLevel) (Object) this;
-            BlockState oldState = self.getBlockState(pos);
-            if (oldState != state) {
+            BlockState oldState = this.farlands$oldStateBeforeSetBlock;
+            if (oldState != null && oldState != state) {
+                net.minecraft.client.multiplayer.ClientLevel self = (net.minecraft.client.multiplayer.ClientLevel) (Object) this;
                 self.setBlocksDirty(pos, oldState, state);
             }
         }
