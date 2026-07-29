@@ -17,17 +17,10 @@ public abstract class ClientPacketListenerMixin {
     @Shadow
     private net.minecraft.client.multiplayer.ClientLevel level;
 
-    @Shadow
-    private net.minecraft.client.Minecraft minecraft;
-
     /**
      * Fix: use chunk.getSectionYFromSectionIndex(i) instead of
      * level.getSectionYFromSectionIndex(i). The level method returns
      * i + getMinSection() which ignores axisY window offset.
-     *
-     * Also: use setSectionDirty (single section) instead of
-     * setSectionDirtyWithNeighbors (27 sections). Y repacketing
-     * doesn't change section data — neighbors don't need recompile.
      */
     @SuppressWarnings("null")
     @Overwrite
@@ -40,7 +33,7 @@ public abstract class ClientPacketListenerMixin {
             LevelChunkSection section = sections[i];
             int sectionY = chunk.getSectionYFromSectionIndex(i);
             lightEngine.updateSectionStatus(SectionPos.of(chunkPos, sectionY), section.hasOnlyAir());
-            this.minecraft.levelRenderer.setSectionDirty(x, sectionY, z);
+            this.level.setSectionDirtyWithNeighbors(x, sectionY, z);
         }
     }
 }
