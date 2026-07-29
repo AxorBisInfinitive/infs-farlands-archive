@@ -130,8 +130,9 @@ public abstract class ChunkAccessMixin {
     // ---------------- move sections to allSections ----------------
 
     @Inject(method = "<init>(Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/world/level/chunk/UpgradeData;Lnet/minecraft/world/level/LevelHeightAccessor;Lnet/minecraft/core/Registry;J[Lnet/minecraft/world/level/chunk/LevelChunkSection;Lnet/minecraft/world/level/levelgen/blending/BlendingData;)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/LevelHeightAccessor;getSectionsCount()I"))
-    private void initWindowEarly(CallbackInfo ci) {
+    private void initWindowEarly(ChunkPos chunkPos, UpgradeData upgradeData, LevelHeightAccessor lha, Registry<Biome> biomes, long inhabitedTime, LevelChunkSection[] sectionsParam, BlendingData blendingData, CallbackInfo ci) {
         if (!((Object) this instanceof net.minecraft.world.level.chunk.ProtoChunk)) {
+            this.biomeRegistry = biomes;
             this.windowMinY = -4;
             buildWindow(-4, -4);
         }
