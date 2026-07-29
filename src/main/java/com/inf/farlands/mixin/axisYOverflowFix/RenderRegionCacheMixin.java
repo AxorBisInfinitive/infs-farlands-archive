@@ -21,12 +21,12 @@ public class RenderRegionCacheMixin {
     private void forceRegionForEmpty(Level level, SectionPos sectionPos, boolean nullForEmpty,
             CallbackInfoReturnable<Object> cir) {
         if (!nullForEmpty || Boolean.TRUE.equals(insideRedirect.get())) return;
+        if (sectionPos.y() >= -5 && sectionPos.y() <= 21) return; // skip vanilla
         insideRedirect.set(true);
         try {
             Object region = ((net.minecraft.client.renderer.chunk.RenderRegionCache) (Object) this)
                     .createRegion(level, sectionPos, false);
-            LOGGER.info("regionOverride: sectionY={} nullForEmpty=true redirected to false, region={}",
-                    sectionPos.y(), region != null ? "non-null" : "NULL");
+            LOGGER.info("regionOverride: sectionY={} region={}", sectionPos.y(), region != null ? "non-null" : "NULL");
             cir.setReturnValue(region);
         } finally {
             insideRedirect.set(false);
