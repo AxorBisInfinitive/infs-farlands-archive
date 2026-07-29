@@ -118,12 +118,13 @@ public class ChunkSerializerMixin {
             LevelLightEngine le = level.getChunkSource().getLightEngine();
             ChunkPos cpos = chunk.getPos();
 
+            Map<Integer, LevelChunkSection> all = (Map<Integer, LevelChunkSection>) F_ALL_SECTIONS.get(chunk);
             ListTag list = tag.getList("sections", 10);
-            for (int i = 0; i < secs.length; i++) {
-                int sy = chunk.getSectionYFromSectionIndex(i);
+            for (Map.Entry<Integer, LevelChunkSection> kv : all.entrySet()) {
+                int sy = kv.getKey();
                 if (sy >= lMin - 1 && sy <= lMax) continue;
 
-                LevelChunkSection s = secs[i];
+                LevelChunkSection s = kv.getValue();
                 DataLayer bl = le.getLayerListener(LightLayer.BLOCK).getDataLayerData(SectionPos.of(cpos, sy));
                 DataLayer sl = le.getLayerListener(LightLayer.SKY).getDataLayerData(SectionPos.of(cpos, sy));
                 boolean hasBlock = s != null && !s.hasOnlyAir();
