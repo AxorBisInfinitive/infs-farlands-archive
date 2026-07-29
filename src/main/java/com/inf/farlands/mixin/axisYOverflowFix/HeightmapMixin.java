@@ -13,6 +13,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Heightmap.class)
@@ -24,8 +25,9 @@ public class HeightmapMixin {
     @Shadow
     private ChunkAccess chunk;
 
+    // setHeight returns void → CallbackInfo
     @Inject(method = "setHeight", at = @At("HEAD"))
-    private void ensureCapacity(int x, int z, int value, CallbackInfoReturnable<?> ci) {
+    private void ensureCapacity(int x, int z, int value, CallbackInfo ci) {
         int minY = this.chunk.getMinBuildHeight();
         int stored = value - minY;
         int maxStored = (1 << this.data.getBits()) - 1;
@@ -39,7 +41,7 @@ public class HeightmapMixin {
         this.data = news;
     }
 
-    // ThreadLocal to pass the y coordinate from @Inject to @Redirect
+    // update returns boolean → CallbackInfoReturnable
     private static final ThreadLocal<Integer> currentUpdateY = new ThreadLocal<>();
 
     @Inject(method = "update", at = @At("HEAD"))
