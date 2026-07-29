@@ -73,16 +73,22 @@ public abstract class ViewAreaMixin {
             int oldBase = this.gridBaseSectionY;
             this.gridBaseSectionY = newBase;
 
-            // Chunk-packet setDirty uses gridBaseSectionY; may be OOB for
-            // entering rows (packet first, gridBase stale) or leave gaps at
-            // the leaving edge (section moved from slot j+delta to slot j,
-            // but setDirty only marked j+delta). Mark both edges.
+            // Like XZ: repositionCamera only changes origins, does not mark
+            // dirty. But unlike XZ, Y slot→sectionY mapping shifts linearly,
+            // so the chunk-packet setDirty (which reads gridBaseSectionY)
+            // may miss sections at both edges:
+            //   - entering row: OOB if packet ran before repositionCamera
+            //   - leaving row: packet marked old slot, new slot unmarked
+            // Overlapping rows are correctly handled by the chunk packet.
             int delta = oldBase - newBase;
             int absDelta = Math.abs(delta);
-            for (int kx = 0; kx < this.sectionGridSizeX; kx++) {
-                for (int kz = 0; kz < this.sectionGridSizeZ; kz++) {
-                    for (int ky = 0; ky < this.sectionGridSizeY; ky++) {
-                        this.sections[gridIndex(kx, ky, kz)].setDirty(false);
+            for (int d = 0; d < absDelta; d++) {
+                int kyEnter = delta > 0 ? this.sectionGridSizeY - 1 - d : d;
+                int kyLeave = delta > 0 ? d : this.sectionGridSizeY - 1 - d;
+                for (int kx = 0; kx < this.sectionGridSizeX; kx++) {
+                    for (int kz = 0; kz < this.sectionGridSizeZ; kz++) {
+                        this.sections[gridIndex(kx, kyEnter, kz)].setDirty(false);
+                        this.sections[gridIndex(kx, kyLeave, kz)].setDirty(false);
                     }
                 }
             }
