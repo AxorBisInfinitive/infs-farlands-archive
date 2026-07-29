@@ -3,9 +3,16 @@ package com.inf.farlands.mixin.axisY;
 import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ThreadedLevelLightEngine;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.LightChunk;
+import net.minecraft.world.level.chunk.LightChunkGetter;
+import net.minecraft.world.level.LevelHeightAccessor;
+import net.minecraft.world.level.lighting.LayerLightSectionStorage;
 import net.minecraft.world.level.lighting.LevelLightEngine;
+import net.minecraft.world.level.lighting.LightEngine;
 import java.util.Map.Entry;
 import java.util.Map;
 import java.lang.reflect.Field;
@@ -13,6 +20,7 @@ import net.minecraft.Util;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
+import org.spongepowered.asm.mixin.Shadow;
 
 import java.lang.reflect.Method;
 import java.util.concurrent.CompletableFuture;
@@ -23,12 +31,24 @@ import java.lang.Enum;
 @Mixin(ThreadedLevelLightEngine.class)
 public abstract class ThreadedLevelLightEngineMixin {
 
+    @Shadow
+    private LevelHeightAccessor levelHeightAccessor;
+
+    @Shadow
+    public abstract int getMinLightSection();
+
+    @Shadow
+    public abstract int getMaxLightSection();
+
     private static final Method M_ADD_TASK;
     private static final Object PRE_UPDATE;
     private static final Object POST_UPDATE;
     private static final Method M_SUPER_UPDATE_SECTION_STATUS;
     private static final Method M_SUPER_SET_LIGHT_ENABLED;
     private static final Method M_SUPER_RETAIN_DATA;
+    private static final Method M_SUPER_QUEUE_SECTION_DATA;
+    private static final Field F_CHUNK_SOURCE;
+    private static final Field F_ALL_SECTIONS;
     static {
         try {
             Class<?> taskTypeClass = Class.forName("net.minecraft.server.level.ThreadedLevelLightEngine$TaskType");
@@ -50,6 +70,13 @@ public abstract class ThreadedLevelLightEngineMixin {
             M_SUPER_RETAIN_DATA = LevelLightEngine.class
                     .getDeclaredMethod("retainData", ChunkPos.class, boolean.class);
             M_SUPER_RETAIN_DATA.setAccessible(true);
+            M_SUPER_QUEUE_SECTION_DATA = LevelLightEngine.class
+                    .getDeclaredMethod("queueSectionData", LightLayer.class, SectionPos.class, DataLayer.class);
+            M_SUPER_QUEUE_SECTION_DATA.setAccessible(true);
+            F_CHUNK_SOURCE = LightEngine.class.getDeclaredField("chunkSource");
+            F_CHUNK_SOURCE.setAccessible(true);
+            F_ALL_SECTIONS = ChunkAccess.class.getDeclaredField("allSections");
+            F_ALL_SECTIONS.setAccessible(true);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
@@ -59,21 +86,12 @@ public abstract class ThreadedLevelLightEngineMixin {
     public CompletableFuture<ChunkAccess> initializeLight(ChunkAccess chunk, boolean lightEnabled) {
         ChunkPos chunkpos = chunk.getPos();
         ThreadedLevelLightEngine self = (ThreadedLevelLightEngine) (Object) this;
-        Field lhaField;
-        try {
-            lhaField = LevelLightEngine.class.getDeclaredField("levelHeightAccessor");
-            lhaField.setAccessible(true);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
 
         try {
             M_ADD_TASK.invoke(self, chunkpos.x, chunkpos.z, PRE_UPDATE,
                     Util.name(() -> {
                         try {
-                            Field allSectionsField = ChunkAccess.class.getDeclaredField("allSections");
-                            allSectionsField.setAccessible(true);
-                            Map<Integer, LevelChunkSection> all = (Map<Integer, LevelChunkSection>) allSectionsField
+                            Map<Integer, LevelChunkSection> all = (Map<Integer, LevelChunkSection>) F_ALL_SECTIONS
                                     .get(chunk);
                             for (Entry<Integer, LevelChunkSection> e : all.entrySet()) {
                                 LevelChunkSection s = e.getValue();
@@ -110,5 +128,64 @@ public abstract class ThreadedLevelLightEngineMixin {
                 throw new RuntimeException(e);
             }
         });
+    }
+
+    @SuppressWarnings("unchecked")
+    @Overwrite
+    protected void updateChunkStatus(ChunkPos chunkPos) {
+        ThreadedLevelLightEngine self = (ThreadedLevelLightEngine) (Object) this;
+        try {
+            M_ADD_TASK.invoke(self, chunkPos.x, chunkPos.z, PRE_UPDATE,
+                    Util.name(() -> {
+                        try {
+                            M_SUPER_RETAIN_DATA.invoke(self, chunkPos, false);
+                            M_SUPER_SET_LIGHT_ENABLED.invoke(self, chunkPos, false);
+
+                            LightChunkGetter cs = (LightChunkGetter) F_CHUNK_SOURCE.get(self);
+                            LightChunk lc = cs.getChunkForLighting(chunkPos.x, chunkPos.z);
+                            if (lc instanceof ChunkAccess chunk) {
+                                LevelChunkSection[] secs = chunk.getSections();
+                                for (int i = 0; i < secs.length; i++) {
+                                    int sectionY = chunk.getSectionYFromSectionIndex(i);
+                                    M_SUPER_QUEUE_SECTION_DATA.invoke(self,
+                                            LightLayer.BLOCK,
+                                            SectionPos.of(chunkPos, sectionY),
+                                            null);
+                                    M_SUPER_QUEUE_SECTION_DATA.invoke(self,
+                                            LightLayer.SKY,
+                                            SectionPos.of(chunkPos, sectionY),
+                                            null);
+                                }
+                                for (int i = 0; i < secs.length; i++) {
+                                    int sectionY = chunk.getSectionYFromSectionIndex(i);
+                                    M_SUPER_UPDATE_SECTION_STATUS.invoke(self,
+                                            SectionPos.of(chunkPos, sectionY),
+                                            true);
+                                }
+                            } else {
+                                for (int i = this.getMinLightSection(); i < this.getMaxLightSection(); i++) {
+                                    M_SUPER_QUEUE_SECTION_DATA.invoke(self,
+                                            LightLayer.BLOCK,
+                                            SectionPos.of(chunkPos, i),
+                                            null);
+                                    M_SUPER_QUEUE_SECTION_DATA.invoke(self,
+                                            LightLayer.SKY,
+                                            SectionPos.of(chunkPos, i),
+                                            null);
+                                }
+                                for (int j = this.levelHeightAccessor.getMinSection();
+                                        j < this.levelHeightAccessor.getMaxSection(); j++) {
+                                    M_SUPER_UPDATE_SECTION_STATUS.invoke(self,
+                                            SectionPos.of(chunkPos, j),
+                                            true);
+                                }
+                            }
+                        } catch (Exception e) {
+                            throw new RuntimeException(e);
+                        }
+                    }, () -> "updateChunkStatus " + chunkPos + " true"));
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
     }
 }

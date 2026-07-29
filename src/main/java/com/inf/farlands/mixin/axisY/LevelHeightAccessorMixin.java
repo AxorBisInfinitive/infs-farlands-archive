@@ -2,6 +2,7 @@ package com.inf.farlands.mixin.axisY;
 
 import com.inf.farlands.LHAHelper;
 
+import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -12,6 +13,35 @@ import org.spongepowered.asm.mixin.Overwrite;
 
 @Mixin(LevelHeightAccessor.class)
 public interface LevelHeightAccessorMixin {
+
+    @Overwrite
+    default int getMinSection() {
+        if ((Object) this instanceof net.minecraft.world.level.chunk.ImposterProtoChunk ipc) {
+            try {
+                return LHAHelper.WINDOW_MIN_Y.getInt(ipc.getWrapped());
+            } catch (Exception ignored) {
+            }
+        }
+        if ((Object) this instanceof LevelChunk lc) {
+            try {
+                return LHAHelper.WINDOW_MIN_Y.getInt(lc);
+            } catch (Exception ignored) {
+            }
+        }
+        if ((Object) this instanceof ChunkAccess) {
+            LevelHeightAccessor self = (LevelHeightAccessor) (Object) this;
+            return SectionPos.blockToSectionCoord(self.getMinBuildHeight());
+        }
+        return -4;
+    }
+
+    @Overwrite
+    default int getMaxSection() {
+        if ((Object) this instanceof ChunkAccess ca) {
+            return ca.getMinSection() + ca.getSectionsCount();
+        }
+        return 20;
+    }
 
     @Overwrite
     default int getSectionsCount() {

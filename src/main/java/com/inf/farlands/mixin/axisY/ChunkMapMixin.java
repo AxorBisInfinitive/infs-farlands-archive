@@ -30,8 +30,8 @@ public class ChunkMapMixin {
     private static void onMarkChunkPendingToSend(ServerPlayer player, LevelChunk chunk, CallbackInfo ci) {
         try {
             int sectionY = player.getBlockY() / 16;
-            int minY = Math.max(chunk.getMinSection(), sectionY - 17);
-            int maxY = Math.min(chunk.getMaxSection() - 1, sectionY + 16);
+            int minY = sectionY - 17;
+            int maxY = sectionY + 16;
             M_BUILD_WINDOW.invoke(chunk, minY, maxY);
         } catch (Exception e) {
             throw new RuntimeException(e);
