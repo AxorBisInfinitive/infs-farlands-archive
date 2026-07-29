@@ -59,6 +59,7 @@
     "worldBorder.DimensionTypeMixin",
     "worldBorder.EntityMixin",
     "worldBorder.LevelMixin",
+    "worldBorder.LevelReaderMixin",
     "worldBorder.MinecraftServerMixin",
     "worldBorder.PlayerMixin",
     "worldBorder.ServerGamePacketListenerImplMixin",
