@@ -1,7 +1,6 @@
 package com.inf.farlands.mixin.axisY;
 
 import net.minecraft.util.BitStorage;
-import net.minecraft.util.SimpleBitStorage;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.lighting.ChunkSkyLightSources;
@@ -47,18 +46,9 @@ public class ChunkSkyLightSourcesMixin {
 
     @Overwrite
     private void set(int index, int value) {
-        int stored = value - this.minY;
+        long stored = (long)value - (long)this.minY;
         int maxStored = (1 << this.heightmap.getBits()) - 1;
-        if (stored >= 0 && stored <= maxStored) {
-            this.heightmap.set(index, stored);
-            return;
-        }
-        long span = (long)value - (long)this.minY + 256L;
-        int bits = 64 - Long.numberOfLeadingZeros(span - 1L);
-        if (bits < 1) bits = 1;
-        SimpleBitStorage news = new SimpleBitStorage(bits, 256);
-        for (int i = 0; i < 256; i++) news.set(i, this.heightmap.get(i));
-        this.heightmap = news;
-        this.heightmap.set(index, stored);
+        if (stored < 0 || stored > maxStored) return;
+        this.heightmap.set(index, (int)stored);
     }
 }
