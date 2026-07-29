@@ -1,8 +1,6 @@
 package com.inf.farlands.mixin.axisYOverflowFix;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -18,8 +16,6 @@ import java.lang.reflect.Method;
 @Mixin(net.minecraft.client.multiplayer.ClientLevel.class)
 public class ClientLevelSetBlockMixin {
 
-    private static final int VANILLA_MAX_SECTION = 20;
-    private static final int VANILLA_MIN_SECTION = -4;
     private static final Method M_BUILD_WINDOW;
 
     static {
@@ -51,16 +47,6 @@ public class ClientLevelSetBlockMixin {
             } catch (Exception e) {
                 throw new RuntimeException(e);
             }
-        }
-    }
-
-    @Inject(method = "setBlock", at = @At("RETURN"))
-    private void forceRecompileAtExtremeY(BlockPos pos, BlockState state, int flags, int recursionLeft,
-            CallbackInfoReturnable<Boolean> cir) {
-        int sectionY = SectionPos.blockToSectionCoord(pos.getY());
-        if (sectionY >= VANILLA_MIN_SECTION && sectionY <= VANILLA_MAX_SECTION) return;
-        if (flags == 11 && state.isAir() && Boolean.TRUE.equals(cir.getReturnValue())) {
-            Minecraft.getInstance().levelRenderer.allChanged();
         }
     }
 }
