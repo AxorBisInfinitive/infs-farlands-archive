@@ -20,7 +20,6 @@
 
     "render.LevelRendererMixin",
     "render.SectionOcclusionGraphMixin",
-    "render.ViewAreaMixin",
 
     "axisY.ChunkAccessMixin",
     "axisY.ChunkGeneratorMixin",

@@ -5,8 +5,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
 
-import com.inf.farlands.Config;
-
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -31,10 +29,8 @@ public class ChunkMapMixin {
     @Inject(method = "markChunkPendingToSend(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/level/chunk/LevelChunk;)V", at = @At("HEAD"))
     private static void onMarkChunkPendingToSend(ServerPlayer player, LevelChunk chunk, CallbackInfo ci) {
         try {
-            int sectionY = player.getBlockY() / 16;
-            int vd = Config.verticalRenderDistance;
-            int minY = sectionY - vd;
-            int maxY = sectionY + vd;
+            int minY = chunk.getMinSection();
+            int maxY = chunk.getMaxSection() - 1;
             M_BUILD_WINDOW.invoke(chunk, minY, maxY);
         } catch (Exception e) {
             throw new RuntimeException(e);
