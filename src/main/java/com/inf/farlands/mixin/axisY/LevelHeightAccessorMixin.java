@@ -99,4 +99,21 @@ public interface LevelHeightAccessorMixin {
         }
         return y < Config.worldGenMinY || y >= Config.worldGenMaxY;
     }
+
+    @Overwrite
+    default int getMaxBuildHeight() {
+        if ((Object) this instanceof ChunkAccess ca) {
+            LevelHeightAccessor self = (LevelHeightAccessor) (Object) this;
+            return self.getMinBuildHeight() + self.getHeight();
+        }
+        if (this.getClass().isAnonymousClass()) {
+            LevelHeightAccessor self = (LevelHeightAccessor) (Object) this;
+            return self.getMinBuildHeight() + self.getHeight();
+        }
+        if ((Object) this instanceof net.minecraft.world.level.Level lvl && lvl.isClientSide) {
+            return Config.worldGenMaxY;
+        }
+        LevelHeightAccessor self = (LevelHeightAccessor) (Object) this;
+        return self.getMinBuildHeight() + self.getHeight();
+    }
 }
