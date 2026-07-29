@@ -28,16 +28,17 @@ public class Config {
 
     private static final ModConfigSpec.IntValue WORLD_GEN_MAX_Y = BUILDER.comment(
             "Maximum absolute Y coordinate for world generation (terrain, features, structures).",
-            "Sections above this Y will not generate. Negative values clamp generation below.",
-            "Default 2147483647 (Integer.MAX_VALUE, effectively unlimited).",
+            "Sections above this Y will not generate.",
+            "Default 2147483632 (MAX_BLOCK, the last usable block coordinate before int overflow).",
             "This is NOT the world border — it only limits terrain generation height.")
-            .defineInRange("worldGenMaxY", Integer.MAX_VALUE, -Integer.MAX_VALUE, Integer.MAX_VALUE);
+            .defineInRange("worldGenMaxY", Constants.MAX_BLOCK, -Constants.MAX_BLOCK, Constants.MAX_BLOCK);
 
     private static final ModConfigSpec.IntValue WORLD_GEN_MIN_Y = BUILDER.comment(
             "Minimum absolute Y coordinate for world generation (terrain, features, structures).",
-            "Sections below this Y will not generate. Default -2147483647.",
+            "Sections below this Y will not generate.",
+            "Default -2147483632 (-MAX_BLOCK, the last usable block coordinate before int overflow).",
             "This is NOT the world border — it only limits terrain generation depth.")
-            .defineInRange("worldGenMinY", -Integer.MAX_VALUE, -Integer.MAX_VALUE, Integer.MAX_VALUE);
+            .defineInRange("worldGenMinY", -Constants.MAX_BLOCK, -Constants.MAX_BLOCK, Constants.MAX_BLOCK);
 
     static final ModConfigSpec SPEC = BUILDER.build();
 
@@ -45,8 +46,8 @@ public class Config {
     public static boolean disableFluidSpread = true;
     public static boolean betaTerrain = true;
     public static int verticalRenderDistance = 8;
-    public static int worldGenMaxY = Integer.MAX_VALUE;
-    public static int worldGenMinY = -Integer.MAX_VALUE;
+    public static int worldGenMaxY = Constants.MAX_BLOCK;
+    public static int worldGenMinY = -Constants.MAX_BLOCK;
 
     static void onLoad(final ModConfigEvent event) {
         borderAbsoluteMax = BORDER_ABSOLUTE_MAX.get();
