@@ -89,6 +89,7 @@
     "FlowingFluidMixin",
 
     "axisYOverflowFix.DimensionTypeMixin",
+    "axisYOverflowFix.HeightmapMixin",
     "axisYOverflowFix.TheEndGatewayBlockEntityMixin",
   ],
   "injectors": {
