@@ -4,8 +4,6 @@ import java.lang.reflect.Field;
 import java.util.Map;
 
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunkSection;
@@ -50,17 +48,6 @@ public class ChunkSerializerMixin {
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
-    }
-
-    /** Convert byte Y to int Y when adding section entries to the list. */
-    @Redirect(method = "write", at = @At(value = "INVOKE", target = "Lnet/minecraft/nbt/ListTag;add(Lnet/minecraft/nbt/Tag;)Z"))
-    private static boolean redirectSectionAdd(ListTag list, Tag entry) {
-        if (entry instanceof CompoundTag ct && ct.contains("Y", 1)) {
-            int sectionY = ct.getByte("Y");
-            ct.remove("Y");
-            ct.putInt("Y", sectionY);
-        }
-        return list.add(entry);
     }
 
     /** Read int Y first (new format), fallback to byte Y (old format). */
