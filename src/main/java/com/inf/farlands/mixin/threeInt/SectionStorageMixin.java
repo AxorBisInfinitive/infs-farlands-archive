@@ -93,26 +93,33 @@ public abstract class SectionStorageMixin {
             Dynamic<Tag> dynamic = this.simpleRegionStorage.upgradeChunkTag(dynamic1, version);
 
             CompoundTag sectionsTag = tag.getCompound("Sections");
-            for (String key : sectionsTag.getAllKeys()) {
-                int sectionY;
-                try {
-                    sectionY = Integer.parseInt(key);
-                } catch (NumberFormatException e) {
-                    continue;
+            if (sectionsTag.isEmpty()) {
+                for (int i = this.levelHeightAccessor.getMinSection();
+                        i < this.levelHeightAccessor.getMaxSection(); i++) {
+                    this.storage.put(SectionPos.asLong(chunkPos.x, i, chunkPos.z), Optional.empty());
                 }
-                long i1 = SectionPos.asLong(chunkPos.x, sectionY, chunkPos.z);
-                Optional optional = dynamic.get("Sections").get(key)
-                        .result()
-                        .flatMap(p -> this.codec.apply(() -> this.setDirty(i1))
-                                .parse((Dynamic) p)
-                                .resultOrPartial(msg -> LOGGER.error("{}", msg)));
-                this.storage.put(i1, optional);
-                optional.ifPresent(r -> {
-                    this.onSectionLoad(i1);
-                    if (needsUpgrade) {
-                        this.setDirty(i1);
+            } else {
+                for (String key : sectionsTag.getAllKeys()) {
+                    int sectionY;
+                    try {
+                        sectionY = Integer.parseInt(key);
+                    } catch (NumberFormatException e) {
+                        continue;
                     }
-                });
+                    long i1 = SectionPos.asLong(chunkPos.x, sectionY, chunkPos.z);
+                    Optional optional = dynamic.get("Sections").get(key)
+                            .result()
+                            .flatMap(p -> this.codec.apply(() -> this.setDirty(i1))
+                                    .parse((Dynamic) p)
+                                    .resultOrPartial(msg -> LOGGER.error("{}", msg)));
+                    this.storage.put(i1, optional);
+                    optional.ifPresent(r -> {
+                        this.onSectionLoad(i1);
+                        if (needsUpgrade) {
+                            this.setDirty(i1);
+                        }
+                    });
+                }
             }
         }
     }
