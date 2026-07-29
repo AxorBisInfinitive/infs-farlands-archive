@@ -14,6 +14,7 @@ import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.lighting.LevelLightEngine;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
@@ -80,6 +81,26 @@ public class InfFarlands {
                 int vd = Config.verticalRenderDistance;
                 int minY = sectionY - vd;
                 int maxY = sectionY + vd;
+                int oldSectionY = last.intValue();
+
+                // Only mark sections entering the window for light updates
+                LevelLightEngine lightEngine = level.getLightEngine();
+                int minLightSection = lightEngine.getMinLightSection();
+                BitSet mask = new BitSet();
+                if (sectionY > oldSectionY) {
+                    int enterStart = oldSectionY + vd + 1;
+                    int enterEnd = sectionY + vd;
+                    for (int sy = enterStart; sy <= enterEnd; sy++) {
+                        mask.set(sy - minLightSection);
+                    }
+                } else {
+                    int enterStart = sectionY - vd;
+                    int enterEnd = oldSectionY - vd - 1;
+                    for (int sy = enterStart; sy <= enterEnd; sy++) {
+                        mask.set(sy - minLightSection);
+                    }
+                }
+
                 int viewDist = event.getServer().getPlayerList().getViewDistance();
                 ChunkPos center = player.chunkPosition();
                 for (int dx = -viewDist; dx <= viewDist; dx++) {
@@ -91,9 +112,7 @@ public class InfFarlands {
                             } catch (Exception e) {
                                 LOGGER.error("Failed to rebuild window for chunk {}", chunk.getPos(), e);
                             }
-                            BitSet mask = new BitSet();
-                            mask.set(0, level.getSectionsCount() + 2);
-                            player.connection.send(new ClientboundLevelChunkWithLightPacket(chunk, level.getLightEngine(), mask, mask));
+                            player.connection.send(new ClientboundLevelChunkWithLightPacket(chunk, lightEngine, mask, mask));
                         }
                     }
                 }
