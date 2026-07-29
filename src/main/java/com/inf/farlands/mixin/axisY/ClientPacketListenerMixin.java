@@ -4,7 +4,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.SectionPos;
 import net.minecraft.network.protocol.game.ClientboundChunksBiomesPacket;
+import net.minecraft.network.protocol.game.ClientboundForgetLevelChunkPacket;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
@@ -57,6 +59,53 @@ public abstract class ClientPacketListenerMixin {
                 }
             }
         }
+    }
+
+    /**
+     * Fix: capture chunk section Ys before drop, then clean light
+     * data for actual sections instead of level min/max range.
+     * At ±2.14B chunk sections are at Y ~134M, not -4..19.
+     */
+    @SuppressWarnings("null")
+    @Overwrite
+    public void handleForgetLevelChunk(ClientboundForgetLevelChunkPacket packet) {
+        net.minecraft.network.protocol.PacketUtils.ensureRunningOnSameThread(packet, (ClientPacketListener)(Object)this, Minecraft.getInstance());
+        ChunkPos cpos = packet.pos();
+
+        int[] sectionYs = null;
+        ChunkAccess ca = this.level.getChunkSource().getChunk(cpos.x, cpos.z, ChunkStatus.FULL, false);
+        if (ca instanceof LevelChunk c) {
+            LevelChunkSection[] secs = c.getSections();
+            sectionYs = new int[secs.length];
+            for (int i = 0; i < secs.length; i++) {
+                sectionYs[i] = c.getSectionYFromSectionIndex(i);
+            }
+        }
+        final int[] ys = sectionYs;
+
+        this.level.getChunkSource().drop(cpos);
+
+        this.level.queueLightUpdate(() -> {
+            LevelLightEngine le = this.level.getLightEngine();
+            le.setLightEnabled(cpos, false);
+            if (ys != null) {
+                for (int sy : ys) {
+                    le.queueSectionData(LightLayer.BLOCK, SectionPos.of(cpos, sy), null);
+                    le.queueSectionData(LightLayer.SKY, SectionPos.of(cpos, sy), null);
+                }
+                for (int sy : ys) {
+                    le.updateSectionStatus(SectionPos.of(cpos, sy), true);
+                }
+            } else {
+                for (int i = le.getMinLightSection(); i < le.getMaxLightSection(); i++) {
+                    le.queueSectionData(LightLayer.BLOCK, SectionPos.of(cpos, i), null);
+                    le.queueSectionData(LightLayer.SKY, SectionPos.of(cpos, i), null);
+                }
+                for (int j = this.level.getMinSection(); j < this.level.getMaxSection(); j++) {
+                    le.updateSectionStatus(SectionPos.of(cpos, j), true);
+                }
+            }
+        });
     }
 
     /**
