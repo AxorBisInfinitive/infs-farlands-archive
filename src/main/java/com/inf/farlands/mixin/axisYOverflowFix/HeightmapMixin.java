@@ -66,7 +66,7 @@ public class HeightmapMixin {
             } else if (i - 1 == y) {
                 BlockPos.MutableBlockPos mpos = new BlockPos.MutableBlockPos();
                 int minBuild = this.chunk.getMinBuildHeight();
-                int searchFloor = Math.max(minBuild, this.chunk.getMinSection() * 16);
+                int searchFloor = Math.max(minBuild, y - 512);
                 for (int j = y - 1; j >= searchFloor; j--) {
                     mpos.set(x, j, z);
                     if (this.isOpaque.test(this.chunk.getBlockState(mpos))) {
