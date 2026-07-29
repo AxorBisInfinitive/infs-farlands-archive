@@ -70,10 +70,21 @@ public abstract class ViewAreaMixin {
         int newBase = clampGridBase(playerSectionY - halfGrid);
 
         if (this.gridBaseSectionY != newBase) {
+            int oldBase = this.gridBaseSectionY;
             this.gridBaseSectionY = newBase;
-            for (SectionRenderDispatcher.RenderSection section : this.sections) {
-                section.releaseBuffers();
-                section.setDirty(false);
+
+            // Chunk-packet setDirty uses gridBaseSectionY; may be OOB for
+            // entering rows (packet first, gridBase stale) or leave gaps at
+            // the leaving edge (section moved from slot j+delta to slot j,
+            // but setDirty only marked j+delta). Mark both edges.
+            int delta = oldBase - newBase;
+            int absDelta = Math.abs(delta);
+            for (int kx = 0; kx < this.sectionGridSizeX; kx++) {
+                for (int kz = 0; kz < this.sectionGridSizeZ; kz++) {
+                    for (int ky = 0; ky < this.sectionGridSizeY; ky++) {
+                        this.sections[gridIndex(kx, ky, kz)].setDirty(false);
+                    }
+                }
             }
         }
 
