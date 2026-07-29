@@ -1,5 +1,6 @@
 package com.inf.farlands.mixin.axisY;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.SectionPos;
 import net.minecraft.network.protocol.game.ClientboundChunksBiomesPacket;
@@ -20,9 +21,6 @@ public abstract class ClientPacketListenerMixin {
     @Shadow
     private net.minecraft.client.multiplayer.ClientLevel level;
 
-    @Shadow
-    private net.minecraft.client.Minecraft minecraft;
-
     /**
      * Fix: iterate each chunk's actual window sections instead of
      * level.getMinSection()..getMaxSection(). At ±2.14B the chunk's
@@ -31,7 +29,7 @@ public abstract class ClientPacketListenerMixin {
     @SuppressWarnings("null")
     @Overwrite
     public void handleChunksBiomes(ClientboundChunksBiomesPacket packet) {
-        net.minecraft.network.protocol.PacketUtils.ensureRunningOnSameThread(packet, (ClientPacketListener)(Object)this, this.minecraft);
+        net.minecraft.network.protocol.PacketUtils.ensureRunningOnSameThread(packet, (ClientPacketListener)(Object)this, Minecraft.getInstance());
 
         for (ClientboundChunksBiomesPacket.ChunkBiomeData data : packet.chunkBiomeData()) {
             this.level
@@ -52,7 +50,7 @@ public abstract class ClientPacketListenerMixin {
                         LevelChunkSection[] secs = c.getSections();
                         for (int k = 0; k < secs.length; k++) {
                             int sectionY = c.getSectionYFromSectionIndex(k);
-                            this.minecraft.levelRenderer.setSectionDirty(
+                            Minecraft.getInstance().levelRenderer.setSectionDirty(
                                 data.pos().x + i, sectionY, data.pos().z + j);
                         }
                     }
