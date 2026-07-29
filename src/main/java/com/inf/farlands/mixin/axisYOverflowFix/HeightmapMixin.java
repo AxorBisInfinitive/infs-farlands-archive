@@ -1,5 +1,7 @@
 package com.inf.farlands.mixin.axisYOverflowFix;
 
+import java.util.EnumSet;
+
 import net.minecraft.util.BitStorage;
 import net.minecraft.util.SimpleBitStorage;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -8,6 +10,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Mutable;
+import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -21,6 +24,19 @@ public class HeightmapMixin {
 
     @Shadow
     private ChunkAccess chunk;
+
+    @Overwrite
+    public void setRawData(ChunkAccess chunk, Heightmap.Types type, long[] data) {
+        long[] along = this.data.getRaw();
+        if (along.length == data.length) {
+            System.arraycopy(data, 0, along, 0, data.length);
+        } else {
+            primeHeightmaps(chunk, EnumSet.of(type));
+        }
+    }
+
+    @Shadow
+    private static native void primeHeightmaps(ChunkAccess chunk, EnumSet<Heightmap.Types> types);
 
     @Inject(method = "setHeight", at = @At("HEAD"))
     private void ensureCapacity(int x, int z, int value, CallbackInfo ci) {
