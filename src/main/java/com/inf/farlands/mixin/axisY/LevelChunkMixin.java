@@ -26,7 +26,10 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import org.slf4j.Logger;
 
 import java.lang.reflect.Field;
 import java.util.Map;
@@ -181,5 +184,9 @@ public abstract class LevelChunkMixin {
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
+    }
+
+    @Redirect(method = "setBlockEntity", at = @At(value = "INVOKE", target = "Lorg/slf4j/Logger;warn(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V"), require = 0)
+    private void swallowSetBlockEntityWarn(Logger logger, String msg, Object a, Object b, Object c) {
     }
 }
