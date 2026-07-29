@@ -33,6 +33,7 @@ public abstract class BlockLightEngineMixin {
     private static final Method M_ENQUEUE_INC;
     private static final Method M_GET_EMISSION;
     private static final Method M_ENQUEUE_DEC;
+    private static final Method M_SET_STORED_LEVEL;
 
     // -----------------------------------------
 
@@ -66,6 +67,8 @@ public abstract class BlockLightEngineMixin {
             Class<?> lls = LayerLightSectionStorage.class;
             M_STORING = lls.getDeclaredMethod("storingLightForSection", Long.TYPE);
             M_STORING.setAccessible(true);
+            M_SET_STORED_LEVEL = lls.getDeclaredMethod("setStoredLevel", Long.TYPE, Integer.TYPE);
+            M_SET_STORED_LEVEL.setAccessible(true);
         } catch (Exception error) {
             throw new RuntimeException(error);
         }
@@ -151,6 +154,14 @@ public abstract class BlockLightEngineMixin {
             throw new RuntimeException(e);
         }
     }
+
+    private void storageSetStoredLevel(long pos, int level) {
+        try {
+            M_SET_STORED_LEVEL.invoke(refStorage(), pos, level);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
     // -----------------------------------------
 
     @Shadow
@@ -211,7 +222,7 @@ public abstract class BlockLightEngineMixin {
                 continue;
             }
 
-            dataLayer.set(rx, ry, rz, LightLoss);
+            storageSetStoredLevel(key, LightLoss);
             if (LightLoss > 1) {
                 HashUtil.putBlock(key, new IntBlockPos(nx, ny, nz));
                 callEnqueueInc(key, LightEngine.QueueEntry.increaseSkipOneDirection(LightLoss,
@@ -261,7 +272,7 @@ public abstract class BlockLightEngineMixin {
             if (data <= entry - 1) {
                 BlockState state = callGetState(mutablePos.set(nx, ny, nz));
                 int emis = callGetEmission(HashUtil.hashPos((long) nx, (long) ny, (long) nz), state);
-                dataLayer.set(rx, ry, rz, 0);
+                storageSetStoredLevel(key, 0);
 
                 if (emis < data) {
                     callEnqueueDec(key,

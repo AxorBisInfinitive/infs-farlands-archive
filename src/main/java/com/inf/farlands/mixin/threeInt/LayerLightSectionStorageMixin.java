@@ -73,6 +73,7 @@ public abstract class LayerLightSectionStorageMixin {
         }
         dl.set(SectionPos.sectionRelative(pos.x), SectionPos.sectionRelative(pos.y), SectionPos.sectionRelative(pos.z),
                 lightLevel);
+        SectionPos.aroundAndAtBlockPos(levelPos, this.sectionsAffectedByLightUpdates::add);
     }
 
     @Overwrite
