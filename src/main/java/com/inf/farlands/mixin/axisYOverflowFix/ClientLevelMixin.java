@@ -32,6 +32,7 @@ public class ClientLevelMixin {
     @Inject(method = "setServerVerifiedBlockState", at = @At("HEAD"))
     private void ensureWindowExpanded(BlockPos pos, BlockState state, int flags, CallbackInfo ci) {
         ClientLevel self = (ClientLevel)(Object)this;
+        self.setBlocksDirty(pos, self.getBlockState(pos), state);
         int cx = SectionPos.blockToSectionCoord(pos.getX());
         int cz = SectionPos.blockToSectionCoord(pos.getZ());
         LevelChunk chunk = self.getChunkSource().getChunk(cx, cz, ChunkStatus.FULL, false);
