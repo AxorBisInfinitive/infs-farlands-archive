@@ -193,6 +193,14 @@ public abstract class ChunkAccessMixin {
     // ---------------- getSections / getSection ----------------
 
     @Overwrite
+    public int getHeight() {
+        if ((Object) this instanceof net.minecraft.world.level.chunk.LevelChunk) {
+            return Integer.MAX_VALUE - 1;
+        }
+        return this.levelHeightAccessor.getHeight();
+    }
+
+    @Overwrite
     public LevelChunkSection[] getSections() {
         return this.windowSections;
     }
