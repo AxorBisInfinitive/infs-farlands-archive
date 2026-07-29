@@ -1,7 +1,5 @@
 package com.inf.farlands.mixin.axisY;
 
-import com.inf.farlands.InfFarlands;
-
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkPacketData;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -52,8 +50,6 @@ public class ClientboundLevelChunkPacketDataMixin {
         return i;
     }
 
-    private static int logCount;
-
     @Overwrite
     public static void extractChunkData(FriendlyByteBuf buffer, LevelChunk chunk) {
         LevelChunkSection[] sections = chunk.getSections();
@@ -63,9 +59,6 @@ public class ClientboundLevelChunkPacketDataMixin {
             minY = F_WINDOW_MIN_Y.getInt(chunk);
         } catch (Exception e) {
             throw new RuntimeException(e);
-        }
-        if (logCount++ < 10) {
-            InfFarlands.LOGGER.info("extractChunkData count={} minY={} chunk={}", sections.length, minY, chunk.getPos());
         }
         for (int i = 0; i < sections.length; i++) {
             buffer.writeVarInt(minY + i);

@@ -1,7 +1,5 @@
 package com.inf.farlands.mixin.axisY;
 
-import com.inf.farlands.InfFarlands;
-
 import net.minecraft.CrashReport;
 import net.minecraft.CrashReportCategory;
 import net.minecraft.ReportedException;
