@@ -111,11 +111,14 @@ public class InfFarlands {
                         Math.abs(player.chunkPosition().z - chunk.getPos().z));
                 if (dist <= sl.getServer().getPlayerList().getViewDistance()) {
                     int sectionY = player.getBlockY() / 16;
+                    int minY = sectionY - 8;
+                    int maxY = sectionY + 8;
                     try {
-                        M_BUILD_WINDOW.invoke(chunk, sectionY - 8, sectionY + 8);
+                        M_BUILD_WINDOW.invoke(chunk, minY, maxY);
                     } catch (Exception e) {
                         LOGGER.error("Failed to build window for chunk {}", chunk.getPos(), e);
                     }
+                    player.connection.send(new ClientboundLevelChunkWithLightPacket(chunk, sl.getLightEngine(), null, null));
                     break;
                 }
             }
