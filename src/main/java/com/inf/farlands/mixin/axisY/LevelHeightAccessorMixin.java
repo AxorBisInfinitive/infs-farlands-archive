@@ -30,8 +30,10 @@ public interface LevelHeightAccessorMixin {
             try {
                 int wy = LHAHelper.WINDOW_MIN_Y.getInt(ca);
                 int result = wy + sectionIndex;
-                InfFarlands.LOGGER.info("getSectionYFromSectionIndex LevelChunk sectionIndex={} windowMinY={} result={} pos={}",
-                        sectionIndex, wy, result, ca.getPos());
+                if (LHAHelper.LOG_COUNT.getAndIncrement() < 20) {
+                    InfFarlands.LOGGER.info("getSectionYFromSectionIndex LevelChunk sectionIndex={} windowMinY={} result={} pos={}",
+                            sectionIndex, wy, result, ca.getPos());
+                }
                 return result;
             } catch (Exception ignored) {
             }

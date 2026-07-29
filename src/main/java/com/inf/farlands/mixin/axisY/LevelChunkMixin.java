@@ -135,8 +135,6 @@ public abstract class LevelChunkMixin {
                 }
             }
             M_BUILD_WINDOW.invoke(ca, minY, maxY);
-            InfFarlands.LOGGER.info("replaceWithPacketData client sectionCount={} minY={} maxY={} chunk={}",
-                    sectionCount, minY, maxY, ca.getPos());
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
