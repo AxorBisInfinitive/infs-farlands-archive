@@ -229,12 +229,14 @@ public abstract class SkyLightSectionStorageMixin {
         if (topZeroNode != currentLowestY(up) && secPos.y < topZeroNode) {
             long pos = SectionPos.offset(sectionPos, Direction.UP);
             DataLayer resDataLayer;
+            int maxUp = 512;
             while ((resDataLayer = callGetDLBool(pos, true)) == null) {
                 pos = SectionPos.offset(pos, Direction.UP);
+                if (--maxUp <= 0) return new DataLayer(15);
             }
             return repeatFirstLayer(resDataLayer);
         }
-        return callLightOnInSection(sectionPos) ? new DataLayer(15) : new DataLayer();
+        return callLightOnInSection(sectionPos) ? new DataLayer(15) : new DataLayer(15);
     }
 
     private static DataLayer repeatFirstLayer(DataLayer DataLayer) {

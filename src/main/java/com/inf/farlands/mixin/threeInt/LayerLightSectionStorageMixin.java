@@ -30,15 +30,18 @@ public abstract class LayerLightSectionStorageMixin {
     protected int getStoredLevel(long levelPos) {
         IntBlockPos pos = IntBlockPos.getBlockPos(levelPos);
         long secKey = SectionPos.blockToSection(levelPos);
-        DataLayer dl = HashUtil.callGetDataLayer(this, secKey, true);
-        if (dl == null) {
-            dl = new DataLayer();
-            updatingSectionData.setLayer(secKey, dl);
+        DataLayer dl = HashUtil.callGetDataLayer(this, secKey, false);
+        if (dl != null) {
+            return dl.get(
+                    SectionPos.sectionRelative(pos.x),
+                    SectionPos.sectionRelative(pos.y),
+                    SectionPos.sectionRelative(pos.z));
         }
-        return dl.get(
-                SectionPos.sectionRelative(pos.x),
-                SectionPos.sectionRelative(pos.y),
-                SectionPos.sectionRelative(pos.z));
+        int sectionY = SectionPos.y(secKey);
+        if ((Object) this instanceof net.minecraft.world.level.lighting.SkyLightSectionStorage && sectionY > 1000) {
+            return 15;
+        }
+        return 0;
     }
     // protected void setStoredLevel(long levelPos, int lightLevel) {
     // long i = SectionPos.blockToSection(levelPos);
