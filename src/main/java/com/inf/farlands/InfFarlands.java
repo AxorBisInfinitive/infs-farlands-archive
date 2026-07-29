@@ -105,6 +105,21 @@ public class InfFarlands {
     }
 
     private void onChunkLoad(ChunkEvent.Load event) {
+        if (event.getLevel() instanceof ServerLevel sl && event.getChunk() instanceof LevelChunk chunk) {
+            for (ServerPlayer player : sl.players()) {
+                int dist = Math.max(Math.abs(player.chunkPosition().x - chunk.getPos().x),
+                        Math.abs(player.chunkPosition().z - chunk.getPos().z));
+                if (dist <= sl.getServer().getPlayerList().getViewDistance()) {
+                    int sectionY = player.getBlockY() / 16;
+                    try {
+                        M_BUILD_WINDOW.invoke(chunk, sectionY - 8, sectionY + 8);
+                    } catch (Exception e) {
+                        LOGGER.error("Failed to build window for chunk {}", chunk.getPos(), e);
+                    }
+                    break;
+                }
+            }
+        }
     }
     // private void onClientTick(ClientTickEvent.Post event) {
     // if (++tickCounter % TRIM_INTERVAL == 0)
