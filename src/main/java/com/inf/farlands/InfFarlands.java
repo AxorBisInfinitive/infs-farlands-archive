@@ -118,7 +118,6 @@ public class InfFarlands {
                     } catch (Exception e) {
                         LOGGER.error("Failed to build window for chunk {}", chunk.getPos(), e);
                     }
-                    player.connection.send(new ClientboundLevelChunkWithLightPacket(chunk, sl.getLightEngine(), null, null));
                     break;
                 }
             }
