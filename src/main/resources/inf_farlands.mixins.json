@@ -90,6 +90,7 @@
 
     "axisYOverflowFix.ChunkHolderMixin",
     "axisYOverflowFix.ClientLevelMixin",
+    "axisYOverflowFix.ClientLevelSetBlockMixin",
     "axisYOverflowFix.DimensionTypeMixin",
     "axisYOverflowFix.HeightmapMixin",
     "axisYOverflowFix.MultiPlayerGameModeMixin",

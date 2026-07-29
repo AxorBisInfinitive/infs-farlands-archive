@@ -1,31 +1,20 @@
 package com.inf.farlands.mixin.axisYOverflowFix;
 
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.lang.reflect.Method;
 
-@Mixin(MultiPlayerGameMode.class)
-public class MultiPlayerGameModeMixin {
-
-    private static final Logger LOGGER = LoggerFactory.getLogger("inf_farlands.BreakWindow");
-
-    @Shadow @Final
-    private Minecraft minecraft;
+@Mixin(net.minecraft.client.multiplayer.ClientLevel.class)
+public class ClientLevelSetBlockMixin {
 
     private static final Method M_BUILD_WINDOW;
 
@@ -38,11 +27,10 @@ public class MultiPlayerGameModeMixin {
         }
     }
 
-    @Inject(method = "destroyBlock", at = @At("HEAD"))
-    private void ensureWindowExpandedForBreak(BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
-        ClientLevel level = this.minecraft.level;
-        if (level == null) return;
-        LevelChunk chunk = level.getChunkSource().getChunk(pos.getX() >> 4, pos.getZ() >> 4, ChunkStatus.FULL, false);
+    @Inject(method = "setBlock", at = @At("HEAD"))
+    private void ensureWindowExpandedForAnySetBlock(BlockPos pos, BlockState state, int flags, int recursionLeft, CallbackInfoReturnable<Boolean> cir) {
+        net.minecraft.client.multiplayer.ClientLevel self = (net.minecraft.client.multiplayer.ClientLevel)(Object)this;
+        LevelChunk chunk = self.getChunkSource().getChunk(pos.getX() >> 4, pos.getZ() >> 4, ChunkStatus.FULL, false);
         if (chunk == null) return;
         int sectionY = pos.getY() >> 4;
         if (sectionY < chunk.getMinSection() || sectionY >= chunk.getMaxSection()) {
@@ -53,8 +41,6 @@ public class MultiPlayerGameModeMixin {
                 winMin = sectionY - 8;
                 winMax = sectionY + 8;
             }
-            LOGGER.info("expand: sectionY={} oldMin={} oldMax={} newMin={} newMax={}",
-                    sectionY, chunk.getMinSection(), chunk.getMaxSection(), winMin, winMax);
             try {
                 M_BUILD_WINDOW.invoke(chunk, winMin, winMax);
             } catch (Exception e) {
