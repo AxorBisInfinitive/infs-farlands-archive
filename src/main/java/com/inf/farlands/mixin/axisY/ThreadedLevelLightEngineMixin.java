@@ -34,12 +34,6 @@ public abstract class ThreadedLevelLightEngineMixin {
     @Shadow
     private LevelHeightAccessor levelHeightAccessor;
 
-    @Shadow
-    public abstract int getMinLightSection();
-
-    @Shadow
-    public abstract int getMaxLightSection();
-
     private static final Method M_ADD_TASK;
     private static final Object PRE_UPDATE;
     private static final Object POST_UPDATE;
@@ -163,7 +157,8 @@ public abstract class ThreadedLevelLightEngineMixin {
                                             true);
                                 }
                             } else {
-                                for (int i = this.getMinLightSection(); i < this.getMaxLightSection(); i++) {
+                                LevelLightEngine lle = (LevelLightEngine) (Object) this;
+                                for (int i = lle.getMinLightSection(); i < lle.getMaxLightSection(); i++) {
                                     M_SUPER_QUEUE_SECTION_DATA.invoke(self,
                                             LightLayer.BLOCK,
                                             SectionPos.of(chunkPos, i),
