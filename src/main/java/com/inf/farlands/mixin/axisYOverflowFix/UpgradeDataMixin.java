@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 @Mixin(UpgradeData.class)
 public class UpgradeDataMixin {
 
-    @Redirect(method = "upgradeInside", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/LevelHeightAccessor;getMaxBuildHeight()I"))
+    @Redirect(method = "upgradeSides", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/LevelHeightAccessor;getMaxBuildHeight()I"))
     private int capMaxBuildHeight(LevelHeightAccessor level) {
         int maxBuild = level.getMaxBuildHeight();
         return Math.min(maxBuild, level.getMinBuildHeight() + 512);
