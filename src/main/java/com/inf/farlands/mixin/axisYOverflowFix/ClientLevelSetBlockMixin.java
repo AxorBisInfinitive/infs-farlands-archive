@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 
 import org.spongepowered.asm.mixin.Mixin;
@@ -56,12 +57,17 @@ public class ClientLevelSetBlockMixin {
     }
 
     @Inject(method = "setBlock", at = @At("RETURN"))
-    private void forceDirtyWhenOptimizedAway(BlockPos pos, BlockState state, int flags, int recursionLeft,
+    private void forceBlockStateAndDirty(BlockPos pos, BlockState state, int flags, int recursionLeft,
             CallbackInfoReturnable<Boolean> cir) {
         if (Boolean.FALSE.equals(cir.getReturnValue())) {
+            // LevelChunk.setBlockState returned null (section all-air optimization),
+            // which means the block state was NOT actually changed. Force it.
+            net.minecraft.client.multiplayer.ClientLevel self = (net.minecraft.client.multiplayer.ClientLevel) (Object) this;
+            LevelChunk chunk = self.getChunkAt(pos);
+            LevelChunkSection section = chunk.getSection(chunk.getSectionIndex(pos.getY()));
+            section.setBlockState(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15, state, false);
             BlockState oldState = this.farlands$oldStateBeforeSetBlock;
             if (oldState != null && oldState != state) {
-                net.minecraft.client.multiplayer.ClientLevel self = (net.minecraft.client.multiplayer.ClientLevel) (Object) this;
                 self.setBlocksDirty(pos, oldState, state);
             }
         }
