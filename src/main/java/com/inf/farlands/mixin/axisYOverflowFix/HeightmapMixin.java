@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Heightmap.class)
 public class HeightmapMixin {
@@ -25,7 +25,7 @@ public class HeightmapMixin {
     private ChunkAccess chunk;
 
     @Inject(method = "setHeight", at = @At("HEAD"))
-    private void ensureCapacity(int x, int z, int value, CallbackInfo ci) {
+    private void ensureCapacity(int x, int z, int value, CallbackInfoReturnable<?> ci) {
         int minY = this.chunk.getMinBuildHeight();
         int stored = value - minY;
         int maxStored = (1 << this.data.getBits()) - 1;
@@ -43,7 +43,7 @@ public class HeightmapMixin {
     private static final ThreadLocal<Integer> currentUpdateY = new ThreadLocal<>();
 
     @Inject(method = "update", at = @At("HEAD"))
-    private void captureUpdateY(int x, int y, int z, BlockState state, CallbackInfo ci) {
+    private void captureUpdateY(int x, int y, int z, BlockState state, CallbackInfoReturnable<?> ci) {
         currentUpdateY.set(y);
     }
 
@@ -53,10 +53,6 @@ public class HeightmapMixin {
         Integer yObj = currentUpdateY.get();
         int vanillaMin = chunk.getMinBuildHeight();
         if (yObj == null) return vanillaMin;
-        // Cap the downward search to 2048 blocks below the broken block.
-        // At extreme Y (~2.14B) this prevents 2.14B-iteration OOM.
-        // At normal Y (e.g. 70) this cap is below -64, so Math.max
-        // keeps vanillaMin, preserving vanilla behavior.
         int cap = yObj - 2048;
         return Math.max(vanillaMin, cap);
     }
