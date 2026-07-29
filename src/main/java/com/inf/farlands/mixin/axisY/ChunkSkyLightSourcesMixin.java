@@ -23,7 +23,7 @@ public class ChunkSkyLightSourcesMixin {
     }
 
     @Inject(method = "<init>(Lnet/minecraft/world/level/LevelHeightAccessor;)V", at = @At("HEAD"))
-    private void captureLevel(LevelHeightAccessor level, CallbackInfo ci) {
+    private static void captureLevel(LevelHeightAccessor level, CallbackInfo ci) {
         capturedLevel = level;
     }
 
