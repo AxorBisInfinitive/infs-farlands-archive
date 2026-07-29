@@ -203,7 +203,8 @@ public abstract class SkyLightSectionStorageMixin {
 
         long sec = sectionPos;
         int y = pos.y;
-        while (!callStoring(sec) && callHasBelow(y)) {
+        int limit = 512;
+        while (!callStoring(sec) && callHasBelow(y) && --limit > 0) {
             sec = SectionPos.offset(sec, Direction.DOWN);
             y--;
         }
