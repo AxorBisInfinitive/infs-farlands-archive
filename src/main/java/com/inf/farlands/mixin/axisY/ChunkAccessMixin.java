@@ -144,7 +144,7 @@ public abstract class ChunkAccessMixin {
             int fullCount = lha.getSectionsCount();
             for (int i = 0; i < sectionsParam.length && i < fullCount; i++) {
                 if (sectionsParam[i] != null) {
-                    this.allSections.put(_yFromIndex(i), sectionsParam[i]);
+                    this.allSections.put(lha.getSectionYFromSectionIndex(i), sectionsParam[i]);
                 }
             }
         }
@@ -152,7 +152,11 @@ public abstract class ChunkAccessMixin {
     }
 
     private void buildDefaultWindow() {
-        buildWindow(4, 4);
+        if ((Object) this instanceof net.minecraft.world.level.chunk.ProtoChunk) {
+            buildWindow(4, 4);
+        } else {
+            buildWindow(_minSection(), _minSection());
+        }
     }
 
     public void buildWindow(int sectionYMin, int sectionYMax) {
