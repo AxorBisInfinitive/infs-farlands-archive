@@ -78,13 +78,13 @@ public abstract class ChunkAccessMixin {
         return this.levelHeightAccessor;
     }
 
-    // helpers delegating to levelHeightAccessor (not directly on ChunkAccess)
+    // helpers using windowMinY instead of levelHeightAccessor
     private int _yFromIndex(int idx) {
-        return this.levelHeightAccessor.getSectionYFromSectionIndex(idx);
+        return this.windowMinY + idx;
     }
 
     private int _indexFromY(int y) {
-        return this.levelHeightAccessor.getSectionIndexFromSectionY(y);
+        return y - this.windowMinY;
     }
 
     private int _minSection() {
