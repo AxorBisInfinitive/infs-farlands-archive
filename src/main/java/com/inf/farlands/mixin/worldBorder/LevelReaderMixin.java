@@ -12,6 +12,11 @@ import org.spongepowered.asm.mixin.Overwrite;
 public interface LevelReaderMixin {
 
     @Overwrite
+    default int getMinBuildHeight() {
+        return Config.worldGenMinY;
+    }
+
+    @Overwrite
     default int getMaxLocalRawBrightness(BlockPos pos, int amount) {
         int max = Config.borderAbsoluteMax;
         return pos.getX() >= -max && pos.getZ() >= -max
