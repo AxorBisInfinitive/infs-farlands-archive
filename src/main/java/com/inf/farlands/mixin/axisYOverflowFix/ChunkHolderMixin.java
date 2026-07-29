@@ -5,7 +5,9 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.world.level.chunk.LevelChunk;
 
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Mutable;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 
@@ -15,7 +17,7 @@ import it.unimi.dsi.fastutil.shorts.ShortSet;
 @Mixin(ChunkHolder.class)
 public class ChunkHolderMixin {
 
-    @Shadow
+    @Shadow @Final @Mutable
     private ShortSet[] changedBlocksPerSection;
 
     @Shadow
@@ -29,12 +31,17 @@ public class ChunkHolderMixin {
         LevelChunk levelchunk = this.getTickingChunk();
         if (levelchunk != null) {
             int i = levelchunk.getSectionIndex(pos.getY());
-            if (i < 0 || i >= this.changedBlocksPerSection.length) return;
+            if (i < 0) return;
+            if (i >= this.changedBlocksPerSection.length) {
+                ShortSet[] expanded = new ShortSet[i + 1];
+                System.arraycopy(this.changedBlocksPerSection, 0, expanded, 0, this.changedBlocksPerSection.length);
+                this.changedBlocksPerSection = expanded;
+            }
             if (this.changedBlocksPerSection[i] == null) {
                 this.hasChangedSections = true;
                 this.changedBlocksPerSection[i] = new ShortOpenHashSet();
             }
-            this.changedBlocksPerSection[i].add((short) SectionPos.sectionRelativePos(pos));
+            this.changedBlocksPerSection[i].add(SectionPos.sectionRelativePos(pos));
         }
     }
 }
