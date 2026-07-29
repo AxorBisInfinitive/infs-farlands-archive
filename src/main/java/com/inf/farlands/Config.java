@@ -26,17 +26,34 @@ public class Config {
             "The loaded Y range is player section ± this value. Default 8 (17 sections, 272 blocks).")
             .defineInRange("verticalRenderDistance", 8, 1, 16);
 
+    private static final ModConfigSpec.IntValue WORLD_GEN_MAX_Y = BUILDER.comment(
+            "Maximum absolute Y coordinate for world generation (terrain, features, structures).",
+            "Sections above this Y will not generate. Negative values clamp generation below.",
+            "Default 2147483647 (Integer.MAX_VALUE, effectively unlimited).",
+            "This is NOT the world border — it only limits terrain generation height.")
+            .defineInRange("worldGenMaxY", Integer.MAX_VALUE, -Integer.MAX_VALUE, Integer.MAX_VALUE);
+
+    private static final ModConfigSpec.IntValue WORLD_GEN_MIN_Y = BUILDER.comment(
+            "Minimum absolute Y coordinate for world generation (terrain, features, structures).",
+            "Sections below this Y will not generate. Default -2147483647.",
+            "This is NOT the world border — it only limits terrain generation depth.")
+            .defineInRange("worldGenMinY", -Integer.MAX_VALUE, -Integer.MAX_VALUE, Integer.MAX_VALUE);
+
     static final ModConfigSpec SPEC = BUILDER.build();
 
     public static int borderAbsoluteMax = Integer.MAX_VALUE;
     public static boolean disableFluidSpread = true;
     public static boolean betaTerrain = true;
     public static int verticalRenderDistance = 8;
+    public static int worldGenMaxY = Integer.MAX_VALUE;
+    public static int worldGenMinY = -Integer.MAX_VALUE;
 
     static void onLoad(final ModConfigEvent event) {
         borderAbsoluteMax = BORDER_ABSOLUTE_MAX.get();
         disableFluidSpread = DISABLE_FLUID_SPREAD.get();
         betaTerrain = BETA_TERRAIN.get();
         verticalRenderDistance = VERTICAL_RENDER_DISTANCE.get();
+        worldGenMaxY = WORLD_GEN_MAX_Y.get();
+        worldGenMinY = WORLD_GEN_MIN_Y.get();
     }
 }
