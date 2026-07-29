@@ -8,6 +8,8 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -19,6 +21,8 @@ import java.lang.reflect.Method;
 
 @Mixin(MultiPlayerGameMode.class)
 public class MultiPlayerGameModeMixin {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger("inf_farlands.BreakWindow");
 
     @Shadow @Final
     private Minecraft minecraft;
@@ -50,6 +54,8 @@ public class MultiPlayerGameModeMixin {
                 winMin = sectionY - 8;
                 winMax = sectionY + 8;
             }
+            LOGGER.info("expand: sectionY={} oldMin={} oldMax={} newMin={} newMax={}",
+                    sectionY, chunk.getMinSection(), chunk.getMaxSection(), winMin, winMax);
             try {
                 M_BUILD_WINDOW.invoke(chunk, winMin, winMax);
             } catch (Exception e) {
