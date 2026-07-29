@@ -2,6 +2,7 @@ package com.inf.farlands.mixin.axisYOverflowFix;
 
 import net.minecraft.util.BitStorage;
 import net.minecraft.util.SimpleBitStorage;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.Heightmap;
 
@@ -38,18 +39,25 @@ public class HeightmapMixin {
         this.data = news;
     }
 
-    private static volatile long capCallCount;
-    private static volatile long capDivertCount;
+    // ThreadLocal to pass the y coordinate from @Inject to @Redirect
+    private static final ThreadLocal<Integer> currentUpdateY = new ThreadLocal<>();
 
-    @Redirect(method = "update", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/chunk/ChunkAccess;getMinBuildHeight()I"))
+    @Inject(method = "update", at = @At("HEAD"))
+    private void captureUpdateY(int x, int y, int z, BlockState state, CallbackInfo ci) {
+        currentUpdateY.set(y);
+    }
+
+    @Redirect(method = "update", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/level/chunk/ChunkAccess;getMinBuildHeight()I"))
     private int capUpdateLoop(ChunkAccess chunk) {
-        capCallCount++;
+        Integer yObj = currentUpdateY.get();
         int vanillaMin = chunk.getMinBuildHeight();
-        int minSection = chunk.getMinSection();
-        int cap = Math.max(vanillaMin, minSection * 16);
-        if (cap != vanillaMin) {
-            capDivertCount++;
-        }
-        return cap;
+        if (yObj == null) return vanillaMin;
+        // Cap the downward search to 2048 blocks below the broken block.
+        // At extreme Y (~2.14B) this prevents 2.14B-iteration OOM.
+        // At normal Y (e.g. 70) this cap is below -64, so Math.max
+        // keeps vanillaMin, preserving vanilla behavior.
+        int cap = yObj - 2048;
+        return Math.max(vanillaMin, cap);
     }
 }
