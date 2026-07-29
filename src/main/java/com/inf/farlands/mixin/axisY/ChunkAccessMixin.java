@@ -129,7 +129,7 @@ public abstract class ChunkAccessMixin {
 
     // ---------------- move sections to allSections ----------------
 
-    @Inject(method = "<init>(Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/world/level/chunk/UpgradeData;Lnet/minecraft/world/level/LevelHeightAccessor;Lnet/minecraft/core/Registry;J[Lnet/minecraft/world/level/chunk/LevelChunkSection;Lnet/minecraft/world/level/levelgen/blending/BlendingData;)V", at = @At("HEAD"))
+    @Inject(method = "<init>(Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/world/level/chunk/UpgradeData;Lnet/minecraft/world/level/LevelHeightAccessor;Lnet/minecraft/core/Registry;J[Lnet/minecraft/world/level/chunk/LevelChunkSection;Lnet/minecraft/world/level/levelgen/blending/BlendingData;)V", at = @At(value = "INVOKE", target = "Ljava/lang/Object;<init>()V"))
     private void initWindowEarly(CallbackInfo ci) {
         if (!((Object) this instanceof net.minecraft.world.level.chunk.ProtoChunk)) {
             this.windowMinY = -4;
