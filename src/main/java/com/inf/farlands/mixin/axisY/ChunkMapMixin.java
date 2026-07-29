@@ -32,17 +32,8 @@ public class ChunkMapMixin {
 
     @Inject(method = "markChunkPendingToSend(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/level/chunk/LevelChunk;)V", at = @At("HEAD"))
     private static void onMarkChunkPendingToSend(ServerPlayer player, LevelChunk chunk, CallbackInfo ci) {
-        try {
-            int sectionY = player.getBlockY() / 16;
-            int minY = sectionY - 8;
-            int maxY = sectionY + 8;
-            if (logCount++ < 10) {
-                InfFarlands.LOGGER.info("markChunkPendingToSend playerY={} sectionY={} window=[{},{}] chunk={}",
-                        player.getBlockY(), sectionY, minY, maxY, chunk.getPos());
-            }
-            M_BUILD_WINDOW.invoke(chunk, minY, maxY);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
+        if (logCount++ < 10) {
+            InfFarlands.LOGGER.info("markChunkPendingToSend playerY={} chunk={}", player.getBlockY(), chunk.getPos());
         }
     }
 }
