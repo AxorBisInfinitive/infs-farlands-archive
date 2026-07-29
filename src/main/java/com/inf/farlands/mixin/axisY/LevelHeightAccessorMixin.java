@@ -110,10 +110,6 @@ public interface LevelHeightAccessorMixin {
             LevelHeightAccessor self = (LevelHeightAccessor) (Object) this;
             return self.getMinBuildHeight() + self.getHeight();
         }
-        if ((Object) this instanceof net.minecraft.world.level.Level lvl && lvl.isClientSide) {
-            return Config.worldGenMaxY;
-        }
-        LevelHeightAccessor self = (LevelHeightAccessor) (Object) this;
-        return self.getMinBuildHeight() + self.getHeight();
+        return Config.worldGenMaxY;
     }
 }

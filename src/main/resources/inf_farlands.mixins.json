@@ -93,6 +93,7 @@
     "axisYOverflowFix.DimensionTypeMixin",
     "axisYOverflowFix.HeightmapMixin",
     "axisYOverflowFix.TheEndGatewayBlockEntityMixin",
+    "axisYOverflowFix.UpgradeDataMixin",
   ],
   "injectors": {
     "defaultRequire": 1
