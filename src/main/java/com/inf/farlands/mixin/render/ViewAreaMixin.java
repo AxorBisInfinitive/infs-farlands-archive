@@ -72,6 +72,7 @@ public abstract class ViewAreaMixin {
         if (this.gridBaseSectionY != newBase) {
             this.gridBaseSectionY = newBase;
             for (SectionRenderDispatcher.RenderSection section : this.sections) {
+                section.releaseBuffers();
                 section.setDirty(false);
             }
         }
