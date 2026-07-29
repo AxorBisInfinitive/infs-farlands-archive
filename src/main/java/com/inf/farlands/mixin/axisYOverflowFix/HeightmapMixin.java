@@ -36,7 +36,9 @@ public class HeightmapMixin {
     }
 
     @Shadow
-    private static native void primeHeightmaps(ChunkAccess chunk, EnumSet<Heightmap.Types> types);
+    private static void primeHeightmaps(ChunkAccess chunk, java.util.Set<Heightmap.Types> types) {
+        throw new AbstractMethodError();
+    }
 
     @Inject(method = "setHeight", at = @At("HEAD"))
     private void ensureCapacity(int x, int z, int value, CallbackInfo ci) {
