@@ -5,8 +5,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -17,7 +15,6 @@ import java.lang.reflect.Method;
 @Mixin(ChunkMap.class)
 public class ChunkMapMixin {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger("inf_farlands.ChunkMapWindow");
     private static final Method M_BUILD_WINDOW;
 
     static {
@@ -35,8 +32,6 @@ public class ChunkMapMixin {
             int sectionY = player.getBlockY() / 16;
             int minY = sectionY - 17;
             int maxY = sectionY + 16;
-            LOGGER.info("buildWindow playerSectionY={} window=[{},{}] chunkPos=({},{})",
-                    sectionY, minY, maxY, chunk.getPos().x, chunk.getPos().z);
             M_BUILD_WINDOW.invoke(chunk, minY, maxY);
         } catch (Exception e) {
             throw new RuntimeException(e);

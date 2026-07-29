@@ -92,6 +92,7 @@
     "axisYOverflowFix.ClientLevelMixin",
     "axisYOverflowFix.DimensionTypeMixin",
     "axisYOverflowFix.HeightmapMixin",
+    "axisYOverflowFix.MultiPlayerGameModeMixin",
     "axisYOverflowFix.ServerGamePacketListenerImplMixin",
     "axisYOverflowFix.TheEndGatewayBlockEntityMixin",
   ],
