@@ -6,7 +6,6 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
 import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 
@@ -34,9 +33,6 @@ public class ChunkHolderMixin {
     private ChunkHolder.PlayerProvider playerProvider;
 
     @Shadow
-    private ChunkPos pos;
-
-    @Shadow
     private LevelChunk getTickingChunk() { return null; }
 
     @Shadow
@@ -59,7 +55,7 @@ public class ChunkHolderMixin {
             }
             this.changedBlocksPerSection[i].add(SectionPos.sectionRelativePos(pos));
             BlockState state = levelchunk.getBlockState(pos);
-            List<ServerPlayer> players = this.playerProvider.getPlayers(this.pos, false);
+            List<ServerPlayer> players = this.playerProvider.getPlayers(levelchunk.getPos(), false);
             if (!players.isEmpty()) {
                 this.broadcast(players, new ClientboundBlockUpdatePacket(pos, state));
             }
