@@ -37,9 +37,15 @@ public class ClientLevelMixin {
         if (chunk == null) return;
         int sectionY = pos.getY() >> 4;
         if (sectionY < chunk.getMinSection() || sectionY >= chunk.getMaxSection()) {
+            int winMin = Math.min(sectionY, chunk.getMinSection());
+            int winMax = Math.max(sectionY, chunk.getMaxSection() - 1);
+            int range = winMax - winMin;
+            if (range > 128) {
+                winMin = sectionY - 8;
+                winMax = sectionY + 8;
+            }
             try {
-                M_BUILD_WINDOW.invoke(chunk, Math.min(sectionY, chunk.getMinSection()),
-                        Math.max(sectionY, chunk.getMaxSection() - 1));
+                M_BUILD_WINDOW.invoke(chunk, winMin, winMax);
             } catch (Exception e) {
                 throw new RuntimeException(e);
             }
