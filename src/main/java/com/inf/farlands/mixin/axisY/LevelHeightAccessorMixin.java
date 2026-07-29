@@ -108,4 +108,13 @@ public interface LevelHeightAccessorMixin {
         }
         return Config.worldGenMaxY;
     }
+
+    @Overwrite
+    default boolean isOutsideBuildHeight(int y) {
+        if ((Object) this instanceof ChunkAccess) {
+            LevelHeightAccessor self = (LevelHeightAccessor) (Object) this;
+            return y < self.getMinBuildHeight() || y >= self.getMaxBuildHeight();
+        }
+        return y < Config.worldGenMinY || y >= Config.worldGenMaxY;
+    }
 }
