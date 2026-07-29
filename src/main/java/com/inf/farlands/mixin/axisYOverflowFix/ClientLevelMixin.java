@@ -4,6 +4,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 
@@ -21,7 +22,7 @@ public class ClientLevelMixin {
 
     static {
         try {
-            M_BUILD_WINDOW = LevelChunk.class.getDeclaredMethod("buildWindow", int.class, int.class);
+            M_BUILD_WINDOW = ChunkAccess.class.getDeclaredMethod("buildWindow", int.class, int.class);
             M_BUILD_WINDOW.setAccessible(true);
         } catch (Exception e) {
             throw new RuntimeException(e);
