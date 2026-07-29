@@ -31,9 +31,6 @@ import java.lang.Enum;
 @Mixin(ThreadedLevelLightEngine.class)
 public abstract class ThreadedLevelLightEngineMixin {
 
-    @Shadow
-    private LevelHeightAccessor levelHeightAccessor;
-
     private static final Method M_ADD_TASK;
     private static final Object PRE_UPDATE;
     private static final Object POST_UPDATE;
@@ -43,6 +40,7 @@ public abstract class ThreadedLevelLightEngineMixin {
     private static final Method M_SUPER_QUEUE_SECTION_DATA;
     private static final Field F_CHUNK_SOURCE;
     private static final Field F_ALL_SECTIONS;
+    private static final Field F_LEVEL_HEIGHT_ACCESSOR;
     static {
         try {
             Class<?> taskTypeClass = Class.forName("net.minecraft.server.level.ThreadedLevelLightEngine$TaskType");
@@ -71,6 +69,8 @@ public abstract class ThreadedLevelLightEngineMixin {
             F_CHUNK_SOURCE.setAccessible(true);
             F_ALL_SECTIONS = ChunkAccess.class.getDeclaredField("allSections");
             F_ALL_SECTIONS.setAccessible(true);
+            F_LEVEL_HEIGHT_ACCESSOR = LevelLightEngine.class.getDeclaredField("levelHeightAccessor");
+            F_LEVEL_HEIGHT_ACCESSOR.setAccessible(true);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
@@ -168,8 +168,9 @@ public abstract class ThreadedLevelLightEngineMixin {
                                             SectionPos.of(chunkPos, i),
                                             null);
                                 }
-                                for (int j = this.levelHeightAccessor.getMinSection();
-                                        j < this.levelHeightAccessor.getMaxSection(); j++) {
+                                LevelHeightAccessor lhaFallback = (LevelHeightAccessor) F_LEVEL_HEIGHT_ACCESSOR.get(self);
+                                for (int j = lhaFallback.getMinSection();
+                                        j < lhaFallback.getMaxSection(); j++) {
                                     M_SUPER_UPDATE_SECTION_STATUS.invoke(self,
                                             SectionPos.of(chunkPos, j),
                                             true);
