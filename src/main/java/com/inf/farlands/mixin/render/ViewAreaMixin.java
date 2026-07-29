@@ -53,7 +53,10 @@ public abstract class ViewAreaMixin {
     @Overwrite
     public void repositionCamera(double viewEntityX, double viewEntityZ) {
         Entity camera = Minecraft.getInstance().getCameraEntity();
-        double viewEntityY = camera != null ? camera.getY() : 0.0;
+        Entity player = Minecraft.getInstance().player;
+        // Use player feet Y, not camera eye Y, to match server-side
+        // player.getBlockY() / 16 used in ChunkMapMixin / onServerTick
+        double viewEntityY = player != null ? (double) player.getBlockY() : camera != null ? camera.getY() : 0.0;
 
         int ix = Mth.ceil(viewEntityX);
         int iy = Mth.ceil(viewEntityY);
