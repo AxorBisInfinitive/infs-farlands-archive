@@ -174,8 +174,7 @@ public abstract class ChunkAccessMixin {
         }
         int count = sectionYMax - sectionYMin + 1;
         this.windowMinY = sectionYMin;
-        this.windowSections = new LevelChunkSection[count];
-        LevelChunkSection[] win = this.windowSections;
+        LevelChunkSection[] win = new LevelChunkSection[count];
         for (int sy = sectionYMin; sy <= sectionYMax; sy++) {
             int idx = _indexFromY(sy);
             LevelChunkSection s = this.getSection(idx);
@@ -194,28 +193,6 @@ public abstract class ChunkAccessMixin {
     // ---------------- getSections / getSection ----------------
 
     @Overwrite
-    public int getMinBuildHeight() {
-        if ((Object) this instanceof net.minecraft.world.level.chunk.LevelChunk) {
-            return _minSection() << 4;
-        }
-        return this.levelHeightAccessor.getMinBuildHeight();
-    }
-
-    @Overwrite
-    public int getHeight() {
-        if ((Object) this instanceof net.minecraft.world.level.chunk.LevelChunk) {
-            int minSy = this.windowMinY;
-            int maxSy = this.windowMinY + Math.max(0, this.windowSections.length - 1);
-            for (int sy : this.allSections.keySet()) {
-                if (sy < minSy) minSy = sy;
-                if (sy > maxSy) maxSy = sy;
-            }
-            return (maxSy - minSy + 1) << 4;
-        }
-        return this.levelHeightAccessor.getHeight();
-    }
-
-    @Overwrite
     public LevelChunkSection[] getSections() {
         return this.windowSections;
     }
@@ -228,12 +205,6 @@ public abstract class ChunkAccessMixin {
         if (s == null) {
             s = new LevelChunkSection(this.biomeRegistry);
             this.allSections.put(sy, s);
-            // auto-expand window to cover new section
-            if (sy < this.windowMinY || sy > this.windowMinY + Math.max(0, this.windowSections.length - 1)) {
-                int newMin = Math.min(sy, this.windowMinY);
-                int newMax = Math.max(sy, this.windowMinY + Math.max(0, this.windowSections.length - 1));
-                buildWindow(newMin, newMax);
-            }
         }
         try {
             LevelChunkSection[] arr = (LevelChunkSection[]) F_SECTIONS.get(this);
