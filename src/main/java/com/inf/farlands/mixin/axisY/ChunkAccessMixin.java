@@ -78,13 +78,19 @@ public abstract class ChunkAccessMixin {
         return this.levelHeightAccessor;
     }
 
-    // helpers using windowMinY instead of levelHeightAccessor
+    // helpers: LevelChunk uses windowMinY, ProtoChunk uses ServerLevel
     private int _yFromIndex(int idx) {
-        return this.windowMinY + idx;
+        if ((Object) this instanceof net.minecraft.world.level.chunk.LevelChunk) {
+            return this.windowMinY + idx;
+        }
+        return this.levelHeightAccessor.getSectionYFromSectionIndex(idx);
     }
 
     private int _indexFromY(int y) {
-        return y - this.windowMinY;
+        if ((Object) this instanceof net.minecraft.world.level.chunk.LevelChunk) {
+            return y - this.windowMinY;
+        }
+        return this.levelHeightAccessor.getSectionIndexFromSectionY(y);
     }
 
     private int _minSection() {
