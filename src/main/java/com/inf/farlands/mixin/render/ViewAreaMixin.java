@@ -16,6 +16,7 @@ import com.inf.farlands.Config;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 
 @Mixin(ViewArea.class)
 public abstract class ViewAreaMixin {
@@ -32,6 +33,9 @@ public abstract class ViewAreaMixin {
     protected Level level;
     @Shadow
     public SectionRenderDispatcher.RenderSection[] sections;
+
+    @Unique
+    private volatile int gridBaseSectionY = -4;
 
     // -- setViewDistance --------------------------------------------------
 
@@ -63,7 +67,7 @@ public abstract class ViewAreaMixin {
 
         int playerSectionY = Mth.floorDiv(iy, 16);
         int halfGrid = this.sectionGridSizeY / 2;
-        int gridBaseY = clampGridBase(playerSectionY - halfGrid);
+        this.gridBaseSectionY = clampGridBase(playerSectionY - halfGrid);
 
         for (int kx = 0; kx < this.sectionGridSizeX; kx++) {
             int originX = baseX + Math.floorMod(kx * 16 - baseX, spanX);
@@ -72,13 +76,12 @@ public abstract class ViewAreaMixin {
                 int originZ = baseZ + Math.floorMod(kz * 16 - baseZ, spanZ);
 
                 for (int ky = 0; ky < this.sectionGridSizeY; ky++) {
-                    int originY = (gridBaseY + ky) * 16;
+                    int originY = (this.gridBaseSectionY + ky) * 16;
 
                     SectionRenderDispatcher.RenderSection section = this.sections[gridIndex(kx, ky, kz)];
                     BlockPos origin = section.getOrigin();
                     if (originX != origin.getX() || originY != origin.getY() || originZ != origin.getZ()) {
                         section.setOrigin(originX, originY, originZ);
-                        section.setDirty(false);
                     }
                 }
             }
@@ -92,7 +95,7 @@ public abstract class ViewAreaMixin {
         int ix = Math.floorMod(sectionX, this.sectionGridSizeX);
         int iz = Math.floorMod(sectionZ, this.sectionGridSizeZ);
 
-        int j = sectionY - getGridBaseSectionY();
+        int j = sectionY - this.gridBaseSectionY;
         if (j < 0 || j >= this.sectionGridSizeY) {
             return;
         }
@@ -108,7 +111,7 @@ public abstract class ViewAreaMixin {
         int ix = Mth.positiveModulo(Mth.floorDiv(pos.getX(), 16), this.sectionGridSizeX);
         int iz = Mth.positiveModulo(Mth.floorDiv(pos.getZ(), 16), this.sectionGridSizeZ);
 
-        int j = SectionPos.blockToSectionCoord(pos.getY()) - getGridBaseSectionY();
+        int j = SectionPos.blockToSectionCoord(pos.getY()) - this.gridBaseSectionY;
         if (j < 0 || j >= this.sectionGridSizeY) {
             return null;
         }
@@ -117,16 +120,6 @@ public abstract class ViewAreaMixin {
     }
 
     // -- helpers ---------------------------------------------------------
-
-    private int getGridBaseSectionY() {
-        Entity camera = Minecraft.getInstance().getCameraEntity();
-        if (camera == null) {
-            return -4;
-        }
-        int playerSectionY = Mth.floorDiv(Mth.ceil(camera.getY()), 16);
-        int half = this.sectionGridSizeY / 2;
-        return clampGridBase(playerSectionY - half);
-    }
 
     private static int clampGridBase(int val) {
         int maxBase = Integer.MAX_VALUE / 16 - 17 + 1;   // 134_217_711
