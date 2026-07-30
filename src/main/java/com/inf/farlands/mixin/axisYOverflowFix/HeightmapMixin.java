@@ -12,6 +12,7 @@ import org.spongepowered.asm.mixin.Mutable;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -25,23 +26,26 @@ public class HeightmapMixin {
     @Shadow
     private ChunkAccess chunk;
 
-    @Inject(method = "setHeight", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "setHeight", at = @At("HEAD"))
     private void ensureCapacity(int x, int z, int value, CallbackInfo ci) {
         int minY = this.chunk.getMinBuildHeight();
         long storedNew = (long)value - (long)minY;
-        if (storedNew < 0L) {
-            ci.cancel();
-            return;
-        }
         long maxStoredOld = (1L << this.data.getBits()) - 1L;
         if (storedNew <= maxStoredOld) return;
 
         long maxStored = Math.max(storedNew, maxStoredOld);
+        if (maxStored < 0L) maxStored = 0L;
         int bits = 64 - Long.numberOfLeadingZeros(maxStored);
         if (bits < 1) bits = 1;
         SimpleBitStorage news = new SimpleBitStorage(bits, 256);
         for (int i = 0; i < 256; i++) news.set(i, this.data.get(i));
         this.data = news;
+    }
+
+    @ModifyArg(method = "setHeight", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/util/BitStorage;set(II)V"), index = 1)
+    private int clampNegativeValue(int value) {
+        return Math.max(value, 0);
     }
 
     private static final ThreadLocal<Integer> currentUpdateY = new ThreadLocal<>();
