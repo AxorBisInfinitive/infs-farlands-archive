@@ -183,8 +183,9 @@ public class ChunkSerializerMixin {
             CallbackInfoReturnable<ProtoChunk> cir) {
         try {
             ProtoChunk proto = cir.getReturnValue();
+            ChunkAccess target = proto instanceof ImposterProtoChunk ipc ? ipc.getWrapped() : proto;
             Map<Integer, LevelChunkSection> all =
-                    (Map<Integer, LevelChunkSection>) F_ALL_SECTIONS.get(proto);
+                    (Map<Integer, LevelChunkSection>) F_ALL_SECTIONS.get(target);
 
             int lMin = level.getMinSection(), lMax = level.getMaxSection();
             Registry<Biome> biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
