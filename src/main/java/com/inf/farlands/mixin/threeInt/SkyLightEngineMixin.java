@@ -311,8 +311,10 @@ public abstract class SkyLightEngineMixin {
     private static long ADD_SKY_SOURCE_ENTRY;
 
     /**
-     * Cap the section-fill loop to prevent millions of ConcurrentHashMap
-     * puts when topSectionY is at extreme coordinates (e.g. y=2.14B).
+     * Cap the loop when topSectionY is extreme (e.g. y=2.14B → rawL=134M).
+     * DataLayers only exist within ~512 sections of i1; iterating the full
+     * 134M range is pure waste.  Capping the start rather than the end
+     * prevents the loop body from running 134M times per chunk.
      */
     @Overwrite
     public void setLightEnabled(ChunkPos chunkPos, boolean lightEnabled) {
@@ -320,17 +322,14 @@ public abstract class SkyLightEngineMixin {
                 HashUtil.hashSection(chunkPos.x, 0, chunkPos.z), lightEnabled);
         if (lightEnabled) {
             long k = HashUtil.hashSection(chunkPos.x, 0, chunkPos.z);
-            int l = storageGetTopSectionY(k);
-            // Skip fill loop when topSectionY is extreme — no DataLayers exist
-            // at those Ys, and the HashMap probes just waste CPU.
-            if (l > 1024 || l < -1024) return;
+            int rawL = storageGetTopSectionY(k);
 
             ChunkSkyLightSources sources = getChunkSourcesOrEmpty(chunkPos.x, chunkPos.z);
             int i = sources.getHighestLowestSourceY() - 1;
             int j = SectionPos.blockToSectionCoord(i) + 1;
             int i1 = Math.max(storageGetBottomSectionY(), j);
-            int limit = Math.min(l - 1, i1 + 512);
-            for (int j1 = l - 1; j1 >= Math.max(i1, limit); j1--) {
+            int cappedL = Math.min(rawL, i1 + 512 + 1);
+            for (int j1 = cappedL - 1; j1 >= i1; j1--) {
                 long secKey = HashUtil.hashSection(chunkPos.x, j1, chunkPos.z);
                 DataLayer datalayer = getLayerFast(secKey);
                 if (datalayer != null && datalayer.isEmpty()) {
