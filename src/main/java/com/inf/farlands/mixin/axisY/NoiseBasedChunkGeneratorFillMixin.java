@@ -129,6 +129,13 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
      */
     @Unique
     public void fillWindowSections(ServerLevel level, ChunkAccess chunk, int minSection, int maxSection) {
+        // Quick reject: window entirely outside noise settings range.
+        NoiseSettings ns = this.settings.value().noiseSettings()
+                .clampToHeightAccessor(chunk.getHeightAccessorForGeneration());
+        int nsMinSy = SectionPos.blockToSectionCoord(ns.minY());
+        int nsMaxSy = SectionPos.blockToSectionCoord(ns.minY() + ns.height() - 1);
+        if (maxSection < nsMinSy || minSection > nsMaxSy) return;
+
         try {
             // Only fill sections that actually have no data yet.
             int actualMin = Integer.MAX_VALUE, actualMax = Integer.MIN_VALUE;

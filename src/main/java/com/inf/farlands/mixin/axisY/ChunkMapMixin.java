@@ -47,10 +47,11 @@ public class ChunkMapMixin {
 
             M_BUILD_WINDOW.invoke(chunk, minY, maxY);
 
-            ServerLevel level = player.serverLevel();
+            // Only fill if the window overlaps the noise settings range.
+            // At extreme Y (e.g. 2.14B) the window has no reachable terrain.
             NoiseBasedChunkGenerator gen =
-                    (NoiseBasedChunkGenerator) level.getChunkSource().getGenerator();
-            M_FILL_WINDOW.invoke(gen, level, chunk, minY, maxY);
+                    (NoiseBasedChunkGenerator) player.serverLevel().getChunkSource().getGenerator();
+            M_FILL_WINDOW.invoke(gen, player.serverLevel(), chunk, minY, maxY);
             M_BUILD_WINDOW.invoke(chunk, minY, maxY);
         } catch (Exception e) {
             throw new RuntimeException(e);
