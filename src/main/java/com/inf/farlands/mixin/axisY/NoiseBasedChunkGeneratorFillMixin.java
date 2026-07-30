@@ -130,14 +130,32 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
     @Unique
     public void fillWindowSections(ServerLevel level, ChunkAccess chunk, int minSection, int maxSection) {
         try {
+            // Only fill sections that actually have no data yet.
+            int actualMin = Integer.MAX_VALUE, actualMax = Integer.MIN_VALUE;
+            try {
+                Field allF = ChunkAccess.class.getDeclaredField("allSections");
+                allF.setAccessible(true);
+                @SuppressWarnings("unchecked")
+                java.util.Map<Integer, LevelChunkSection> all =
+                        (java.util.Map<Integer, LevelChunkSection>) allF.get(chunk);
+                for (int sy = minSection; sy <= maxSection; sy++) {
+                    LevelChunkSection s = all.get(sy);
+                    if (s == null || s.hasOnlyAir()) {
+                        if (sy < actualMin) actualMin = sy;
+                        if (sy > actualMax) actualMax = sy;
+                    }
+                }
+            } catch (Exception ignored) {}
+            if (actualMin > actualMax) return; // nothing to fill
+
             NoiseGeneratorSettings genSettings = this.settings.value();
             NoiseSettings orig = genSettings.noiseSettings();
             int noiseH = orig.noiseSizeHorizontal();
             int noiseV = orig.noiseSizeVertical();
             int cellW = 1 << noiseH;
 
-            int minBlockY = minSection * 16;
-            int maxBlockY = (maxSection + 1) * 16 - 1;
+            int minBlockY = actualMin * 16;
+            int maxBlockY = (actualMax + 1) * 16 - 1;
             int height = maxBlockY - minBlockY + 1;
             if (height % 16 != 0) height = ((height + 15) / 16) * 16;
 
@@ -161,7 +179,7 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             int actualMinCellY = F_NOISE_CHUNK_CELL_NOISE_MIN_Y.getInt(nc);
             int actualCellCountY = F_NOISE_CHUNK_CELL_COUNT_Y.getInt(nc);
 
-            doFillRangeWithNoiseChunk(nc, chunk, minSection, maxSection,
+            doFillRangeWithNoiseChunk(nc, chunk, actualMin, actualMax,
                     actualMinCellY, actualCellCountY);
         } catch (Exception e) {
             throw new RuntimeException(e);
