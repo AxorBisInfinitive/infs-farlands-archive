@@ -1,5 +1,6 @@
 package com.inf.farlands.mixin.axisYOverflowFix;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -32,7 +33,6 @@ public class ClientLevelMixin {
     @Inject(method = "setServerVerifiedBlockState", at = @At("HEAD"))
     private void ensureWindowExpanded(BlockPos pos, BlockState state, int flags, CallbackInfo ci) {
         ClientLevel self = (ClientLevel)(Object)this;
-        self.setBlocksDirty(pos, self.getBlockState(pos), state);
         int cx = SectionPos.blockToSectionCoord(pos.getX());
         int cz = SectionPos.blockToSectionCoord(pos.getZ());
         LevelChunk chunk = self.getChunkSource().getChunk(cx, cz, ChunkStatus.FULL, false);
@@ -51,6 +51,9 @@ public class ClientLevelMixin {
             } catch (Exception e) {
                 throw new RuntimeException(e);
             }
+        }
+        if (sectionY < -4 || sectionY > 20) {
+            Minecraft.getInstance().levelRenderer.allChanged();
         }
     }
 }
