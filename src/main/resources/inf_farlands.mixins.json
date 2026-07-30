@@ -93,6 +93,7 @@
     "axisYOverflowFix.ClientLevelMixin",
     "axisYOverflowFix.ClientLevelSetBlockMixin",
     "axisYOverflowFix.DimensionTypeMixin",
+    "axisYOverflowFix.EntityVoidDamageMixin",
     "axisYOverflowFix.HeightmapMixin",
     "axisYOverflowFix.ServerGamePacketListenerImplMixin",
     "axisYOverflowFix.TheEndGatewayBlockEntityMixin",
