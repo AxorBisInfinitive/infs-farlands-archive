@@ -615,7 +615,8 @@ public abstract class SkyLightEngineMixin {
         int rz = SectionPos.sectionRelative(z);
         int keyY = minY - 1;
 
-        for (int index = SectionPos.blockToSectionCoord(keyY); storageHasLightDataAtOrBelow(index); index--) {
+        int loopLimit = 512;
+        for (int index = SectionPos.blockToSectionCoord(keyY); storageHasLightDataAtOrBelow(index) && --loopLimit >= 0; index--) {
             long nSec = HashUtil.hashSection(coordX, index, coordZ);
             if (!storageStoringLightForSection(nSec)) {
                 continue;
@@ -654,8 +655,9 @@ public abstract class SkyLightEngineMixin {
         int varY = Math.max(maxY, bottomSectionY);
         int coordY = SectionPos.blockToSectionCoord(varY);
 
-        for (long i = HashUtil.hashSection(coordX, coordY, coordZ); !storageIsAboveData(i); i = SectionPos.offset(i,
-                Direction.UP), coordY++) {
+        int loopLimit = 512;
+        for (long i = HashUtil.hashSection(coordX, coordY, coordZ); !storageIsAboveData(i) && --loopLimit >= 0;
+                i = SectionPos.offset(i, Direction.UP), coordY++) {
             if (!storageStoringLightForSection(i)) {
                 continue;
             }
