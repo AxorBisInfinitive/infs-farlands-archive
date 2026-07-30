@@ -64,37 +64,4 @@ public class ChunkMapMixin {
             throw new RuntimeException(e);
         }
     }
-
-    /**
-     * Called from InfFarlands.onServerTick when a player's sectionY
-     * changes significantly.  Rebuilds the window for all
-     * already-tracked chunks so fillWindowSections picks up any
-     * sections that buildWindow just created in allSections.
-     */
-    @Unique
-    public static void rebuildTrackedChunkWindows(ServerPlayer player) {
-        int sectionY = player.getBlockY() / 16;
-        ServerLevel level = player.serverLevel();
-        NoiseBasedChunkGenerator gen =
-                (NoiseBasedChunkGenerator) level.getChunkSource().getGenerator();
-        int minY = sectionY - HALF_BELOW;
-        int maxY = sectionY + HALF_ABOVE;
-        int viewDist = level.getServer().getPlayerList().getViewDistance();
-        net.minecraft.world.level.ChunkPos center = player.chunkPosition();
-        for (int dx = -viewDist; dx <= viewDist; dx++) {
-            for (int dz = -viewDist; dz <= viewDist; dz++) {
-                net.minecraft.world.level.chunk.ChunkAccess ca = level.getChunkSource().getChunk(
-                        center.x + dx, center.z + dz,
-                        net.minecraft.world.level.chunk.status.ChunkStatus.FULL, false);
-                if (ca instanceof LevelChunk chunk) {
-                    try {
-                        M_BUILD_WINDOW.invoke(chunk, minY, maxY);
-                        M_FILL_WINDOW.invoke(gen, level, chunk, minY, maxY);
-                        M_BUILD_WINDOW.invoke(chunk, minY, maxY);
-                    } catch (Exception ignored) {
-                    }
-                }
-            }
-        }
-    }
 }
