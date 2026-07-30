@@ -37,6 +37,7 @@
     "axisY.NoiseBasedChunkGeneratorFillMixin",
     "axisY.ProtoChunkMixin",
     "axisY.ServerLevelMixin",
+    "axisY.SurfaceSystemMixin",
     "axisY.ThreadedLevelLightEngineMixin",
 
     "threeInt.Aquifer$NoiseBasedAquiferMixin",
