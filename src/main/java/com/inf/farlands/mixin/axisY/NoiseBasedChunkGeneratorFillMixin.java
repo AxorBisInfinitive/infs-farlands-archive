@@ -134,25 +134,64 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
      * Creates a temporary NoiseChunk with a NoiseSettings covering the
      * requested block-Y range so beta terrain can generate at any Y.
      */
+    // ---- static helpers for fillWindowSections ----
+
+    @Unique
+    private static final java.lang.reflect.Field F_ALL_SECTIONS;
+    @Unique
+    private static final java.lang.reflect.Field F_BIOME_SOURCE;
+
+    static {
+        try {
+            F_ALL_SECTIONS = ChunkAccess.class.getDeclaredField("allSections");
+            F_ALL_SECTIONS.setAccessible(true);
+            F_BIOME_SOURCE = net.minecraft.world.level.chunk.ChunkGenerator.class
+                    .getDeclaredField("biomeSource");
+            F_BIOME_SOURCE.setAccessible(true);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    /**
+     * Full on-demand pipeline.  Runs steps 1 (BIOMES), 4 (NOISE),
+     * 5 (SURFACE), 7 (FEATURES), and 8-9 (LIGHT) for the window.
+     * Steps 2-3 (STRUCTURES) and 10 (SPAWN) are deferred until a
+     * WorldGenRegion StaticCache2D source is wired in.
+     */
     @Unique
     public void fillWindowSections(ServerLevel level, ChunkAccess chunk, int minSection, int maxSection) {
         try {
-            // Scan for contiguous gap segments.
-            Field allF = ChunkAccess.class.getDeclaredField("allSections");
-            allF.setAccessible(true);
             @SuppressWarnings("unchecked")
             java.util.Map<Integer, LevelChunkSection> all =
-                    (java.util.Map<Integer, LevelChunkSection>) allF.get(chunk);
+                    (java.util.Map<Integer, LevelChunkSection>) F_ALL_SECTIONS.get(chunk);
 
+            ChunkPos cpos = chunk.getPos();
+            NoiseBasedChunkGenerator gen =
+                    (NoiseBasedChunkGenerator) level.getChunkSource().getGenerator();
             NoiseGeneratorSettings genSettings = this.settings.value();
             NoiseSettings orig = genSettings.noiseSettings();
             int noiseH = orig.noiseSizeHorizontal();
             int noiseV = orig.noiseSizeVertical();
             int cellW = 1 << noiseH;
-
             RandomState randomState = level.getChunkSource().randomState();
+            net.minecraft.world.level.biome.BiomeSource biomeSource =
+                    (net.minecraft.world.level.biome.BiomeSource) F_BIOME_SOURCE.get(gen);
+            net.minecraft.world.level.biome.Climate.Sampler sampler = randomState.sampler();
+            int quartX = net.minecraft.core.QuartPos.fromBlock(cpos.getMinBlockX());
+            int quartZ = net.minecraft.core.QuartPos.fromBlock(cpos.getMinBlockZ());
+
+            // Step 1 — BIOMES
+            for (int sy = minSection; sy <= maxSection; sy++) {
+                LevelChunkSection s = all.get(sy);
+                if (s == null || s.hasOnlyAir()) continue;
+                int quartY = net.minecraft.core.QuartPos.fromSection(sy);
+                s.fillBiomesFromNoise(biomeSource, sampler, quartX, quartY, quartZ);
+            }
+
+            // Step 4 — NOISE
             Beardifier beardifier = Beardifier.forStructuresInChunk(
-                    level.structureManager(), chunk.getPos());
+                    level.structureManager(), cpos);
             int cellCountXZ = 16 / cellW;
 
             int segStart = -1;
@@ -162,9 +201,8 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
                 if (s == null || s.hasOnlyAir()) {
                     if (segStart < 0) segStart = sy;
                 } else if (segStart >= 0) {
-                    int segEnd = sy - 1;
                     fillSegment(level, chunk, genSettings, noiseH, noiseV, cellW,
-                            randomState, beardifier, cellCountXZ, segStart, segEnd);
+                            randomState, beardifier, cellCountXZ, segStart, sy - 1);
                     segStart = -1;
                     anyFilled = true;
                 }
@@ -175,9 +213,68 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
                 anyFilled = true;
             }
 
+            // Step 5 — SURFACE
             if (anyFilled) {
                 applySurface(level, chunk, genSettings, randomState, minSection, maxSection);
             }
+
+            // Step 7 — FEATURES
+            net.minecraft.world.level.StructureManager sm =
+                    level.structureManager().forWorldGenRegion(
+                            new net.minecraft.server.level.WorldGenRegion(
+                                    level,
+                                    createGenCache(level, cpos),
+                                    net.minecraft.world.level.chunk.status.ChunkPyramid
+                                            .GENERATION_PYRAMID
+                                            .getStepTo(net.minecraft.world.level.chunk.status.ChunkStatus.FEATURES),
+                                    chunk));
+            try {
+                java.util.EnumSet<net.minecraft.world.level.levelgen.Heightmap.Types> hms =
+                        java.util.EnumSet.of(
+                                net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING,
+                                net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                                net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR,
+                                net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE);
+                net.minecraft.world.level.levelgen.Heightmap.primeHeightmaps(chunk, hms);
+            } catch (Exception ignored) {
+            }
+            gen.applyBiomeDecoration(level, chunk, sm);
+
+            // Steps 8-9 — LIGHT
+            net.minecraft.server.level.ThreadedLevelLightEngine lightEngine =
+                    level.getChunkSource().getLightEngine();
+            lightEngine.setLightEnabled(cpos, true);
+            lightEngine.retainData(cpos, false);
+            for (int sy = minSection; sy <= maxSection; sy++) {
+                lightEngine.updateSectionStatus(
+                        net.minecraft.core.SectionPos.of(cpos, sy), false);
+            }
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    @Unique
+    private static net.minecraft.util.StaticCache2D<net.minecraft.server.level.GenerationChunkHolder> createGenCache(
+            ServerLevel level, ChunkPos cpos) {
+        try {
+            java.lang.reflect.Field csField = net.minecraft.server.level.ServerLevel.class
+                    .getDeclaredField("chunkSource");
+            csField.setAccessible(true);
+            Object cs = csField.get(level);
+            net.minecraft.server.level.ChunkMap chunkMap;
+            if (cs instanceof net.minecraft.server.level.ChunkMap cm) {
+                chunkMap = cm;
+            } else {
+                java.lang.reflect.Field mapField = cs.getClass().getDeclaredField("chunkMap");
+                mapField.setAccessible(true);
+                chunkMap = (net.minecraft.server.level.ChunkMap) mapField.get(cs);
+            }
+            net.minecraft.server.level.ChunkMap finalMap = chunkMap;
+            return net.minecraft.util.StaticCache2D.create(
+                    cpos.x, cpos.z, 1,
+                    (x, z) -> finalMap.acquireGeneration(
+                            net.minecraft.world.level.ChunkPos.asLong(x, z)));
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
