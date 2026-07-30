@@ -1,6 +1,9 @@
 package com.inf.farlands.mixin.axisY;
 
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.function.Supplier;
 
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
@@ -13,6 +16,8 @@ import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.Aquifer;
+import net.minecraft.world.level.levelgen.Beardifier;
+import net.minecraft.world.level.levelgen.DensityFunctions;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseChunk;
@@ -36,6 +41,9 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
     protected Holder<NoiseGeneratorSettings> settings;
 
     @Shadow
+    private Supplier<Aquifer.FluidPicker> globalFluidPicker;
+
+    @Shadow
     public abstract NoiseChunk createNoiseChunk(ChunkAccess chunk, StructureManager manager, Blender blender,
             RandomState random);
 
@@ -55,6 +63,11 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
     private static final Method M_UPDATE_FOR_Z;
     private static final Method M_GET_INTERP_STATE;
     private static final Method M_AQUIFER;
+    private static final Constructor<NoiseChunk> CTOR_NOISE_CHUNK;
+    private static final Constructor<NoiseSettings> CTOR_NOISE_SETTINGS;
+    private static final Field F_NOISE_CHUNK_CELL_NOISE_MIN_Y;
+    private static final Field F_NOISE_CHUNK_CELL_COUNT_Y;
+
     static {
         try {
             M_CELL_WIDTH = NoiseChunk.class.getDeclaredMethod("cellWidth");
@@ -77,6 +90,18 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             M_GET_INTERP_STATE.setAccessible(true);
             M_AQUIFER = NoiseChunk.class.getDeclaredMethod("aquifer");
             M_AQUIFER.setAccessible(true);
+            CTOR_NOISE_CHUNK = NoiseChunk.class.getDeclaredConstructor(
+                    int.class, RandomState.class, int.class, int.class,
+                    NoiseSettings.class, DensityFunctions.BeardifierOrMarker.class,
+                    NoiseGeneratorSettings.class, Aquifer.FluidPicker.class, Blender.class);
+            CTOR_NOISE_CHUNK.setAccessible(true);
+            CTOR_NOISE_SETTINGS = NoiseSettings.class.getDeclaredConstructor(
+                    int.class, int.class, int.class, int.class);
+            CTOR_NOISE_SETTINGS.setAccessible(true);
+            F_NOISE_CHUNK_CELL_NOISE_MIN_Y = NoiseChunk.class.getDeclaredField("cellNoiseMinY");
+            F_NOISE_CHUNK_CELL_NOISE_MIN_Y.setAccessible(true);
+            F_NOISE_CHUNK_CELL_COUNT_Y = NoiseChunk.class.getDeclaredField("cellCountY");
+            F_NOISE_CHUNK_CELL_COUNT_Y.setAccessible(true);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
@@ -98,25 +123,49 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
     // ---- on-demand fill — called from markChunkPendingToSend ----
 
     /**
-     * Fill terrain into sections that are within the noise settings' Y range.
-     * Sections outside the range (extreme Y) are left empty for now.
+     * Fill terrain into chunk sections in {@code [minSection, maxSection]}.
+     * Creates a temporary NoiseChunk with a NoiseSettings covering the
+     * requested block-Y range so beta terrain can generate at any Y.
      */
     @Unique
     public void fillWindowSections(ServerLevel level, ChunkAccess chunk, int minSection, int maxSection) {
-        NoiseSettings ns = this.settings.value().noiseSettings()
-                .clampToHeightAccessor(chunk.getHeightAccessorForGeneration());
-        int cellH = ns.getCellHeight();
-        int nsMinSy = SectionPos.blockToSectionCoord(ns.minY());
-        int nsMaxSy = SectionPos.blockToSectionCoord(ns.minY() + ns.height() - 1);
+        try {
+            NoiseGeneratorSettings genSettings = this.settings.value();
+            NoiseSettings orig = genSettings.noiseSettings();
+            int noiseH = orig.noiseSizeHorizontal();
+            int noiseV = orig.noiseSizeVertical();
+            int cellW = 1 << noiseH;
 
-        // Clamp window to the noise settings range
-        int fillMin = Math.max(minSection, nsMinSy);
-        int fillMax = Math.min(maxSection, nsMaxSy);
-        if (fillMin > fillMax) return; // window is entirely outside noise range
+            int minBlockY = minSection * 16;
+            int maxBlockY = (maxSection + 1) * 16 - 1;
+            int height = maxBlockY - minBlockY + 1;
+            if (height % 16 != 0) height = ((height + 15) / 16) * 16;
 
-        StructureManager sm = level.structureManager();
-        RandomState rs = level.getChunkSource().randomState();
-        doFillRange(Blender.empty(), sm, rs, chunk, fillMin, fillMax);
+            NoiseSettings customNS = CTOR_NOISE_SETTINGS.newInstance(
+                    minBlockY, height, noiseH, noiseV);
+
+            RandomState randomState = level.getChunkSource().randomState();
+            Beardifier beardifier = Beardifier.forStructuresInChunk(
+                    level.structureManager(), chunk.getPos());
+
+            int cellCountXZ = 16 / cellW;
+            NoiseChunk nc = CTOR_NOISE_CHUNK.newInstance(
+                    cellCountXZ, randomState,
+                    chunk.getPos().getMinBlockX(), chunk.getPos().getMinBlockZ(),
+                    customNS, (DensityFunctions.BeardifierOrMarker) beardifier,
+                    genSettings, this.globalFluidPicker.get(), Blender.empty());
+
+            // Read actual cell grid params directly from the constructed NoiseChunk,
+            // not from our pre-computation of the NoiseSettings. This guarantees
+            // we use the same values that selectCellYZ validates against.
+            int actualMinCellY = F_NOISE_CHUNK_CELL_NOISE_MIN_Y.getInt(nc);
+            int actualCellCountY = F_NOISE_CHUNK_CELL_COUNT_Y.getInt(nc);
+
+            doFillRangeWithNoiseChunk(nc, chunk, minSection, maxSection,
+                    actualMinCellY, actualCellCountY);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
     }
 
     // ---- common fill ----
