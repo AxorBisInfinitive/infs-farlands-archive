@@ -221,11 +221,23 @@ public abstract class ChunkAccessMixin {
     @Overwrite
     public int getHighestFilledSectionIndex() {
         int max = -1;
-	        int sectionsCount = this.getSections().length;
-        for (Integer sy : this.allSections.keySet()) {
-            int idx = _indexFromY(sy);
-            if (idx >= 0 && idx < sectionsCount && idx > max) {
-                max = idx;
+        if ((Object) this instanceof net.minecraft.world.level.chunk.ProtoChunk pc) {
+            LevelHeightAccessor lha = pc.getHeightAccessorForGeneration();
+            int minSec = lha.getMinSection();
+            int count = lha.getMaxSection() - minSec;
+            for (Integer sy : this.allSections.keySet()) {
+                int idx = sy - minSec;
+                if (idx >= 0 && idx < count && idx > max) {
+                    max = idx;
+                }
+            }
+        } else {
+            int sectionsCount = this.getSections().length;
+            for (Integer sy : this.allSections.keySet()) {
+                int idx = _indexFromY(sy);
+                if (idx >= 0 && idx < sectionsCount && idx > max) {
+                    max = idx;
+                }
             }
         }
         return max;
