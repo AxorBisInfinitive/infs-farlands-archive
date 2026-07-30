@@ -1,5 +1,7 @@
 package com.inf.farlands.mixin.threeInt;
 
+import org.slf4j.Logger;
+import com.mojang.logging.LogUtils;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.DataLayer;
@@ -9,8 +11,10 @@ import net.minecraft.world.level.lighting.LayerLightSectionStorage;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 
 import com.inf.farlands.HashUtil;
+import com.inf.farlands.InfFarlands;
 import com.inf.farlands.IntBlockPos;
 import com.inf.farlands.IntSectionPos;
 
@@ -82,6 +86,11 @@ public abstract class LayerLightSectionStorageMixin {
         SectionPos.aroundAndAtBlockPos(levelPos, this.sectionsAffectedByLightUpdates::add);
     }
 
+    @Unique
+    private static final Logger LOGGER = LogUtils.getLogger();
+    @Unique
+    private static int lightOnSectionLogCounter;
+
     @Shadow
     protected LightChunkGetter chunkSource;
 
@@ -95,13 +104,21 @@ public abstract class LayerLightSectionStorageMixin {
      */
     @Overwrite
     protected boolean lightOnInSection(long sectionPos) {
-        if (HashUtil.callGetDataLayer(this, sectionPos, true) != null) {
+        DataLayer dl = HashUtil.callGetDataLayer(this, sectionPos, true);
+        if (dl != null) {
             return true;
         }
         IntSectionPos sp = IntSectionPos.getSectionPos(sectionPos);
         LightChunk lc = this.chunkSource.getChunkForLighting(sp.x, sp.z);
         if (lc instanceof ChunkAccess ca) {
-            return !ca.isSectionEmpty(sp.y);
+            boolean empty = ca.isSectionEmpty(sp.y);
+            if (++lightOnSectionLogCounter % 200 == 0 && !empty) {
+                LOGGER.warn("lightOnInSection fallback: sectionY={} hasData={} dl=null", sp.y, !empty);
+            }
+            return !empty;
+        }
+        if (++lightOnSectionLogCounter % 200 == 0) {
+            LOGGER.warn("lightOnInSection miss: sectionY={} dl=null chunk=null", sp.y);
         }
         return false;
     }
