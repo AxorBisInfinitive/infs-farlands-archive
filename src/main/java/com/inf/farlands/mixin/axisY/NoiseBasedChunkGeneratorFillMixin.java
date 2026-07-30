@@ -182,15 +182,29 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
 
             if (anyFilled) {
                 applySurface(level, chunk, genSettings, randomState, minSection, maxSection);
-                ((ChunkGenerator) (Object) this).applyBiomeDecoration(level, chunk, level.structureManager());
+
+                // Update heightmap from actual surface blocks so
+                // applyBiomeDecoration places features at the correct Y.
                 Heightmap hmOcean = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.OCEAN_FLOOR_WG);
                 Heightmap hmSurface = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.WORLD_SURFACE_WG);
-                int minBH = chunk.getMinBuildHeight();
+                BlockPos.MutableBlockPos mpos = new BlockPos.MutableBlockPos();
+                int bx = chunk.getPos().getMinBlockX();
+                int bz = chunk.getPos().getMinBlockZ();
+                int winTop = (maxSection + 1) * 16 - 1;
+                int winBot = minSection * 16;
                 for (int i = 0; i < 256; i++) {
                     int x = i & 15, z = i >> 4;
-                    hmOcean.update(x, minBH, z, Blocks.AIR.defaultBlockState());
-                    hmSurface.update(x, minBH, z, Blocks.AIR.defaultBlockState());
+                    for (int y = winTop; y >= winBot; y--) {
+                        BlockState s = chunk.getBlockState(mpos.set(bx + x, y, bz + z));
+                        if (!s.isAir()) {
+                            hmOcean.update(x, y, z, s);
+                            hmSurface.update(x, y, z, s);
+                            break;
+                        }
+                    }
                 }
+
+                ((ChunkGenerator) (Object) this).applyBiomeDecoration(level, chunk, level.structureManager());
             }
         } catch (Exception e) {
             throw new RuntimeException(e);
