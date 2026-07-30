@@ -43,8 +43,13 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 
+import com.mojang.logging.LogUtils;
+import org.slf4j.Logger;
+
 @Mixin(ChunkGenerator.class)
 public abstract class ChunkGeneratorMixin {
+
+    private static final Logger LOGGER = LogUtils.getLogger();
 
     @Shadow
     private Supplier<List<FeatureSorter.StepFeatureData>> featuresPerStep;
@@ -153,7 +158,7 @@ public abstract class ChunkGeneratorMixin {
                             boolean placed = placedfeature.placeWithBiomeCheck(level, (ChunkGenerator) (Object) this, worldgenrandom,
                                     blockpos);
                             if (placed) {
-                                System.err.println("[ABD] placed=" + supplier1.get());
+                                LOGGER.info("[ABD] placed={}", supplier1.get());
                             }
                         } catch (Exception exception1) {
                             CrashReport crashreport2 = CrashReport.forThrowable(exception1, "Feature placement");
