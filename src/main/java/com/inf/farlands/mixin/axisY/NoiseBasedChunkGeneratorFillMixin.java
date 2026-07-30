@@ -14,6 +14,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.levelgen.Aquifer;
 import net.minecraft.world.level.levelgen.Beardifier;
 import net.minecraft.world.level.levelgen.DensityFunctions;
@@ -279,7 +280,9 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
                             hmSurface.update(rx, blockY, rz, bs);
                             if (aquifer.shouldScheduleFluidUpdate() && !bs.getFluidState().isEmpty()) {
                                 mpos.set(blockX, blockY, blockZ);
-                                try { chunk.markPosForPostprocessing(mpos); } catch (Exception ignored) {}
+                                if (chunk instanceof ProtoChunk) {
+                                    chunk.markPosForPostprocessing(mpos);
+                                }
                             }
                         }
                     }
