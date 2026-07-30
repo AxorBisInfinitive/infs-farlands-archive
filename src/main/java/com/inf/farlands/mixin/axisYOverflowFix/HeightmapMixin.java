@@ -25,23 +25,22 @@ public class HeightmapMixin {
     @Shadow
     private ChunkAccess chunk;
 
-    // setHeight returns void → CallbackInfo
     @Inject(method = "setHeight", at = @At("HEAD"))
     private void ensureCapacity(int x, int z, int value, CallbackInfo ci) {
         int minY = this.chunk.getMinBuildHeight();
-        int stored = value - minY;
-        int maxStored = (1 << this.data.getBits()) - 1;
-        if (stored >= 0 && stored <= maxStored) return;
+        long storedNew = (long)value - (long)minY;
+        long maxStoredOld = (1L << this.data.getBits()) - 1L;
+        if (storedNew >= 0L && storedNew <= maxStoredOld) return;
 
-        long span = (long)value - (long)minY + 256L;
-        int bits = 64 - Long.numberOfLeadingZeros(span - 1L);
+        long maxStored = Math.max(storedNew, maxStoredOld);
+        if (maxStored < 0L) maxStored = 0L;
+        int bits = 64 - Long.numberOfLeadingZeros(maxStored);
         if (bits < 1) bits = 1;
         SimpleBitStorage news = new SimpleBitStorage(bits, 256);
         for (int i = 0; i < 256; i++) news.set(i, this.data.get(i));
         this.data = news;
     }
 
-    // update returns boolean → CallbackInfoReturnable
     private static final ThreadLocal<Integer> currentUpdateY = new ThreadLocal<>();
 
     @Inject(method = "update", at = @At("HEAD"))
