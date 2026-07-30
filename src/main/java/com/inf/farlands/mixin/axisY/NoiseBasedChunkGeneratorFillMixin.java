@@ -16,6 +16,7 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.Aquifer;
 import net.minecraft.world.level.levelgen.Beardifier;
+import net.minecraft.world.level.levelgen.DensityFunctions;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseChunk;
@@ -87,7 +88,7 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             M_AQUIFER.setAccessible(true);
             CTOR_NOISE_CHUNK = NoiseChunk.class.getDeclaredConstructor(
                     int.class, RandomState.class, int.class, int.class,
-                    NoiseSettings.class, Beardifier.class,
+                    NoiseSettings.class, DensityFunctions.BeardifierOrMarker.class,
                     NoiseGeneratorSettings.class, Aquifer.FluidPicker.class, Blender.class);
             CTOR_NOISE_CHUNK.setAccessible(true);
         } catch (Exception e) {
