@@ -38,6 +38,7 @@ public class NaturalSpawnerMixin {
         int j = chunkpos.getMinBlockZ() + level.random.nextInt(16);
         int k = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, i, j) + 1;
         int minY = level.getMinBuildHeight();
+        if (k < minY) k = minY;
         int maxSafeK = minY + Integer.MAX_VALUE - 1;
         if (k > maxSafeK) k = maxSafeK;
         int l = Mth.randomBetweenInclusive(level.random, minY, k);
