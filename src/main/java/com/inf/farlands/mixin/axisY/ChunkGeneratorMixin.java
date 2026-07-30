@@ -66,7 +66,7 @@ public abstract class ChunkGeneratorMixin {
                 level = wrapNoSync(level);
             }
             final WorldGenLevel genLevel = level;
-            SectionPos sectionpos = SectionPos.of(chunkpos, chunk.getMinSection());
+            SectionPos sectionpos = SectionPos.of(chunkpos, level.getMinSection());
             BlockPos blockpos = sectionpos.origin();
             Registry<Structure> registry = level.registryAccess()
                     .registryOrThrow(Registries.STRUCTURE);
