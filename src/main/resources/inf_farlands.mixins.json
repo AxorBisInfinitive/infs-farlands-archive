@@ -28,6 +28,7 @@
     "axisY.ChunkMapMixin",
     "axisY.ChunkPosMixin",
     "axisY.ChunkSerializerMixin",
+    "axisY.ChunkStatusTasksMixin",
     "axisY.ChunkSkyLightSourcesMixin",
     "axisY.ClientboundChunksBiomesPacket$ChunkBiomeDataMixin",
     "axisY.ClientboundLevelChunkPacketDataMixin",
