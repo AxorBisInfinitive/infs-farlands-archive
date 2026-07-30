@@ -292,6 +292,32 @@ public abstract class SkyLightEngineMixin {
     @Shadow
     private static long ADD_SKY_SOURCE_ENTRY;
 
+    /**
+     * Cap the section-fill loop to prevent millions of ConcurrentHashMap
+     * puts when topSectionY is at extreme coordinates (e.g. y=2.14B).
+     */
+    @Overwrite
+    public void setLightEnabled(ChunkPos chunkPos, boolean lightEnabled) {
+        storageSetLightEnabled(
+                SectionPos.getZeroNode(chunkPos.x, chunkPos.z), lightEnabled);
+        if (lightEnabled) {
+            ChunkSkyLightSources sources = getChunkSourcesOrEmpty(chunkPos.x, chunkPos.z);
+            int i = sources.getHighestLowestSourceY() - 1;
+            int j = SectionPos.blockToSectionCoord(i) + 1;
+            long k = SectionPos.getZeroNode(chunkPos.x, chunkPos.z);
+            int l = storageGetTopSectionY(k);
+            int i1 = Math.max(storageGetBottomSectionY(), j);
+            int limit = Math.min(l - 1, i1 + 512);
+            for (int j1 = l - 1; j1 >= Math.max(i1, limit); j1--) {
+                DataLayer datalayer = callGetDLToWrite(
+                        SectionPos.asLong(chunkPos.x, j1, chunkPos.z));
+                if (datalayer != null && datalayer.isEmpty()) {
+                    datalayer.fill(15);
+                }
+            }
+        }
+    }
+
     private void checkNodeWithPos(int x, int y, int z, long levelPos) {
         long secPos = SectionPos.blockToSection(levelPos);
 
