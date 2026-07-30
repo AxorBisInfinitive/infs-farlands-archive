@@ -66,7 +66,12 @@ public abstract class ChunkGeneratorMixin {
                 level = wrapNoSync(level);
             }
             final WorldGenLevel genLevel = level;
-            SectionPos sectionpos = SectionPos.of(chunkpos, chunk.getMinSection());
+            int genSection = chunk.getMinSection();
+            if (chunk instanceof net.minecraft.world.level.chunk.LevelChunk lc) {
+                net.minecraft.world.level.Level lvl = lc.getLevel();
+                if (lvl != null) genSection = lvl.getMinSection();
+            }
+            SectionPos sectionpos = SectionPos.of(chunkpos, genSection);
             BlockPos blockpos = sectionpos.origin();
             Registry<Structure> registry = level.registryAccess()
                     .registryOrThrow(Registries.STRUCTURE);

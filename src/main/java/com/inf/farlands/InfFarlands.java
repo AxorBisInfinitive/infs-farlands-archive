@@ -1,5 +1,6 @@
 package com.inf.farlands;
 
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -14,8 +15,12 @@ import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
+import com.inf.farlands.mixin.axisY.ChunkMapMixin;
 import com.inf.farlands.network.FarLandsSectionBlocksUpdatePacket;
 import com.inf.farlands.terrain.BetaTerrain;
+
+import java.util.Map;
+import java.util.WeakHashMap;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -30,6 +35,9 @@ public class InfFarlands {
 
     private static volatile int tickCounter = 0;
     private static final int TRIM_INTERVAL = 200;
+    private static final int WINDOW_CHECK_INTERVAL = 20;
+
+    private final Map<ServerPlayer, Integer> lastPlayerSectionY = new WeakHashMap<>();
 
     public static long getServerTickCount() {
         return tickCounter;
@@ -45,6 +53,16 @@ public class InfFarlands {
     private void onServerTick(ServerTickEvent.Post event) {
         if (++tickCounter % TRIM_INTERVAL == 0)
             HashUtil.trimLookups(tickCounter);
+
+        if (tickCounter % WINDOW_CHECK_INTERVAL == 0) {
+            for (ServerPlayer player : event.getServer().getPlayerList().getPlayers()) {
+                int newSec = player.getBlockY() / 16;
+                Integer old = lastPlayerSectionY.put(player, newSec);
+                if (old != null && Math.abs(newSec - old) >= 8) {
+                    ChunkMapMixin.rebuildTrackedChunkWindows(player);
+                }
+            }
+        }
     }
 
     private void onOverworldLoad(LevelEvent.Load event) {

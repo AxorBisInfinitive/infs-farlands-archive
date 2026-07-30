@@ -137,7 +137,6 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
     @Unique
     public void fillWindowSections(ServerLevel level, ChunkAccess chunk, int minSection, int maxSection) {
         try {
-            // Scan for contiguous gap segments.
             Field allF = ChunkAccess.class.getDeclaredField("allSections");
             allF.setAccessible(true);
             @SuppressWarnings("unchecked")
@@ -155,31 +154,35 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
                     level.structureManager(), chunk.getPos());
             int cellCountXZ = 16 / cellW;
 
+            // Scan all sections in allSections (not just the window range).
+            // buildWindow has already created empty entries for the window
+            // sections; this fills any empty section regardless of Y.
+            Integer[] syArray = all.keySet().toArray(new Integer[0]);
+            java.util.Arrays.sort(syArray);
+
             int segStart = -1;
             boolean anyFilled = false;
-            for (int sy = minSection; sy <= maxSection; sy++) {
+            for (int si = 0; si < syArray.length; si++) {
+                int sy = syArray[si];
                 LevelChunkSection s = all.get(sy);
                 if (s == null || s.hasOnlyAir()) {
                     if (segStart < 0) segStart = sy;
                 } else if (segStart >= 0) {
-                    int segEnd = sy - 1;
                     fillSegment(level, chunk, genSettings, noiseH, noiseV, cellW,
-                            randomState, beardifier, cellCountXZ, segStart, segEnd);
+                            randomState, beardifier, cellCountXZ, segStart, sy - 1);
                     segStart = -1;
                     anyFilled = true;
                 }
             }
             if (segStart >= 0) {
                 fillSegment(level, chunk, genSettings, noiseH, noiseV, cellW,
-                        randomState, beardifier, cellCountXZ, segStart, maxSection);
+                        randomState, beardifier, cellCountXZ, segStart, syArray[syArray.length - 1]);
                 anyFilled = true;
             }
 
             if (anyFilled) {
                 applySurface(level, chunk, genSettings, randomState, minSection, maxSection);
                 ((ChunkGenerator) (Object) this).applyBiomeDecoration(level, chunk, level.structureManager());
-                // Prime heightmap entries that weren't filled (extreme Y skips
-                // them to prevent bit expansion).  Prevents "Unprimed heightmap".
                 Heightmap hmOcean = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.OCEAN_FLOOR_WG);
                 Heightmap hmSurface = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.WORLD_SURFACE_WG);
                 int minBH = chunk.getMinBuildHeight();
