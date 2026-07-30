@@ -19,6 +19,7 @@ import net.minecraft.world.level.levelgen.SurfaceSystem;
 import net.minecraft.world.level.levelgen.WorldGenerationContext;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.levelgen.Aquifer;
@@ -174,6 +175,7 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             }
 
             applySurface(level, chunk, genSettings, randomState, minSection, maxSection);
+            ((ChunkGenerator) (Object) this).applyBiomeDecoration(level, chunk, level.structureManager());
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
