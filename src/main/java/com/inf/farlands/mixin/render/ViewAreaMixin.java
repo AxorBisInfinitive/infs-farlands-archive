@@ -16,6 +16,7 @@ import com.inf.farlands.Config;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 
 @Mixin(ViewArea.class)
 public abstract class ViewAreaMixin {
@@ -32,6 +33,9 @@ public abstract class ViewAreaMixin {
     protected Level level;
     @Shadow
     public SectionRenderDispatcher.RenderSection[] sections;
+
+    @Unique
+    private int lastBaseY = Integer.MIN_VALUE;
 
     @Overwrite
     protected void setViewDistance(int renderDistanceChunks) {
@@ -59,6 +63,9 @@ public abstract class ViewAreaMixin {
         int baseY = iy - 8 - spanY / 2;
         int baseZ = iz - 8 - spanZ / 2;
 
+        int span = Math.abs(baseY - this.lastBaseY);
+        this.lastBaseY = baseY;
+
         for (int kx = 0; kx < this.sectionGridSizeX; kx++) {
             int originX = baseX + Math.floorMod(kx * 16 - baseX, spanX);
 
@@ -75,6 +82,13 @@ public abstract class ViewAreaMixin {
                     }
                 }
             }
+        }
+
+        // When camera Y jumps by more than the grid span, the floorMod wrapping
+        // may leave some sections with the same effective origin, skipping
+        // setOrigin→reset→UNCOMPILED. Force a full render rebuild.
+        if (span > spanY || span < -spanY) {
+            Minecraft.getInstance().levelRenderer.allChanged();
         }
     }
 
