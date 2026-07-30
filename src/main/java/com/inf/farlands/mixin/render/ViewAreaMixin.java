@@ -13,8 +13,6 @@ import net.minecraft.world.level.Level;
 
 import com.inf.farlands.Config;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
@@ -22,8 +20,6 @@ import org.spongepowered.asm.mixin.Unique;
 
 @Mixin(ViewArea.class)
 public abstract class ViewAreaMixin {
-
-    private static final Logger LOGGER = LoggerFactory.getLogger("inf_farlands.ViewArea");
 
     @Shadow
     protected int sectionGridSizeX;
@@ -87,8 +83,9 @@ public abstract class ViewAreaMixin {
         }
 
         if (span > spanY) {
-            LOGGER.info("allChanged trigger: baseY {} -> {} span={}", oldBase, baseY, span);
-            Minecraft.getInstance().levelRenderer.allChanged();
+            for (SectionRenderDispatcher.RenderSection section : this.sections) {
+                section.setDirty(false);
+            }
         }
     }
 
