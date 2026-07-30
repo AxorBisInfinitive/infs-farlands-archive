@@ -6,6 +6,7 @@ import java.lang.reflect.Method;
 import java.util.function.Supplier;
 
 import com.inf.farlands.Config;
+import com.inf.farlands.InfFarlands;
 
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
@@ -277,8 +278,8 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             int sampleY = hm.getFirstAvailable(8, 8);
             BlockState top = chunk.getBlockState(new BlockPos(
                     chunk.getPos().getMinBlockX() + 8, sampleY, chunk.getPos().getMinBlockZ() + 8));
-            System.err.println("[SURFACE] chunk=" + chunk.getPos() + " window=[" + minSection + "," + maxSection
-                    + "] sampleHeight=" + sampleY + " topBlock=" + top);
+            InfFarlands.LOGGER.warn("[SURFACE] chunk={} window=[{},{}] sampleHeight={} topBlock={}",
+                    chunk.getPos(), minSection, maxSection, sampleY, top);
 
             F_LHA.set(chunk, origLHA);
         } catch (Exception e) {
