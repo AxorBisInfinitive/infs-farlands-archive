@@ -309,7 +309,8 @@ public abstract class SkyLightEngineMixin {
             int i1 = Math.max(storageGetBottomSectionY(), j);
             int limit = Math.min(l - 1, i1 + 512);
             for (int j1 = l - 1; j1 >= Math.max(i1, limit); j1--) {
-                DataLayer datalayer = callGetDLToWrite(
+                DataLayer datalayer = HashUtil.callGetDataLayerToWrite(
+                        refStorage(),
                         SectionPos.asLong(chunkPos.x, j1, chunkPos.z));
                 if (datalayer != null && datalayer.isEmpty()) {
                     datalayer.fill(15);
