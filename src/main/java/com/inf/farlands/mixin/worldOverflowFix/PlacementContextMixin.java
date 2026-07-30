@@ -20,6 +20,7 @@ public class PlacementContextMixin {
         if (chunk instanceof ProtoChunk pc) {
             return pc.getOrCreateCarvingMask(step);
         }
-        return null;
+        // LevelChunk: create a permissive mask (all positions allowed)
+        return new CarvingMask(chunk.getHeight(), chunk.getMinBuildHeight());
     }
 }
