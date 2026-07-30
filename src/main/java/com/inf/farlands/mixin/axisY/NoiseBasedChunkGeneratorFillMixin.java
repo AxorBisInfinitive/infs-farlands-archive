@@ -131,23 +131,12 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
     @Unique
     public void fillWindowSections(ServerLevel level, ChunkAccess chunk, int minSection, int maxSection) {
         try {
-            // Only fill sections that actually have no data yet.
-            int actualMin = Integer.MAX_VALUE, actualMax = Integer.MIN_VALUE;
-            try {
-                Field allF = ChunkAccess.class.getDeclaredField("allSections");
-                allF.setAccessible(true);
-                @SuppressWarnings("unchecked")
-                java.util.Map<Integer, LevelChunkSection> all =
-                        (java.util.Map<Integer, LevelChunkSection>) allF.get(chunk);
-                for (int sy = minSection; sy <= maxSection; sy++) {
-                    LevelChunkSection s = all.get(sy);
-                    if (s == null || s.hasOnlyAir()) {
-                        if (sy < actualMin) actualMin = sy;
-                        if (sy > actualMax) actualMax = sy;
-                    }
-                }
-            } catch (Exception ignored) {}
-            if (actualMin > actualMax) return; // nothing to fill
+            // Scan for contiguous gap segments.
+            Field allF = ChunkAccess.class.getDeclaredField("allSections");
+            allF.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            java.util.Map<Integer, LevelChunkSection> all =
+                    (java.util.Map<Integer, LevelChunkSection>) allF.get(chunk);
 
             NoiseGeneratorSettings genSettings = this.settings.value();
             NoiseSettings orig = genSettings.noiseSettings();
@@ -155,32 +144,59 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             int noiseV = orig.noiseSizeVertical();
             int cellW = 1 << noiseH;
 
-            int minBlockY = actualMin * 16;
-            int maxBlockY = (actualMax + 1) * 16 - 1;
+            RandomState randomState = level.getChunkSource().randomState();
+            Beardifier beardifier = Beardifier.forStructuresInChunk(
+                    level.structureManager(), chunk.getPos());
+            int cellCountXZ = 16 / cellW;
+
+            int segStart = -1;
+            for (int sy = minSection; sy <= maxSection; sy++) {
+                LevelChunkSection s = all.get(sy);
+                if (s == null || s.hasOnlyAir()) {
+                    if (segStart < 0) segStart = sy;
+                } else if (segStart >= 0) {
+                    // End of a gap segment — fill it
+                    int segEnd = sy - 1;
+                    fillSegment(level, chunk, genSettings, noiseH, noiseV, cellW,
+                            randomState, beardifier, cellCountXZ, segStart, segEnd);
+                    segStart = -1;
+                }
+            }
+            // Handle trailing segment
+            if (segStart >= 0) {
+                fillSegment(level, chunk, genSettings, noiseH, noiseV, cellW,
+                        randomState, beardifier, cellCountXZ, segStart, maxSection);
+            }
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    @Unique
+    private void fillSegment(ServerLevel level, ChunkAccess chunk,
+            NoiseGeneratorSettings genSettings, int noiseH, int noiseV, int cellW,
+            RandomState randomState, Beardifier beardifier, int cellCountXZ,
+            int segStart, int segEnd) {
+        if (segStart > segEnd) return;
+        try {
+            int minBlockY = segStart * 16;
+            int maxBlockY = (segEnd + 1) * 16 - 1;
             int height = maxBlockY - minBlockY + 1;
             if (height % 16 != 0) height = ((height + 15) / 16) * 16;
 
             NoiseSettings customNS = CTOR_NOISE_SETTINGS.newInstance(
                     minBlockY, height, noiseH, noiseV);
 
-            RandomState randomState = level.getChunkSource().randomState();
-            Beardifier beardifier = Beardifier.forStructuresInChunk(
-                    level.structureManager(), chunk.getPos());
-
-            int cellCountXZ = 16 / cellW;
             NoiseChunk nc = CTOR_NOISE_CHUNK.newInstance(
                     cellCountXZ, randomState,
                     chunk.getPos().getMinBlockX(), chunk.getPos().getMinBlockZ(),
                     customNS, (DensityFunctions.BeardifierOrMarker) beardifier,
                     genSettings, this.globalFluidPicker.get(), Blender.empty());
 
-            // Read actual cell grid params directly from the constructed NoiseChunk,
-            // not from our pre-computation of the NoiseSettings. This guarantees
-            // we use the same values that selectCellYZ validates against.
             int actualMinCellY = F_NOISE_CHUNK_CELL_NOISE_MIN_Y.getInt(nc);
             int actualCellCountY = F_NOISE_CHUNK_CELL_COUNT_Y.getInt(nc);
 
-            doFillRangeWithNoiseChunk(nc, chunk, actualMin, actualMax,
+            doFillRangeWithNoiseChunk(nc, chunk, segStart, segEnd,
                     actualMinCellY, actualCellCountY);
         } catch (Exception e) {
             throw new RuntimeException(e);
