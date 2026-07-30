@@ -93,7 +93,11 @@ public class ChunkSerializerMixin {
     @Redirect(method = "read", at = @At(value = "INVOKE", target = "Lnet/minecraft/nbt/CompoundTag;getByte(Ljava/lang/String;)B"))
     private static byte redirectGetY(CompoundTag tag, String key) {
         if (tag.contains(key, 3)) {
-            return (byte) tag.getInt(key);
+            int sy = tag.getInt(key);
+            if (sy < Byte.MIN_VALUE || sy > Byte.MAX_VALUE) {
+                return Byte.MIN_VALUE;
+            }
+            return (byte) sy;
         }
         return tag.getByte(key);
     }
