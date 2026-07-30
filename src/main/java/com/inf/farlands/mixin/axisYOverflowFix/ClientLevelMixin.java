@@ -1,5 +1,6 @@
 package com.inf.farlands.mixin.axisYOverflowFix;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -9,6 +10,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -19,6 +21,10 @@ import java.lang.reflect.Method;
 public class ClientLevelMixin {
 
     private static final Method M_BUILD_WINDOW;
+    private static final long COOLDOWN_MS = 1000;
+
+    @Unique
+    private long lastAllChangedTime;
 
     static {
         try {
@@ -49,6 +55,13 @@ public class ClientLevelMixin {
                 M_BUILD_WINDOW.invoke(chunk, winMin, winMax);
             } catch (Exception e) {
                 throw new RuntimeException(e);
+            }
+        }
+        if (sectionY < -4 || sectionY > 20) {
+            long now = System.currentTimeMillis();
+            if (now - this.lastAllChangedTime > COOLDOWN_MS) {
+                this.lastAllChangedTime = now;
+                Minecraft.getInstance().levelRenderer.allChanged();
             }
         }
     }
