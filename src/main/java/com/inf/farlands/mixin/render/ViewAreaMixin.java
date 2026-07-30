@@ -16,6 +16,7 @@ import com.inf.farlands.Config;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 
 @Mixin(ViewArea.class)
 public abstract class ViewAreaMixin {
@@ -32,6 +33,9 @@ public abstract class ViewAreaMixin {
     protected Level level;
     @Shadow
     public SectionRenderDispatcher.RenderSection[] sections;
+
+    @Unique
+    private int lastBaseY = Integer.MIN_VALUE;
 
     @Overwrite
     protected void setViewDistance(int renderDistanceChunks) {
@@ -59,15 +63,16 @@ public abstract class ViewAreaMixin {
         int baseY = iy - 8 - spanY / 2;
         int baseZ = iz - 8 - spanZ / 2;
 
+        int oldBase = this.lastBaseY;
+        this.lastBaseY = baseY;
+        int span = oldBase != Integer.MIN_VALUE ? Math.abs(baseY - oldBase) : 0;
+
         for (int kx = 0; kx < this.sectionGridSizeX; kx++) {
             int originX = baseX + Math.floorMod(kx * 16 - baseX, spanX);
-
             for (int kz = 0; kz < this.sectionGridSizeZ; kz++) {
                 int originZ = baseZ + Math.floorMod(kz * 16 - baseZ, spanZ);
-
                 for (int ky = 0; ky < this.sectionGridSizeY; ky++) {
                     int originY = baseY + Math.floorMod(ky * 16 - baseY, spanY);
-
                     SectionRenderDispatcher.RenderSection section = this.sections[gridIndex(kx, ky, kz)];
                     BlockPos origin = section.getOrigin();
                     if (originX != origin.getX() || originY != origin.getY() || originZ != origin.getZ()) {
@@ -75,6 +80,10 @@ public abstract class ViewAreaMixin {
                     }
                 }
             }
+        }
+
+        if (span > spanY) {
+            Minecraft.getInstance().levelRenderer.allChanged();
         }
     }
 
