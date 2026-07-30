@@ -15,6 +15,8 @@ import java.lang.reflect.Method;
 @Mixin(ChunkMap.class)
 public class ChunkMapMixin {
 
+    private static final int MIN_WINDOW_Y = -8;
+    private static final int MAX_WINDOW_Y = 24;
     private static final Method M_BUILD_WINDOW;
 
     static {
@@ -30,9 +32,11 @@ public class ChunkMapMixin {
     private static void onMarkChunkPendingToSend(ServerPlayer player, LevelChunk chunk, CallbackInfo ci) {
         try {
             int sectionY = player.getBlockY() / 16;
-            int minY = sectionY - 17;
-            int maxY = sectionY + 16;
-            M_BUILD_WINDOW.invoke(chunk, minY, maxY);
+            int minY = Math.max(sectionY - 17, MIN_WINDOW_Y);
+            int maxY = Math.min(sectionY + 16, MAX_WINDOW_Y);
+            if (minY <= maxY) {
+                M_BUILD_WINDOW.invoke(chunk, minY, maxY);
+            }
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
