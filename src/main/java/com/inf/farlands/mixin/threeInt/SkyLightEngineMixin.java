@@ -717,12 +717,13 @@ public abstract class SkyLightEngineMixin {
         ChunkSkyLightSources s3 = getChunkSourcesOrEmpty(chunkPos.x - 1, chunkPos.z);
         ChunkSkyLightSources s4 = getChunkSourcesOrEmpty(chunkPos.x + 1, chunkPos.z);
 
-        int topSecY = storageGetTopSectionY(zeroNode);
+        int rawTop = storageGetTopSectionY(zeroNode);
         int bottomSecY = storageGetBottomSectionY();
+        int cappedTop = Math.min(rawTop, bottomSecY + 512 + 1);
         int coordX = SectionPos.sectionToBlockCoord(chunkPos.x);
         int coordZ = SectionPos.sectionToBlockCoord(chunkPos.z);
 
-        for (int i = topSecY - 1; i >= bottomSecY; i--) {
+        for (int i = cappedTop - 1; i >= bottomSecY; i--) {
             long sec = HashUtil.hashSection(chunkPos.x, i, chunkPos.z);
             DataLayer dataLayer = callGetDLToWrite(sec);
             if (dataLayer == null) {
