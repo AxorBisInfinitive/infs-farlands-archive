@@ -5,9 +5,6 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.function.Supplier;
 
-import com.inf.farlands.Config;
-import com.inf.farlands.InfFarlands;
-
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -17,8 +14,9 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.StructureManager;
+import net.minecraft.world.level.levelgen.SurfaceRules;
+import net.minecraft.world.level.levelgen.SurfaceSystem;
 import net.minecraft.world.level.levelgen.WorldGenerationContext;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -116,16 +114,6 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
         }
     }
 
-    private static final Field F_LHA;
-    static {
-        try {
-            F_LHA = ChunkAccess.class.getDeclaredField("levelHeightAccessor");
-            F_LHA.setAccessible(true);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
-    }
-
     // ---- doFill — initial generation (called by fillFromNoise) ----
 
     @Overwrite
@@ -186,8 +174,7 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
                         randomState, beardifier, cellCountXZ, segStart, maxSection);
             }
 
-            applySurfaceInWindow(level, chunk, genSettings, randomState, cellCountXZ,
-                    noiseH, noiseV, minSection, maxSection);
+            applySurface(level, chunk, genSettings, randomState, minSection, maxSection);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
@@ -225,93 +212,76 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
     }
 
     /**
-     * Run the real SurfaceSystem on the window we just filled.
-     * Temporarily replaces chunk.levelHeightAccessor with a wrapper
-     * whose getMinBuildHeight() returns the window bottom so the
-     * surface loop only walks the 34-section window instead of
-     * iterating from 134M down to -64.
+     * Apply the real SurfaceRule to the window we just filled.
+     * Only iterates columns whose heightmap is within or above
+     * the window, walking down from surfaceY to windowBottom.
+     * No LHA replacement, no heightmap cap, no custom NoiseChunk.
      */
     @Unique
-    private void applySurfaceInWindow(ServerLevel level, ChunkAccess chunk,
+    private void applySurface(ServerLevel level, ChunkAccess chunk,
             NoiseGeneratorSettings genSettings, RandomState randomState,
-            int cellCountXZ, int noiseH, int noiseV,
             int minSection, int maxSection) {
         try {
-            LevelHeightAccessor origLHA = (LevelHeightAccessor) F_LHA.get(chunk);
-            // Allow enough depth for stone-column search to find non-stone
-            // (deepslate/bedrock) without the outer loop being huge.
-            int depthBottom = origLHA.getMinBuildHeight();
             int windowBottom = minSection * 16;
-            final int capY = windowBottom + 32;
-            LevelHeightAccessor surfaceLHA = new LevelHeightAccessor() {
-                public int getMinBuildHeight() { return depthBottom; }
-                public int getMaxBuildHeight() { return Config.worldGenMaxY; }
-                public int getHeight() { return origLHA.getHeight(); }
-                public int getMinSection() { return origLHA.getMinSection(); }
-                public int getMaxSection() { return origLHA.getMaxSection(); }
-                public int getSectionsCount() { return origLHA.getSectionsCount(); }
-                public int getSectionYFromSectionIndex(int i) { return origLHA.getSectionYFromSectionIndex(i); }
-                public int getSectionIndexFromSectionY(int y) { return origLHA.getSectionIndexFromSectionY(y); }
-                public int getSectionIndex(int y) { return origLHA.getSectionIndex(y); }
-                public boolean isOutsideBuildHeight(int y) { return origLHA.isOutsideBuildHeight(y); }
-            };
-            F_LHA.set(chunk, surfaceLHA);
+            BlockState defaultBlock = genSettings.defaultBlock();
 
-            // Cap heightmap to capY so the outer loop doesn't iterate 134M times.
-            // buildSurface walks from heightmap down to getMinBuildHeight.
-            Heightmap hm = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.WORLD_SURFACE_WG);
-            int[] origHm = new int[256];
-            int hmCaps = 0;
-            for (int i = 0; i < 256; i++) {
-                int h = hm.getFirstAvailable(i & 15, i >> 4);
-                origHm[i] = h;
-                if (h > capY) {
-                    hm.update(i & 15, capY, i >> 4, Blocks.STONE.defaultBlockState());
-                    hmCaps++;
-                }
-            }
+            NoiseChunk nc = chunk.getOrCreateNoiseChunk(
+                    p -> createNoiseChunk(p, level.structureManager(), Blender.empty(), randomState));
 
-            Beardifier beardifier = Beardifier.forStructuresInChunk(
-                    level.structureManager(), chunk.getPos());
-            NoiseChunk nc = CTOR_NOISE_CHUNK.newInstance(
-                    cellCountXZ, randomState,
-                    chunk.getPos().getMinBlockX(), chunk.getPos().getMinBlockZ(),
-                    CTOR_NOISE_SETTINGS.newInstance(
-                            minSection * 16, (maxSection - minSection + 1) * 16, noiseH, noiseV),
-                    (DensityFunctions.BeardifierOrMarker) beardifier,
-                    genSettings, this.globalFluidPicker.get(), Blender.empty());
-
-            randomState.surfaceSystem().buildSurface(
-                    randomState,
-                    level.getBiomeManager(),
+            // Reflect protected SurfaceRules.Context and SurfaceRule
+            Class<?> ctxClass = Class.forName(
+                    "net.minecraft.world.level.levelgen.SurfaceRules$Context");
+            Constructor<?> ctxCtor = ctxClass.getDeclaredConstructor(
+                    SurfaceSystem.class, RandomState.class, ChunkAccess.class, NoiseChunk.class,
+                    java.util.function.Function.class, Registry.class, WorldGenerationContext.class);
+            ctxCtor.setAccessible(true);
+            Object context = ctxCtor.newInstance(new Object[]{
+                    randomState.surfaceSystem(), randomState, chunk, nc,
+                    (java.util.function.Function<BlockPos, Holder<Biome>>) level.getBiomeManager()::getBiome,
                     level.registryAccess().registryOrThrow(Registries.BIOME),
-                    genSettings.useLegacyRandomSource(),
-                    new WorldGenerationContext((NoiseBasedChunkGenerator) (Object) this, level),
-                    chunk,
-                    nc,
-                    genSettings.surfaceRule());
+                    new WorldGenerationContext((NoiseBasedChunkGenerator) (Object) this, level)});
 
-            // Restore original heightmap
-            for (int i = 0; i < 256; i++) {
-                if (origHm[i] > capY) {
-                    hm.update(i & 15, origHm[i], i >> 4, Blocks.STONE.defaultBlockState());
-                }
-            }
-            F_LHA.set(chunk, origLHA);
+            Method updateXZ = ctxClass.getDeclaredMethod("updateXZ", int.class, int.class);
+            updateXZ.setAccessible(true);
+            Method updateY = ctxClass.getDeclaredMethod("updateY", int.class, int.class, int.class, int.class, int.class, int.class);
+            updateY.setAccessible(true);
 
-            // Log
-            int maxH = 0, maxX = 0, maxZ = 0;
+            Object rule = genSettings.surfaceRule().getClass()
+                    .getDeclaredMethod("apply", ctxClass)
+                    .invoke(genSettings.surfaceRule(), context);
+            Method tryApply = rule.getClass().getDeclaredMethod("tryApply", int.class, int.class, int.class);
+            tryApply.setAccessible(true);
+
+            Heightmap hm = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.WORLD_SURFACE_WG);
+            int bx = chunk.getPos().getMinBlockX();
+            int bz = chunk.getPos().getMinBlockZ();
+            BlockPos.MutableBlockPos mpos = new BlockPos.MutableBlockPos();
+
             for (int x = 0; x < 16; x++) {
                 for (int z = 0; z < 16; z++) {
-                    int h = hm.getFirstAvailable(x, z);
-                    if (h > maxH) { maxH = h; maxX = x; maxZ = z; }
+                    int surfaceY = hm.getFirstAvailable(x, z);
+                    if (surfaceY < windowBottom) continue;
+
+                    updateXZ.invoke(context, bx + x, bz + z);
+                    int stoneAbove = 0;
+                    for (int y = surfaceY; y >= windowBottom; y--) {
+                        BlockState block = chunk.getBlockState(mpos.set(bx + x, y, bz + z));
+                        if (block == defaultBlock) {
+                            stoneAbove++;
+                            updateY.invoke(context, stoneAbove, 0, Integer.MIN_VALUE, bx + x, y, bz + z);
+                            BlockState result = (BlockState) tryApply.invoke(rule, bx + x, y, bz + z);
+                            if (result != null) {
+                                chunk.setBlockState(mpos, result, false);
+                            }
+                            if (stoneAbove >= 6) break;
+                        } else if (block.isAir()) {
+                            stoneAbove = 0;
+                        } else {
+                            break;
+                        }
+                    }
                 }
             }
-            BlockPos mp = new BlockPos(chunk.getPos().getMinBlockX() + maxX, maxH,
-                    chunk.getPos().getMinBlockZ() + maxZ);
-            BlockState top = chunk.getBlockState(mp);
-            InfFarlands.LOGGER.warn("[SURFACE] chunk={} window=[{},{}] hmCaps={} maxH={} at({},{}) top={}",
-                    chunk.getPos(), minSection, maxSection, hmCaps, maxH, maxX, maxZ, top);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
