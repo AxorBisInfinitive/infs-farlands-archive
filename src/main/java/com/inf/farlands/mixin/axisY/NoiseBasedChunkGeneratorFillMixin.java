@@ -273,7 +273,6 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
                             if (result != null) {
                                 chunk.setBlockState(mpos, result, false);
                             }
-                            if (stoneAbove >= 6) break;
                         } else if (block.isAir()) {
                             stoneAbove = 0;
                         } else {
