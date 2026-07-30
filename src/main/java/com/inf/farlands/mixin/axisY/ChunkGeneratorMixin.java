@@ -84,7 +84,7 @@ public abstract class ChunkGeneratorMixin {
             ObjectArraySet<Holder<Biome>> set = new ObjectArraySet<>();
             ChunkPos.rangeClosed(sectionpos.chunk(), 1).forEach(p -> {
                 ChunkAccess ca = genLevel.getChunk(p.x, p.z);
-                for (LevelChunkSection s : ca.getSections()) {
+                for (LevelChunkSection s : getAllSectionsOrWindow(ca)) {
                     if (s == null) {
                         continue;
                     }
@@ -250,5 +250,25 @@ public abstract class ChunkGeneratorMixin {
             public net.minecraft.world.level.border.WorldBorder getWorldBorder() { return sl.getWorldBorder(); }
             public net.minecraft.world.level.biome.BiomeManager getBiomeManager() { return sl.getBiomeManager(); }
         };
+    }
+
+    /**
+     * Collect biomes from allSections (full data) when available,
+     * falling back to getSections() (window) for chunks without
+     * the axisY allSections field (e.g. ProtoChunk during doFill).
+     * This ensures surface biomes are included even when the
+     * chunk's window is at extreme Y.
+     */
+    @SuppressWarnings("unchecked")
+    private static Iterable<LevelChunkSection> getAllSectionsOrWindow(ChunkAccess ca) {
+        try {
+            java.lang.reflect.Field f = ChunkAccess.class.getDeclaredField("allSections");
+            f.setAccessible(true);
+            java.util.Map<Integer, LevelChunkSection> all =
+                    (java.util.Map<Integer, LevelChunkSection>) f.get(ca);
+            if (all != null) return all.values();
+        } catch (Exception ignored) {
+        }
+        return java.util.Arrays.asList(ca.getSections());
     }
 }
