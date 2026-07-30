@@ -218,13 +218,13 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             int segStart, int segEnd) {
         if (segStart > segEnd) return;
         try {
-            int minBlockY = segStart * 16;
-            int maxBlockY = (segEnd + 1) * 16 - 1;
-            int height = maxBlockY - minBlockY + 1;
-            if (height % 16 != 0) height = ((height + 15) / 16) * 16;
+            int height = (segEnd - segStart + 1) * 16;
+
+            // Shift to safe Y so NoiseChunk doesn't OOM at extreme coords.
+            int offsetY = segStart * 16;
 
             NoiseSettings customNS = CTOR_NOISE_SETTINGS.newInstance(
-                    minBlockY, height, noiseH, noiseV);
+                    0, height, noiseH, noiseV);
 
             NoiseChunk nc = CTOR_NOISE_CHUNK.newInstance(
                     cellCountXZ, randomState,
@@ -235,8 +235,8 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             int actualMinCellY = F_NOISE_CHUNK_CELL_NOISE_MIN_Y.getInt(nc);
             int actualCellCountY = F_NOISE_CHUNK_CELL_COUNT_Y.getInt(nc);
 
-            doFillRangeWithNoiseChunk(nc, chunk, segStart, segEnd,
-                    actualMinCellY, actualCellCountY);
+            doFillRangeWithNoiseChunk(nc, chunk, 0, segEnd - segStart,
+                    actualMinCellY, actualCellCountY, offsetY);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
@@ -337,7 +337,7 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             int cellH = ns.getCellHeight();
             int minCellY = Mth.floorDiv(ns.minY(), cellH);
             int cellCountY = Mth.floorDiv(ns.height(), cellH);
-            return doFillRangeWithNoiseChunk(nc, chunk, minSection, maxSection, minCellY, cellCountY);
+            return doFillRangeWithNoiseChunk(nc, chunk, minSection, maxSection, minCellY, cellCountY, 0);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
@@ -346,7 +346,7 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
     @Unique
     @SuppressWarnings("null")
     private ChunkAccess doFillRangeWithNoiseChunk(NoiseChunk noisechunk, ChunkAccess chunk,
-            int minSection, int maxSection, int minCellY, int cellCountY) {
+            int minSection, int maxSection, int minCellY, int cellCountY, int offsetY) {
         try {
             Heightmap hmOcean = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.OCEAN_FLOOR_WG);
             Heightmap hmSurface = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.WORLD_SURFACE_WG);
@@ -370,7 +370,7 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
                 M_ADVANCE_CELL_X.invoke(noisechunk, cx);
                 for (int cz = 0; cz < cellsZ; cz++) {
                     fillCellColumn(noisechunk, chunk, minSection, maxSection, minCellY, cellCountY,
-                            ch, cw, cx, cz, baseX, baseZ, hmOcean, hmSurface, aquifer, mpos, cpos);
+                            ch, cw, cx, cz, baseX, baseZ, hmOcean, hmSurface, aquifer, mpos, cpos, offsetY);
                 }
             }
             return chunk;
@@ -388,7 +388,7 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             int baseX, int baseZ,
             Heightmap hmOcean, Heightmap hmSurface,
             Aquifer aquifer, BlockPos.MutableBlockPos mpos,
-            ChunkPos cpos) throws Exception {
+            ChunkPos cpos, int offsetY) throws Exception {
         int cyStart = Math.max(0, minSection * 16 / ch - minCellY);
         int cyEnd = Math.min(cellCountY - 1, (maxSection * 16 + 15) / ch - minCellY);
         if (cyStart > cyEnd) return;
@@ -398,14 +398,15 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
         for (int cy = cyEnd; cy >= cyStart; cy--) {
             M_SELECT_CELL_YZ.invoke(noisechunk, cy, cz);
             for (int ky = ch - 1; ky >= 0; ky--) {
-                int blockY = (minCellY + cy) * ch + ky;
+                int noiseY = (minCellY + cy) * ch + ky;
+                int blockY = noiseY + offsetY;
                 int ry = blockY & 15;
                 int secIdx = chunk.getSectionIndex(blockY);
                 if (prevSecIdx != secIdx) {
                     prevSecIdx = secIdx;
                     section = chunk.getSection(secIdx);
                 }
-                M_UPDATE_FOR_Y.invoke(noisechunk, blockY, (double) ky / (double) ch);
+                M_UPDATE_FOR_Y.invoke(noisechunk, noiseY, (double) ky / (double) ch);
                 for (int kx = 0; kx < cw; kx++) {
                     int blockX = baseX + cx * cw + kx;
                     int rx = blockX & 15;
@@ -416,10 +417,10 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
                         M_UPDATE_FOR_Z.invoke(noisechunk, blockZ, (double) kz / (double) cw);
                         BlockState bs = (BlockState) M_GET_INTERP_STATE.invoke(noisechunk);
                         if (bs == null) bs = settings.value().defaultBlock();
-                        bs = debugPreliminarySurfaceLevel(noisechunk, blockX, blockY, blockZ, bs);
+                        bs = debugPreliminarySurfaceLevel(noisechunk, blockX, noiseY, blockZ, bs);
                         if (bs != Blocks.AIR.defaultBlockState() && !SharedConstants.debugVoidTerrain(cpos)) {
                             section.setBlockState(rx, ry, rz, bs, false);
-                            if (blockY < 320) {
+                            if (noiseY < 320) {
                                 hmOcean.update(rx, blockY, rz, bs);
                                 hmSurface.update(rx, blockY, rz, bs);
                             }
