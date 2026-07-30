@@ -11,8 +11,8 @@ public class SkyLightEngineAddSourcesMixin {
 
     @ModifyVariable(method = "addSourcesAbove", at = @At("HEAD"), ordinal = 2, argsOnly = true)
     private int capMaxY(int maxY) {
-        // At extreme Y, maxY can be 2.14B, causing the upward search loop
-        // to iterate millions of times. Clamp to a sane limit.
-        return Math.min(maxY, 512);
+        if (maxY > 512) return 512;
+        if (maxY < -512) return -512;
+        return maxY;
     }
 }
