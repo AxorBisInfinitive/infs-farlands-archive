@@ -3,6 +3,7 @@ package com.inf.farlands.mixin.render;
 import javax.annotation.Nullable;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.ViewArea;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
 import net.minecraft.core.BlockPos;
@@ -10,6 +11,9 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 
 import com.inf.farlands.Config;
 
@@ -18,8 +22,21 @@ import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 
+import java.lang.reflect.Method;
+
 @Mixin(ViewArea.class)
 public abstract class ViewAreaMixin {
+
+    private static final Method M_BUILD_WINDOW;
+
+    static {
+        try {
+            M_BUILD_WINDOW = ChunkAccess.class.getDeclaredMethod("buildWindow", int.class, int.class);
+            M_BUILD_WINDOW.setAccessible(true);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
 
     @Shadow
     protected int sectionGridSizeX;
@@ -82,9 +99,24 @@ public abstract class ViewAreaMixin {
             }
         }
 
-        if (span > spanY) {
+        if (span > spanY && this.level instanceof ClientLevel cl) {
+            int sectionY = iy / 16;
             for (SectionRenderDispatcher.RenderSection s : this.sections) {
                 s.setDirty(false);
+            }
+            int r = this.viewDistance;
+            for (int dx = -r; dx <= r; dx++) {
+                for (int dz = -r; dz <= r; dz++) {
+                    LevelChunk chunk = cl.getChunkSource().getChunk(
+                            SectionPos.blockToSectionCoord(ix) + dx,
+                            SectionPos.blockToSectionCoord(iz) + dz,
+                            ChunkStatus.FULL, false);
+                    if (chunk != null) {
+                        try {
+                            M_BUILD_WINDOW.invoke(chunk, sectionY - 8, sectionY + 8);
+                        } catch (Exception ignored) {}
+                    }
+                }
             }
         }
     }
