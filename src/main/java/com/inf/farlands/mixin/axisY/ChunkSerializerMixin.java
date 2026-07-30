@@ -42,7 +42,6 @@ public class ChunkSerializerMixin {
     private static final Field F_LHA;
     private static final Codec<PalettedContainer<BlockState>> BLOCK_EC;
     private static final Method MAKE_BIOME_CODEC;
-    private static final Method M_BUILD_WINDOW;
 
     static {
         try {
@@ -59,9 +58,6 @@ public class ChunkSerializerMixin {
 
             MAKE_BIOME_CODEC = ChunkSerializer.class.getDeclaredMethod("makeBiomeCodec", Registry.class);
             MAKE_BIOME_CODEC.setAccessible(true);
-
-            M_BUILD_WINDOW = ChunkAccess.class.getDeclaredMethod("buildWindow", int.class, int.class);
-            M_BUILD_WINDOW.setAccessible(true);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
@@ -172,8 +168,11 @@ public class ChunkSerializerMixin {
                     (Codec<PalettedContainerRO<Holder<Biome>>>) MAKE_BIOME_CODEC.invoke(null, biomes);
 
             ListTag list = tag.getList("sections", 10);
-            int minSy = Integer.MAX_VALUE, maxSy = Integer.MIN_VALUE;
-            boolean added = false;
+            // Remove stale extreme-Y entries from previous saves to prevent duplicates
+            list.removeIf(e -> {
+                int ey = ((CompoundTag)e).contains("Y", 3) ? ((CompoundTag)e).getInt("Y") : ((CompoundTag)e).getByte("Y");
+                return ey < lMin - 1 || ey > lMax;
+            });
 
             for (int i = 0; i < list.size(); i++) {
                 CompoundTag entry = list.getCompound(i);
@@ -190,14 +189,7 @@ public class ChunkSerializerMixin {
                     LevelChunkSection s = new LevelChunkSection(states,
                             (PalettedContainerRO<Holder<Biome>>) bios);
                     all.put(sy, s);
-                    if (sy < minSy) minSy = sy;
-                    if (sy > maxSy) maxSy = sy;
-                    added = true;
                 }
-            }
-
-            if (added) {
-                M_BUILD_WINDOW.invoke(target, minSy, maxSy);
             }
         } catch (Exception e) {
             throw new RuntimeException(e);
