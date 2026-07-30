@@ -156,26 +156,30 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             int cellCountXZ = 16 / cellW;
 
             int segStart = -1;
+            boolean anyFilled = false;
             for (int sy = minSection; sy <= maxSection; sy++) {
                 LevelChunkSection s = all.get(sy);
                 if (s == null || s.hasOnlyAir()) {
                     if (segStart < 0) segStart = sy;
                 } else if (segStart >= 0) {
-                    // End of a gap segment — fill it
                     int segEnd = sy - 1;
                     fillSegment(level, chunk, genSettings, noiseH, noiseV, cellW,
                             randomState, beardifier, cellCountXZ, segStart, segEnd);
                     segStart = -1;
+                    anyFilled = true;
                 }
             }
-            // Handle trailing segment
             if (segStart >= 0) {
                 fillSegment(level, chunk, genSettings, noiseH, noiseV, cellW,
                         randomState, beardifier, cellCountXZ, segStart, maxSection);
+                anyFilled = true;
             }
 
-            applySurface(level, chunk, genSettings, randomState, minSection, maxSection);
-            ((ChunkGenerator) (Object) this).applyBiomeDecoration(level, chunk, level.structureManager());
+            if (anyFilled) {
+                applySurface(level, chunk, genSettings, randomState, minSection, maxSection);
+                // applyBiomeDecoration: disabled for rebuild diagnosis
+                // ((ChunkGenerator) (Object) this).applyBiomeDecoration(level, chunk, level.structureManager());
+            }
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
