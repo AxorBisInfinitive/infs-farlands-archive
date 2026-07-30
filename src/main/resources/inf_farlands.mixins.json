@@ -53,6 +53,7 @@
     "threeInt.PersistentEntitySectionManagerMixin",
     "threeInt.SectionPosMixin",
     "threeInt.SectionStorageMixin",
+    "threeInt.SkyLightEngineAddSourcesMixin",
     "threeInt.SkyLightEngineMixin",
     "threeInt.SkyLightSectionStorageMixin",
 
