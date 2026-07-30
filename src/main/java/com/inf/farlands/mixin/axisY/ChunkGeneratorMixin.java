@@ -60,6 +60,12 @@ public abstract class ChunkGeneratorMixin {
     public void applyBiomeDecoration(WorldGenLevel level, ChunkAccess chunk, StructureManager structureManager) {
         ChunkPos chunkpos = chunk.getPos();
         if (!SharedConstants.debugVoidTerrain(chunkpos)) {
+            // When called on a LevelChunk (fillWindowSections), wrap level
+            // so feature setBlock doesn't trigger client sync packets.
+            if (chunk instanceof net.minecraft.world.level.chunk.LevelChunk) {
+                level = wrapNoSync(level);
+            }
+            final WorldGenLevel genLevel = level;
             SectionPos sectionpos = SectionPos.of(chunkpos, chunk.getMinSection());
             BlockPos blockpos = sectionpos.origin();
             Registry<Structure> registry = level.registryAccess()
@@ -72,7 +78,7 @@ public abstract class ChunkGeneratorMixin {
             long i = worldgenrandom.setDecorationSeed(level.getSeed(), blockpos.getX(), blockpos.getZ());
             ObjectArraySet<Holder<Biome>> set = new ObjectArraySet<>();
             ChunkPos.rangeClosed(sectionpos.chunk(), 1).forEach(p -> {
-                ChunkAccess ca = level.getChunk(p.x, p.z);
+                ChunkAccess ca = genLevel.getChunk(p.x, p.z);
                 for (LevelChunkSection s : ca.getSections()) {
                     if (s == null) {
                         continue;
@@ -102,7 +108,7 @@ public abstract class ChunkGeneratorMixin {
                             structureManager
                                     .startsForStructure(sectionpos, structure)
                                     .forEach(s1 -> s1.placeInChunk(
-                                            level,
+                                            genLevel,
                                             structureManager,
                                             (ChunkGenerator) (Object) this,
                                             worldgenrandom,
@@ -166,5 +172,78 @@ public abstract class ChunkGeneratorMixin {
     @Shadow
     private static BoundingBox getWritableArea(ChunkAccess chunk) {
         throw new AbstractMethodError();
+    }
+
+    /**
+     * Wrap a ServerLevel-backed WorldGenLevel so feature block placements
+     * don't trigger client sync packets.  ProtoChunk features use
+     * WorldGenRegion (no client sync); fillWindowSections passes ServerLevel
+     * which syncs every setBlock, causing the allChanged loop at extreme Y.
+     */
+    private static WorldGenLevel wrapNoSync(WorldGenLevel delegate) {
+        return new WorldGenLevel() {
+            final net.minecraft.server.level.ServerLevel sl =
+                    (net.minecraft.server.level.ServerLevel) delegate;
+
+            public boolean setBlock(BlockPos p, net.minecraft.world.level.block.state.BlockState s, int f, int r) {
+                return sl.setBlock(p, s, 0, r);
+            }
+            public boolean removeBlock(BlockPos p, boolean moving) { return sl.removeBlock(p, moving); }
+            public boolean destroyBlock(BlockPos p, boolean drop, @javax.annotation.Nullable net.minecraft.world.entity.Entity e, int r) { return sl.destroyBlock(p, drop, e, r); }
+
+            public long getSeed() { return sl.getSeed(); }
+            public net.minecraft.server.level.ServerLevel getLevel() { return sl; }
+            public long nextSubTickCount() { return sl.nextSubTickCount(); }
+            public net.minecraft.world.ticks.LevelTickAccess<net.minecraft.world.level.block.Block> getBlockTicks() { return sl.getBlockTicks(); }
+            public net.minecraft.world.ticks.LevelTickAccess<net.minecraft.world.level.material.Fluid> getFluidTicks() { return sl.getFluidTicks(); }
+            public net.minecraft.world.level.storage.LevelData getLevelData() { return sl.getLevelData(); }
+            public net.minecraft.world.DifficultyInstance getCurrentDifficultyAt(BlockPos p) { return sl.getCurrentDifficultyAt(p); }
+            public net.minecraft.server.MinecraftServer getServer() { return sl.getServer(); }
+            public net.minecraft.world.level.chunk.ChunkSource getChunkSource() { return sl.getChunkSource(); }
+            public net.minecraft.util.RandomSource getRandom() { return sl.getRandom(); }
+            public void playSound(net.minecraft.world.entity.player.Player pl, BlockPos p, net.minecraft.sounds.SoundEvent e, net.minecraft.sounds.SoundSource s, float v, float pt) { sl.playSound(pl, p, e, s, v, pt); }
+            public void addParticle(net.minecraft.core.particles.ParticleOptions o, double x, double y, double z, double xs, double ys, double zs) { sl.addParticle(o, x, y, z, xs, ys, zs); }
+            public void levelEvent(net.minecraft.world.entity.player.Player pl, int t, BlockPos p, int d) { sl.levelEvent(pl, t, p, d); }
+            public void gameEvent(net.minecraft.core.Holder<net.minecraft.world.level.gameevent.GameEvent> e, net.minecraft.world.phys.Vec3 v, net.minecraft.world.level.gameevent.GameEvent.Context c) { sl.gameEvent(e, v, c); }
+
+            public net.minecraft.world.level.block.state.BlockState getBlockState(BlockPos p) { return sl.getBlockState(p); }
+            public net.minecraft.world.level.material.FluidState getFluidState(BlockPos p) { return sl.getFluidState(p); }
+            @javax.annotation.Nullable public net.minecraft.world.level.block.entity.BlockEntity getBlockEntity(BlockPos p) { return sl.getBlockEntity(p); }
+            public int getLightEmission(BlockPos p) { return sl.getLightEmission(p); }
+            public int getMaxLightLevel() { return sl.getMaxLightLevel(); }
+            public int getMaxBuildHeight() { return sl.getMaxBuildHeight(); }
+            public int getMinBuildHeight() { return sl.getMinBuildHeight(); }
+            public int getHeight() { return sl.getHeight(); }
+            public java.util.List<net.minecraft.world.entity.Entity> getEntities(@javax.annotation.Nullable net.minecraft.world.entity.Entity e, net.minecraft.world.phys.AABB a, java.util.function.Predicate<? super net.minecraft.world.entity.Entity> pr) { return sl.getEntities(e, a, pr); }
+            public <T extends net.minecraft.world.entity.Entity> java.util.List<T> getEntities(net.minecraft.world.level.entity.EntityTypeTest<net.minecraft.world.entity.Entity, T> t, net.minecraft.world.phys.AABB a, java.util.function.Predicate<? super T> pr) { return sl.getEntities(t, a, pr); }
+            public java.util.List<net.minecraft.world.phys.shapes.VoxelShape> getEntityCollisions(@javax.annotation.Nullable net.minecraft.world.entity.Entity e, net.minecraft.world.phys.AABB a) { return sl.getEntityCollisions(e, a); }
+            public boolean isUnobstructed(@javax.annotation.Nullable net.minecraft.world.entity.Entity e, net.minecraft.world.phys.shapes.VoxelShape s) { return sl.isUnobstructed(e, s); }
+            public net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> getBiome(BlockPos p) { return sl.getBiome(p); }
+            public net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> getNoiseBiome(int x, int y, int z) { return sl.getNoiseBiome(x, y, z); }
+            public net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> getUncachedNoiseBiome(int x, int y, int z) { return sl.getUncachedNoiseBiome(x, y, z); }
+            public int getSeaLevel() { return sl.getSeaLevel(); }
+            public boolean hasChunk(int x, int z) { return sl.hasChunk(x, z); }
+            public ChunkAccess getChunk(int x, int z) { return sl.getChunk(x, z); }
+            @javax.annotation.Nullable public ChunkAccess getChunk(int x, int z, net.minecraft.world.level.chunk.status.ChunkStatus s, boolean b) { return sl.getChunk(x, z, s, b); }
+            public net.minecraft.world.level.lighting.LevelLightEngine getLightEngine() { return sl.getLightEngine(); }
+            public BlockPos getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types t, BlockPos p) { return sl.getHeightmapPos(t, p); }
+            public int getHeight(net.minecraft.world.level.levelgen.Heightmap.Types t, int x, int z) { return sl.getHeight(t, x, z); }
+            public net.minecraft.world.level.dimension.DimensionType dimensionType() { return sl.dimensionType(); }
+            public boolean isClientSide() { return sl.isClientSide(); }
+            public int getSkyDarken() { return sl.getSkyDarken(); }
+            public boolean isEmptyBlock(BlockPos p) { return sl.isEmptyBlock(p); }
+            public boolean canSeeSky(BlockPos p) { return sl.canSeeSky(p); }
+            public float getShade(net.minecraft.core.Direction d, boolean b) { return sl.getShade(d, b); }
+            public int getBlockTint(BlockPos p, net.minecraft.world.level.ColorResolver r) { return sl.getBlockTint(p, r); }
+            public boolean isFluidAtPosition(BlockPos p, java.util.function.Predicate<net.minecraft.world.level.material.FluidState> pr) { return sl.isFluidAtPosition(p, pr); }
+            public boolean isStateAtPosition(BlockPos p, java.util.function.Predicate<net.minecraft.world.level.block.state.BlockState> pr) { return sl.isStateAtPosition(p, pr); }
+            @javax.annotation.Nullable public net.minecraft.world.level.BlockGetter getChunkForCollisions(int x, int z) { return sl.getChunkForCollisions(x, z); }
+            public java.util.List<? extends net.minecraft.world.entity.player.Player> players() { return sl.players(); }
+            public boolean isAreaLoaded(BlockPos center, int radius) { return sl.isAreaLoaded(center, radius); }
+            public net.minecraft.world.flag.FeatureFlagSet enabledFeatures() { return sl.enabledFeatures(); }
+            public net.minecraft.core.RegistryAccess registryAccess() { return sl.registryAccess(); }
+            public net.minecraft.world.level.border.WorldBorder getWorldBorder() { return sl.getWorldBorder(); }
+            public net.minecraft.world.level.biome.BiomeManager getBiomeManager() { return sl.getBiomeManager(); }
+        };
     }
 }

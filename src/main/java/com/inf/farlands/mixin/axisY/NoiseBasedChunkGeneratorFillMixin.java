@@ -177,8 +177,7 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
 
             if (anyFilled) {
                 applySurface(level, chunk, genSettings, randomState, minSection, maxSection);
-                // applyBiomeDecoration: disabled for rebuild diagnosis
-                // ((ChunkGenerator) (Object) this).applyBiomeDecoration(level, chunk, level.structureManager());
+                ((ChunkGenerator) (Object) this).applyBiomeDecoration(level, chunk, level.structureManager());
             }
         } catch (Exception e) {
             throw new RuntimeException(e);
