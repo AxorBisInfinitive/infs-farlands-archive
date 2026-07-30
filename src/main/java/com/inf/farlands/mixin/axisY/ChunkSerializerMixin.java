@@ -171,11 +171,6 @@ public class ChunkSerializerMixin {
                     (Codec<PalettedContainerRO<Holder<Biome>>>) MAKE_BIOME_CODEC.invoke(null, biomes);
 
             ListTag list = tag.getList("sections", 10);
-            // Remove stale extreme-Y entries from previous saves to prevent duplicates
-            list.removeIf(e -> {
-                int ey = ((CompoundTag)e).contains("Y", 3) ? ((CompoundTag)e).getInt("Y") : ((CompoundTag)e).getByte("Y");
-                return ey < lMin - 1 || ey > lMax;
-            });
 
             for (int i = 0; i < list.size(); i++) {
                 CompoundTag entry = list.getCompound(i);
