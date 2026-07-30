@@ -60,7 +60,7 @@ public abstract class ChunkGeneratorMixin {
     public void applyBiomeDecoration(WorldGenLevel level, ChunkAccess chunk, StructureManager structureManager) {
         ChunkPos chunkpos = chunk.getPos();
         if (!SharedConstants.debugVoidTerrain(chunkpos)) {
-            SectionPos sectionpos = SectionPos.of(chunkpos, level.getMinSection());
+            SectionPos sectionpos = SectionPos.of(chunkpos, chunk.getMinSection());
             BlockPos blockpos = sectionpos.origin();
             Registry<Structure> registry = level.registryAccess()
                     .registryOrThrow(Registries.STRUCTURE);
