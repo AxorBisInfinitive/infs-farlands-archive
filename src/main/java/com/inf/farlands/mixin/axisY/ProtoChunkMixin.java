@@ -34,7 +34,7 @@ public abstract class ProtoChunkMixin {
     public BlockState getBlockState(BlockPos pos) {
         int y = pos.getY();
         ChunkAccess ca = (ChunkAccess) (Object) this;
-        if (y < ca.getMinBuildHeight() || y >= ca.getMaxBuildHeight()) {
+        if (y < Config.worldGenMinY || y >= Config.worldGenMaxY) {
             return Blocks.VOID_AIR.defaultBlockState();
         }
         LevelChunkSection s = ca.getSection(getLevelHeightAccessor(ca).getSectionIndex(y));
@@ -47,7 +47,7 @@ public abstract class ProtoChunkMixin {
     public FluidState getFluidState(BlockPos pos) {
         int y = pos.getY();
         ChunkAccess ca = (ChunkAccess) (Object) this;
-        if (y < ca.getMinBuildHeight() || y >= ca.getMaxBuildHeight()) {
+        if (y < Config.worldGenMinY || y >= Config.worldGenMaxY) {
             return Fluids.EMPTY.defaultFluidState();
         }
         LevelChunkSection s = ca.getSection(getLevelHeightAccessor(ca).getSectionIndex(y));
