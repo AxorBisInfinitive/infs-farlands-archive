@@ -189,14 +189,13 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
                 s.fillBiomesFromNoise(biomeSource, sampler, quartX, quartY, quartZ);
             }
 
-            // Step 4 - NOISE: only fill sections inside the noise settings
-            // range.  Beyond that the density function returns wrong stone
-            // types (deepslate / bedrock on surface).
-            NoiseSettings clampedNS = genSettings.noiseSettings()
-                    .clampToHeightAccessor(chunk.getHeightAccessorForGeneration());
-            int noiseMinSection = net.minecraft.core.SectionPos.blockToSectionCoord(clampedNS.minY());
+            // Step 4 - NOISE: only fill sections inside the original
+            // NoiseSettings range (e.g. -4..19 for overworld).  Using
+            // clampToHeightAccessor on a LevelChunk with axisY window
+            // produces a giant range that shifts noise evaluation.
+            int noiseMinSection = net.minecraft.core.SectionPos.blockToSectionCoord(orig.minY());
             int noiseMaxSection = net.minecraft.core.SectionPos.blockToSectionCoord(
-                    clampedNS.minY() + clampedNS.height() - 1);
+                    orig.minY() + orig.height() - 1);
             Beardifier beardifier = Beardifier.forStructuresInChunk(
                     level.structureManager(), cpos);
             int cellCountXZ = 16 / cellW;
