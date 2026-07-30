@@ -58,6 +58,7 @@ public abstract class ChunkGeneratorMixin {
     @SuppressWarnings("null")
     @Overwrite
     public void applyBiomeDecoration(WorldGenLevel level, ChunkAccess chunk, StructureManager structureManager) {
+        System.err.println("[ABD] called chunk=" + chunk.getPos() + " isLC=" + (chunk instanceof net.minecraft.world.level.chunk.LevelChunk));
         ChunkPos chunkpos = chunk.getPos();
         if (!SharedConstants.debugVoidTerrain(chunkpos)) {
             // When called on a LevelChunk (fillWindowSections), wrap level
