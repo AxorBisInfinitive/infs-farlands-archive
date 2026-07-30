@@ -30,6 +30,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.lang.reflect.Field;
 import java.util.Map;
@@ -37,6 +38,8 @@ import java.util.function.Consumer;
 
 @Mixin(LevelChunk.class)
 public abstract class LevelChunkMixin {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger("inf_farlands.persist");
 
     private static final Field F_ALL_SECTIONS;
     private static final Field F_BIOME_REGISTRY;
@@ -67,7 +70,10 @@ public abstract class LevelChunkMixin {
         try {
             Map<Integer, LevelChunkSection> protoAll = (Map<Integer, LevelChunkSection>) F_ALL_SECTIONS.get(protoChunk);
             Map<Integer, LevelChunkSection> selfAll = (Map<Integer, LevelChunkSection>) F_ALL_SECTIONS.get(this);
+            boolean protoHad134M = protoAll.containsKey(134_217_728);
             selfAll.putAll(protoAll);
+            LOGGER.warn("[PERSIST] transferAllSections: protoHad134M={} selfHas134M={} selfSize={}",
+                    protoHad134M, selfAll.containsKey(134_217_728), selfAll.size());
         } catch (Exception e) {
             throw new RuntimeException("Failed to transfer allSections from ProtoChunk", e);
         }

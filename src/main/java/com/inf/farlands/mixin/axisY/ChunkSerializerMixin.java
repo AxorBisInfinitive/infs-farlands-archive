@@ -29,6 +29,8 @@ import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.chunk.storage.ChunkSerializer;
 import net.minecraft.world.level.lighting.LevelLightEngine;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -37,6 +39,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(ChunkSerializer.class)
 public class ChunkSerializerMixin {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger("inf_farlands.persist");
 
     private static final Field F_ALL_SECTIONS;
     private static final Field F_LHA;
@@ -187,8 +191,11 @@ public class ChunkSerializerMixin {
                     LevelChunkSection s = new LevelChunkSection(states,
                             (PalettedContainerRO<Holder<Biome>>) bios);
                     all.put(sy, s);
+                    LOGGER.warn("[PERSIST] loadWindowSections: loaded SY={} hasOnlyAir={}", sy, s.hasOnlyAir());
                 }
             }
+            LOGGER.warn("[PERSIST] loadWindowSections done: allSections size={} has134M={}",
+                    all.size(), all.containsKey(134_217_728));
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
