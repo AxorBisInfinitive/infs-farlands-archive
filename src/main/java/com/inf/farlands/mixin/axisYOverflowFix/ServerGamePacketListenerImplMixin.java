@@ -3,6 +3,7 @@ package com.inf.farlands.mixin.axisYOverflowFix;
 import com.inf.farlands.Config;
 
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.world.level.Level;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -23,7 +24,7 @@ public class ServerGamePacketListenerImplMixin {
     @Redirect(method = "handleUseItemOn",
             at = @At(value = "INVOKE",
                      target = "Lnet/minecraft/world/level/Level;getMaxBuildHeight()I"))
-    private int fixPlaceMaxBuildHeight() {
+    private int fixPlaceMaxBuildHeight(Level level) {
         return Config.worldGenMaxY;
     }
 }
