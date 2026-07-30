@@ -221,9 +221,10 @@ public abstract class ChunkAccessMixin {
     @Overwrite
     public int getHighestFilledSectionIndex() {
         int max = -1;
+	        int sectionsCount = this.getSections().length;
         for (Integer sy : this.allSections.keySet()) {
             int idx = _indexFromY(sy);
-            if (idx > max) {
+            if (idx >= 0 && idx < sectionsCount && idx > max) {
                 max = idx;
             }
         }
