@@ -181,21 +181,29 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             int quartX = net.minecraft.core.QuartPos.fromBlock(cpos.getMinBlockX());
             int quartZ = net.minecraft.core.QuartPos.fromBlock(cpos.getMinBlockZ());
 
-            // Step 1 — BIOMES
+            int noiseMinSection = net.minecraft.core.SectionPos.blockToSectionCoord(orig.minY());
+            int noiseMaxSection = net.minecraft.core.SectionPos.blockToSectionCoord(
+                    orig.minY() + orig.height() - 1);
+
+            // Pre-create sections in the noise range so biomes and terrain
+            // have somewhere to write.  BetaDensityFunction queries biomes
+            // via chunk.getNoiseBiome() which needs populated sections.
+            for (int sy = Math.max(minSection, noiseMinSection);
+                    sy <= Math.min(maxSection, noiseMaxSection); sy++) {
+                chunk.getSection(chunk.getSectionIndexFromSectionY(sy));
+            }
+
+            // Step 1 — BIOMES: fill biome data for window sections that
+            // overlap the noise range (pre-created above).
             for (int sy = minSection; sy <= maxSection; sy++) {
+                if (sy < noiseMinSection || sy > noiseMaxSection) continue;
                 LevelChunkSection s = all.get(sy);
-                if (s == null || s.hasOnlyAir()) continue;
+                if (s == null) continue;
                 int quartY = net.minecraft.core.QuartPos.fromSection(sy);
                 s.fillBiomesFromNoise(biomeSource, sampler, quartX, quartY, quartZ);
             }
 
-            // Step 4 - NOISE: only fill sections inside the original
-            // NoiseSettings range (e.g. -4..19 for overworld).  Using
-            // clampToHeightAccessor on a LevelChunk with axisY window
-            // produces a giant range that shifts noise evaluation.
-            int noiseMinSection = net.minecraft.core.SectionPos.blockToSectionCoord(orig.minY());
-            int noiseMaxSection = net.minecraft.core.SectionPos.blockToSectionCoord(
-                    orig.minY() + orig.height() - 1);
+            // Step 4 - NOISE: fill empty sections with terrain blocks.
             Beardifier beardifier = Beardifier.forStructuresInChunk(
                     level.structureManager(), cpos);
             int cellCountXZ = 16 / cellW;
@@ -205,7 +213,7 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             for (int sy = minSection; sy <= maxSection; sy++) {
                 if (sy < noiseMinSection || sy > noiseMaxSection) continue;
                 LevelChunkSection s = all.get(sy);
-                if (s == null || s.hasOnlyAir()) {
+                if (s.hasOnlyAir()) {
                     if (segStart < 0) segStart = sy;
                 } else if (segStart >= 0) {
                     fillSegment(level, chunk, genSettings, noiseH, noiseV, cellW,
