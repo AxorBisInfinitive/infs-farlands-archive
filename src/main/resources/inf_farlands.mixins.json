@@ -15,7 +15,6 @@
     "audioOverflowFix.SnifferSoundInstanceMixin",
     "audioOverflowFix.SoundEngineMixin",
 
-    "noise.AquiferCreateMixin",
     "noise.NoiseBasedChunkGeneratorMixin",
     "noise.NoiseChunkMixin",
 
