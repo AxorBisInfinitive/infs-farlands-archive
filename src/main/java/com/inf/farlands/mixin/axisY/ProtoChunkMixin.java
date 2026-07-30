@@ -1,5 +1,7 @@
 package com.inf.farlands.mixin.axisY;
 
+import com.inf.farlands.Config;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.block.Blocks;
@@ -52,6 +54,30 @@ public abstract class ProtoChunkMixin {
         return (s == null || s.hasOnlyAir())
                 ? Fluids.EMPTY.defaultFluidState()
                 : s.getFluidState(pos.getX() & 15, y & 15, pos.getZ() & 15);
+    }
+
+    /**
+     * SurfaceSystem.buildSurface's BlockColumn.setBlock clamps surface
+     * placement at the LHA returned here.  The default ProtoChunk delegates
+     * to ServerLevel (min=-64, max=320), which rejects grass/dirt above
+     * Y=320 and at all extreme Y.  Return a wrapper that uses our Config
+     * bounds instead, so surface layers can be placed at any Y.
+     */
+    @Overwrite
+    public LevelHeightAccessor getHeightAccessorForGeneration() {
+        ChunkAccess ca = (ChunkAccess) (Object) this;
+        return new LevelHeightAccessor() {
+            public int getMinBuildHeight() { return Config.worldGenMinY; }
+            public int getMaxBuildHeight() { return Config.worldGenMaxY; }
+            public int getMinSection()     { return ca.getMinSection(); }
+            public int getMaxSection()     { return ca.getMaxSection(); }
+            public int getSectionsCount()  { return ca.getSectionsCount(); }
+            public int getSectionYFromSectionIndex(int i) { return ca.getSectionYFromSectionIndex(i); }
+            public int getSectionIndexFromSectionY(int y) { return ca.getSectionIndexFromSectionY(y); }
+            public int getSectionIndex(int y) { return ca.getSectionIndex(y); }
+            public int getHeight()         { return ca.getHeight(); }
+            public boolean isOutsideBuildHeight(int y) { return ca.isOutsideBuildHeight(y); }
+        };
     }
 
     private static LevelHeightAccessor getLevelHeightAccessor(ChunkAccess ca) {
