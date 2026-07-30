@@ -238,9 +238,13 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             int minSection, int maxSection) {
         try {
             LevelHeightAccessor origLHA = (LevelHeightAccessor) F_LHA.get(chunk);
+            // Allow enough depth for stone-column search to find non-stone
+            // (deepslate/bedrock) without the outer loop being huge.
+            int depthBottom = origLHA.getMinBuildHeight();
             int windowBottom = minSection * 16;
+            final int capY = windowBottom + 32;
             LevelHeightAccessor surfaceLHA = new LevelHeightAccessor() {
-                public int getMinBuildHeight() { return windowBottom; }
+                public int getMinBuildHeight() { return depthBottom; }
                 public int getMaxBuildHeight() { return Config.worldGenMaxY; }
                 public int getHeight() { return origLHA.getHeight(); }
                 public int getMinSection() { return origLHA.getMinSection(); }
@@ -252,6 +256,20 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
                 public boolean isOutsideBuildHeight(int y) { return origLHA.isOutsideBuildHeight(y); }
             };
             F_LHA.set(chunk, surfaceLHA);
+
+            // Cap heightmap to capY so the outer loop doesn't iterate 134M times.
+            // buildSurface walks from heightmap down to getMinBuildHeight.
+            Heightmap hm = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.WORLD_SURFACE_WG);
+            int[] origHm = new int[256];
+            int hmCaps = 0;
+            for (int i = 0; i < 256; i++) {
+                int h = hm.getFirstAvailable(i & 15, i >> 4);
+                origHm[i] = h;
+                if (h > capY) {
+                    hm.update(i & 15, capY, i >> 4, Blocks.STONE.defaultBlockState());
+                    hmCaps++;
+                }
+            }
 
             Beardifier beardifier = Beardifier.forStructuresInChunk(
                     level.structureManager(), chunk.getPos());
@@ -273,8 +291,15 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
                     nc,
                     genSettings.surfaceRule());
 
-            // Log highest heightmap to verify surface reached extreme Y
-            Heightmap hm = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.WORLD_SURFACE_WG);
+            // Restore original heightmap
+            for (int i = 0; i < 256; i++) {
+                if (origHm[i] > capY) {
+                    hm.update(i & 15, origHm[i], i >> 4, Blocks.STONE.defaultBlockState());
+                }
+            }
+            F_LHA.set(chunk, origLHA);
+
+            // Log
             int maxH = 0, maxX = 0, maxZ = 0;
             for (int x = 0; x < 16; x++) {
                 for (int z = 0; z < 16; z++) {
@@ -285,10 +310,8 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             BlockPos mp = new BlockPos(chunk.getPos().getMinBlockX() + maxX, maxH,
                     chunk.getPos().getMinBlockZ() + maxZ);
             BlockState top = chunk.getBlockState(mp);
-            InfFarlands.LOGGER.warn("[SURFACE] chunk={} window=[{},{}] maxH={} at({},{}) top={}",
-                    chunk.getPos(), minSection, maxSection, maxH, maxX, maxZ, top);
-
-            F_LHA.set(chunk, origLHA);
+            InfFarlands.LOGGER.warn("[SURFACE] chunk={} window=[{},{}] hmCaps={} maxH={} at({},{}) top={}",
+                    chunk.getPos(), minSection, maxSection, hmCaps, maxH, maxX, maxZ, top);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
