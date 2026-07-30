@@ -299,12 +299,12 @@ public abstract class SkyLightEngineMixin {
     @Overwrite
     public void setLightEnabled(ChunkPos chunkPos, boolean lightEnabled) {
         storageSetLightEnabled(
-                SectionPos.getZeroNode(chunkPos.x, chunkPos.z), lightEnabled);
+                HashUtil.hashSection(chunkPos.x, 0, chunkPos.z), lightEnabled);
         if (lightEnabled) {
             ChunkSkyLightSources sources = getChunkSourcesOrEmpty(chunkPos.x, chunkPos.z);
             int i = sources.getHighestLowestSourceY() - 1;
             int j = SectionPos.blockToSectionCoord(i) + 1;
-            long k = SectionPos.getZeroNode(chunkPos.x, chunkPos.z);
+            long k = HashUtil.hashSection(chunkPos.x, 0, chunkPos.z);
             int l = storageGetTopSectionY(k);
             int i1 = Math.max(storageGetBottomSectionY(), j);
             int limit = Math.min(l - 1, i1 + 512);
