@@ -256,15 +256,22 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             Method tryApply = rule.getClass().getDeclaredMethod("tryApply", int.class, int.class, int.class);
             tryApply.setAccessible(true);
 
-            Heightmap hm = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.WORLD_SURFACE_WG);
+            BlockPos.MutableBlockPos mpos = new BlockPos.MutableBlockPos();
             int bx = chunk.getPos().getMinBlockX();
             int bz = chunk.getPos().getMinBlockZ();
-            BlockPos.MutableBlockPos mpos = new BlockPos.MutableBlockPos();
 
             for (int x = 0; x < 16; x++) {
                 for (int z = 0; z < 16; z++) {
-                    int surfaceY = hm.getFirstAvailable(x, z);
-                    if (surfaceY < windowBottom) continue;
+                    // Find surface by scanning from window top, since extreme-Y
+                    // sections don't update the heightmap (to keep client compat).
+                    int surfaceY = -1;
+                    for (int y = (maxSection + 1) * 16 - 1; y >= windowBottom; y--) {
+                        if (!chunk.getBlockState(mpos.set(bx + x, y, bz + z)).isAir()) {
+                            surfaceY = y;
+                            break;
+                        }
+                    }
+                    if (surfaceY < 0) continue;
 
                     updateXZ.invoke(context, bx + x, bz + z);
                     int stoneAbove = 0;
@@ -385,11 +392,13 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
                         bs = debugPreliminarySurfaceLevel(noisechunk, blockX, blockY, blockZ, bs);
                         if (bs != Blocks.AIR.defaultBlockState() && !SharedConstants.debugVoidTerrain(cpos)) {
                             section.setBlockState(rx, ry, rz, bs, false);
-                            hmOcean.update(rx, blockY, rz, bs);
-                            hmSurface.update(rx, blockY, rz, bs);
+                            if (blockY < 320) {
+                                hmOcean.update(rx, blockY, rz, bs);
+                                hmSurface.update(rx, blockY, rz, bs);
+                            }
                             if (aquifer.shouldScheduleFluidUpdate() && !bs.getFluidState().isEmpty()) {
-                                mpos.set(blockX, blockY, blockZ);
                                 if (chunk instanceof ProtoChunk) {
+                                    mpos.set(blockX, blockY, blockZ);
                                     chunk.markPosForPostprocessing(mpos);
                                 }
                             }
