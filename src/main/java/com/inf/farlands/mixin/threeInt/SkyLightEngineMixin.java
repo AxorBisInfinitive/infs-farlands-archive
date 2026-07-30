@@ -319,11 +319,15 @@ public abstract class SkyLightEngineMixin {
         storageSetLightEnabled(
                 HashUtil.hashSection(chunkPos.x, 0, chunkPos.z), lightEnabled);
         if (lightEnabled) {
+            long k = HashUtil.hashSection(chunkPos.x, 0, chunkPos.z);
+            int l = storageGetTopSectionY(k);
+            // Skip fill loop when topSectionY is extreme — no DataLayers exist
+            // at those Ys, and the HashMap probes just waste CPU.
+            if (l > 1024 || l < -1024) return;
+
             ChunkSkyLightSources sources = getChunkSourcesOrEmpty(chunkPos.x, chunkPos.z);
             int i = sources.getHighestLowestSourceY() - 1;
             int j = SectionPos.blockToSectionCoord(i) + 1;
-            long k = HashUtil.hashSection(chunkPos.x, 0, chunkPos.z);
-            int l = storageGetTopSectionY(k);
             int i1 = Math.max(storageGetBottomSectionY(), j);
             int limit = Math.min(l - 1, i1 + 512);
             for (int j1 = l - 1; j1 >= Math.max(i1, limit); j1--) {
