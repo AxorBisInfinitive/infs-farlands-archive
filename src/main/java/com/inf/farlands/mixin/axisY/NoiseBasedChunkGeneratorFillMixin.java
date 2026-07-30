@@ -34,13 +34,9 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 @Mixin(NoiseBasedChunkGenerator.class)
 public abstract class NoiseBasedChunkGeneratorFillMixin {
-
-    private static final Logger LOGGER = LoggerFactory.getLogger("inf_farlands.persist");
 
     @Shadow
     protected Holder<NoiseGeneratorSettings> settings;
@@ -141,9 +137,6 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             @SuppressWarnings("unchecked")
             java.util.Map<Integer, LevelChunkSection> all =
                     (java.util.Map<Integer, LevelChunkSection>) allF.get(chunk);
-
-            LOGGER.warn("[PERSIST] fillWindowSections: min={} max={} allSize={} has134M={}",
-                    minSection, maxSection, all.size(), all.containsKey(134_217_728));
 
             NoiseGeneratorSettings genSettings = this.settings.value();
             NoiseSettings orig = genSettings.noiseSettings();

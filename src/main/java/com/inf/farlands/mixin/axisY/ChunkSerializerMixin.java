@@ -29,8 +29,6 @@ import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.chunk.storage.ChunkSerializer;
 import net.minecraft.world.level.lighting.LevelLightEngine;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -39,8 +37,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(ChunkSerializer.class)
 public class ChunkSerializerMixin {
-
-    private static final Logger LOGGER = LoggerFactory.getLogger("inf_farlands.persist");
 
     private static final Field F_ALL_SECTIONS;
     private static final Field F_LHA;
@@ -123,21 +119,6 @@ public class ChunkSerializerMixin {
             ChunkPos cpos = chunk.getPos();
 
             Map<Integer, LevelChunkSection> all = (Map<Integer, LevelChunkSection>) F_ALL_SECTIONS.get(chunk);
-
-            int extremeCount = 0;
-            int extremeMax = Integer.MIN_VALUE;
-            int extremeMin = Integer.MAX_VALUE;
-            for (int sy : all.keySet()) {
-                if (sy < lMin - 1 || sy > lMax) {
-                    extremeCount++;
-                    if (sy > extremeMax) extremeMax = sy;
-                    if (sy < extremeMin) extremeMin = sy;
-                }
-            }
-            LOGGER.warn("[PERSIST] appendWindowSections: chunk=({},{}) allSize={} extreme={} range=[{},{}] has134728={}",
-                    cpos.x, cpos.z, all.size(), extremeCount, extremeMin, extremeMax,
-                    all.containsKey(134_217_728));
-
             ListTag list = tag.getList("sections", 10);
             // Remove stale extreme-Y entries from previous saves to prevent duplicates
             list.removeIf(e -> {
@@ -164,8 +145,6 @@ public class ChunkSerializerMixin {
                 if (sl != null && !sl.isEmpty()) entry.putByteArray("SkyLight", sl.getData());
                 entry.putInt("Y", sy);
                 list.add(entry);
-                LOGGER.warn("[PERSIST] appendWindowSections: wrote SY={} hasBlock={} hasLight={}",
-                        sy, hasBlock, hasLight);
             }
             tag.put("sections", list);
             cir.setReturnValue(tag);
@@ -209,11 +188,8 @@ public class ChunkSerializerMixin {
                     LevelChunkSection s = new LevelChunkSection(states,
                             (PalettedContainerRO<Holder<Biome>>) bios);
                     all.put(sy, s);
-                    LOGGER.warn("[PERSIST] loadWindowSections: loaded SY={} hasOnlyAir={}", sy, s.hasOnlyAir());
                 }
             }
-            LOGGER.warn("[PERSIST] loadWindowSections done: allSections size={} has134M={}",
-                    all.size(), all.containsKey(134_217_728));
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
