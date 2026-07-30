@@ -45,8 +45,7 @@ public class ChunkHolderMixin {
         LevelChunk levelchunk = this.getTickingChunk();
         if (levelchunk != null) {
             int i = levelchunk.getSectionIndex(pos.getY());
-            if (i < 0) return;
-            if (i < MAX_SECTION_INDEX) {
+            if (i >= 0 && i < MAX_SECTION_INDEX) {
                 if (i >= this.changedBlocksPerSection.length) {
                     ShortSet[] expanded = new ShortSet[Math.min(i + 1, MAX_SECTION_INDEX)];
                     System.arraycopy(this.changedBlocksPerSection, 0, expanded, 0, this.changedBlocksPerSection.length);
