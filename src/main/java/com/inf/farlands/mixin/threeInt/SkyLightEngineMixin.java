@@ -301,12 +301,17 @@ public abstract class SkyLightEngineMixin {
         storageSetLightEnabled(
                 SectionPos.getZeroNode(chunkPos.x, chunkPos.z), lightEnabled);
         if (lightEnabled) {
+            long k = SectionPos.getZeroNode(chunkPos.x, chunkPos.z);
+            int l = storageGetTopSectionY(k);
+            // If the column's top section is at extreme Y, skip the fill loop.
+            // DataLayers at extreme Y don't need sky-light filling.
+            int bottom = storageGetBottomSectionY();
+            if (l - bottom > 1024) return;
+
             ChunkSkyLightSources sources = getChunkSourcesOrEmpty(chunkPos.x, chunkPos.z);
             int i = sources.getHighestLowestSourceY() - 1;
             int j = SectionPos.blockToSectionCoord(i) + 1;
-            long k = SectionPos.getZeroNode(chunkPos.x, chunkPos.z);
-            int l = storageGetTopSectionY(k);
-            int i1 = Math.max(storageGetBottomSectionY(), j);
+            int i1 = Math.max(bottom, j);
             int limit = Math.min(l - 1, i1 + 512);
             for (int j1 = l - 1; j1 >= Math.max(i1, limit); j1--) {
                 long secKey = HashUtil.hashSection(chunkPos.x, j1, chunkPos.z);
