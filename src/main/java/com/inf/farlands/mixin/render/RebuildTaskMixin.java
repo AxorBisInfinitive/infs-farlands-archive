@@ -1,38 +1,27 @@
 package com.inf.farlands.mixin.render;
 
-import net.minecraft.client.renderer.SectionBufferBuilderPack;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
 
-import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import org.spongepowered.asm.mixin.injection.Redirect;
 
 /**
- * Fix: when async section compile fails because neighbor chunks aren't
- * loaded yet (hasAllNeighbors returns false), re-mark the section as dirty
- * so compileSections retries next frame. Without this, the cancel() call
- * clears dirty and the section stays EMPTY forever after a large-Y
- * teleport.
+ * Fix: when async section compile is cancelled (hasAllNeighbors fails,
+ * external cancelTasks, etc.), set dirty=true so compileSections retries
+ * next frame instead of leaving the section permanently EMPTY.
  *
- * <p>The inject point is after cancel() in doTask's hasAllNeighbors failure
- * branch. This is the only cancel() call site in doTask—the isCancelled
- * check at the top returns directly without invoking cancel.
+ * <p>cancel() calls RenderSection.setDirty(false) which prevents retry.
+ * We redirect this to setDirty(true). In the normal cancelTasks()→
+ * new-task flow, setNotDirty() in the new cycle restores dirty=false.
  */
 @Mixin(targets = "net.minecraft.client.renderer.chunk.SectionRenderDispatcher$RenderSection$RebuildTask")
 public abstract class RebuildTaskMixin {
 
-    @Shadow
-    @Final
-    private SectionRenderDispatcher.RenderSection this$0;
-
-    @Inject(method = "doTask",
+    @Redirect(method = "cancel",
             at = @At(value = "INVOKE",
-                     target = "Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection$RebuildTask;cancel()V",
-                     shift = At.Shift.AFTER))
-    private void retryOnNeighborFail(SectionBufferBuilderPack pack, CallbackInfoReturnable<?> cir) {
-        this$0.setDirty(true);
+                     target = "Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection;setDirty(Z)V"))
+    private void keepDirtyOnCancel(SectionRenderDispatcher.RenderSection section, boolean dirty) {
+        section.setDirty(true);
     }
 }
