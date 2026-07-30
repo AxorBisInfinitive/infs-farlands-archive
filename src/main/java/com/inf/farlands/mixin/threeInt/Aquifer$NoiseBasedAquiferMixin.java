@@ -62,8 +62,15 @@ public abstract class Aquifer$NoiseBasedAquiferMixin {
     @Shadow
     protected abstract int gridX(int x);
 
-    @Shadow
-    protected abstract int gridY(int y);
+    /**
+     * Cap Y input to prevent OOM when noiseSettings.minY is at extreme
+     * coordinates. At extreme Y there is no fluid — aquifer grid doesn't
+     * need accurate positioning.
+     */
+    @Overwrite
+    protected int gridY(int y) {
+        return Math.floorDiv(Math.min(Math.max(y, -1024), 1024) + 1, 12);
+    }
 
     @Shadow
     protected abstract int gridZ(int z);
