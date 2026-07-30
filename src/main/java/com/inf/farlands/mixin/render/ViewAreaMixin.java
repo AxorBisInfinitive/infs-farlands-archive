@@ -83,7 +83,9 @@ public abstract class ViewAreaMixin {
         }
 
         if (span > spanY) {
-            Minecraft.getInstance().levelRenderer.allChanged();
+            for (SectionRenderDispatcher.RenderSection s : this.sections) {
+                s.setDirty(false);
+            }
         }
     }
 
