@@ -267,6 +267,24 @@ public abstract class SkyLightEngineMixin {
         }
     }
 
+    private static final Field F_UPDATING_DATA;
+    static {
+        try {
+            F_UPDATING_DATA = LayerLightSectionStorage.class.getDeclaredField("updatingSectionData");
+            F_UPDATING_DATA.setAccessible(true);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private DataLayer getLayerFast(long secKey) {
+        try {
+            return ((net.minecraft.world.level.lighting.DataLayerStorageMap<?>) F_UPDATING_DATA.get(refStorage())).getLayer(secKey);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     private DataLayer callGetDLToWrite(long sec) {
         try {
             java.lang.reflect.Method m = net.minecraft.world.level.lighting.LayerLightSectionStorage.class
@@ -310,7 +328,7 @@ public abstract class SkyLightEngineMixin {
             int limit = Math.min(l - 1, i1 + 512);
             for (int j1 = l - 1; j1 >= Math.max(i1, limit); j1--) {
                 long secKey = HashUtil.hashSection(chunkPos.x, j1, chunkPos.z);
-                DataLayer datalayer = HashUtil.callGetDataLayerToWrite(refStorage(), secKey);
+                DataLayer datalayer = getLayerFast(secKey);
                 if (datalayer != null && datalayer.isEmpty()) {
                     datalayer.fill(15);
                 }
