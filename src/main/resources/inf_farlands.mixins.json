@@ -19,7 +19,6 @@
     "noise.NoiseChunkMixin",
 
     "render.LevelRendererMixin",
-    "render.RebuildTaskMixin",
     "render.SectionOcclusionGraphMixin",
     "render.ViewAreaMixin",
 

@@ -57,13 +57,12 @@ public class ClientLevelMixin {
                 throw new RuntimeException(e);
             }
         }
-        // DISABLED for testing: lightOnInSection fallback supersedes this
-        // if (sectionY < -4 || sectionY > 20) {
-        //     long now = System.currentTimeMillis();
-        //     if (now - this.lastAllChangedTime > COOLDOWN_MS) {
-        //         this.lastAllChangedTime = now;
-        //         Minecraft.getInstance().levelRenderer.allChanged();
-        //     }
-        // }
+        if (sectionY < -4 || sectionY > 20) {
+            long now = System.currentTimeMillis();
+            if (now - this.lastAllChangedTime > COOLDOWN_MS) {
+                this.lastAllChangedTime = now;
+                Minecraft.getInstance().levelRenderer.allChanged();
+            }
+        }
     }
 }
