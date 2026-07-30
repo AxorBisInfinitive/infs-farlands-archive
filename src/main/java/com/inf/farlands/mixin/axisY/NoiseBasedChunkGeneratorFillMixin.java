@@ -272,6 +272,14 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
                     nc,
                     genSettings.surfaceRule());
 
+            // Log a sample column to verify surface was applied
+            Heightmap hm = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.WORLD_SURFACE_WG);
+            int sampleY = hm.getFirstAvailable(8, 8);
+            BlockState top = chunk.getBlockState(new BlockPos(
+                    chunk.getPos().getMinBlockX() + 8, sampleY, chunk.getPos().getMinBlockZ() + 8));
+            System.err.println("[SURFACE] chunk=" + chunk.getPos() + " window=[" + minSection + "," + maxSection
+                    + "] sampleHeight=" + sampleY + " topBlock=" + top);
+
             F_LHA.set(chunk, origLHA);
         } catch (Exception e) {
             throw new RuntimeException(e);
