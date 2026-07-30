@@ -177,17 +177,6 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
 
             if (anyFilled) {
                 applySurface(level, chunk, genSettings, randomState, minSection, maxSection);
-                ((ChunkGenerator) (Object) this).applyBiomeDecoration(level, chunk, level.structureManager());
-                // Prime heightmap entries that weren't filled (extreme Y skips
-                // them to prevent bit expansion).  Prevents "Unprimed heightmap".
-                Heightmap hmOcean = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.OCEAN_FLOOR_WG);
-                Heightmap hmSurface = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.WORLD_SURFACE_WG);
-                int minBH = chunk.getMinBuildHeight();
-                for (int i = 0; i < 256; i++) {
-                    int x = i & 15, z = i >> 4;
-                    hmOcean.update(x, minBH, z, Blocks.AIR.defaultBlockState());
-                    hmSurface.update(x, minBH, z, Blocks.AIR.defaultBlockState());
-                }
             }
         } catch (Exception e) {
             throw new RuntimeException(e);
