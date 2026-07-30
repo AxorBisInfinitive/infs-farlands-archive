@@ -9,6 +9,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Mutable;
+import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -63,5 +64,40 @@ public class HeightmapMixin {
         if (yObj == null) return vanillaMin;
         int cap = yObj - 2048;
         return Math.max(vanillaMin, cap);
+    }
+
+    /**
+     * Fix: when server-side ensureCapacity expanded the BitStorage for
+     * extreme-Y heightmap values, the serialised long[] is larger than
+     * the client's default 9-bit allocation.  Instead of falling into
+     * primeHeightmaps (which freezes because getHighestSectionPosition
+     * returns an extreme value), rebuild the BitStorage to match the
+     * server's data size and copy directly.
+     */
+    @Overwrite
+    public void setRawData(ChunkAccess chunk, Heightmap.Types type, long[] data) {
+        long[] along = this.data.getRaw();
+        if (along.length == data.length) {
+            System.arraycopy(data, 0, along, 0, data.length);
+        } else {
+            int bits = Math.max(1, data.length / 4);
+            SimpleBitStorage news = new SimpleBitStorage(bits, 256);
+            System.arraycopy(data, 0, news.getRaw(), 0, data.length);
+            this.data = news;
+        }
+    }
+
+    /**
+     * Defence-in-depth: cap the loop in primeHeightmaps so any future
+     * path that reaches it on a chunk whose window covers extreme Y
+     * won't iterate 2.14B times per column.
+     */
+    @Redirect(method = "primeHeightmaps",
+            at = @At(value = "INVOKE",
+                    target = "Lnet/minecraft/world/level/chunk/ChunkAccess;getHighestSectionPosition()I"))
+    private static int capPrimeHeightmapsLoop(ChunkAccess chunk) {
+        int raw = chunk.getHighestSectionPosition();
+        int cap = chunk.getMinBuildHeight() + 2048;
+        return Math.min(raw, cap);
     }
 }
