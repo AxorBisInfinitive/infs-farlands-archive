@@ -162,10 +162,8 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
 
             int segStart = -1;
             boolean anyFilled = false;
-            int minSy = level.getMinSection();
             for (int si = 0; si < syArray.length; si++) {
                 int sy = syArray[si];
-                if (sy < minSy) continue;
                 LevelChunkSection s = all.get(sy);
                 if (s == null || s.hasOnlyAir()) {
                     if (segStart < 0) segStart = sy;
