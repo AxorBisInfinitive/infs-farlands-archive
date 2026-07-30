@@ -123,6 +123,21 @@ public class ChunkSerializerMixin {
             ChunkPos cpos = chunk.getPos();
 
             Map<Integer, LevelChunkSection> all = (Map<Integer, LevelChunkSection>) F_ALL_SECTIONS.get(chunk);
+
+            int extremeCount = 0;
+            int extremeMax = Integer.MIN_VALUE;
+            int extremeMin = Integer.MAX_VALUE;
+            for (int sy : all.keySet()) {
+                if (sy < lMin - 1 || sy > lMax) {
+                    extremeCount++;
+                    if (sy > extremeMax) extremeMax = sy;
+                    if (sy < extremeMin) extremeMin = sy;
+                }
+            }
+            LOGGER.warn("[PERSIST] appendWindowSections: chunk=({},{}) allSize={} extreme={} range=[{},{}] has134728={}",
+                    cpos.x, cpos.z, all.size(), extremeCount, extremeMin, extremeMax,
+                    all.containsKey(134_217_728));
+
             ListTag list = tag.getList("sections", 10);
             // Remove stale extreme-Y entries from previous saves to prevent duplicates
             list.removeIf(e -> {
@@ -149,6 +164,8 @@ public class ChunkSerializerMixin {
                 if (sl != null && !sl.isEmpty()) entry.putByteArray("SkyLight", sl.getData());
                 entry.putInt("Y", sy);
                 list.add(entry);
+                LOGGER.warn("[PERSIST] appendWindowSections: wrote SY={} hasBlock={} hasLight={}",
+                        sy, hasBlock, hasLight);
             }
             tag.put("sections", list);
             cir.setReturnValue(tag);
