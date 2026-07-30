@@ -5,14 +5,21 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.function.Supplier;
 
+import com.inf.farlands.Config;
+
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.Registry;
 import net.minecraft.core.SectionPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.StructureManager;
+import net.minecraft.world.level.levelgen.WorldGenerationContext;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.ProtoChunk;
@@ -108,6 +115,16 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
         }
     }
 
+    private static final Field F_LHA;
+    static {
+        try {
+            F_LHA = ChunkAccess.class.getDeclaredField("levelHeightAccessor");
+            F_LHA.setAccessible(true);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
     // ---- doFill — initial generation (called by fillFromNoise) ----
 
     @Overwrite
@@ -167,6 +184,9 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
                 fillSegment(level, chunk, genSettings, noiseH, noiseV, cellW,
                         randomState, beardifier, cellCountXZ, segStart, maxSection);
             }
+
+            applySurfaceInWindow(level, chunk, genSettings, randomState, cellCountXZ,
+                    noiseH, noiseV, minSection, maxSection);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
@@ -198,6 +218,61 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
 
             doFillRangeWithNoiseChunk(nc, chunk, segStart, segEnd,
                     actualMinCellY, actualCellCountY);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    /**
+     * Run the real SurfaceSystem on the window we just filled.
+     * Temporarily replaces chunk.levelHeightAccessor with a wrapper
+     * whose getMinBuildHeight() returns the window bottom so the
+     * surface loop only walks the 34-section window instead of
+     * iterating from 134M down to -64.
+     */
+    @Unique
+    private void applySurfaceInWindow(ServerLevel level, ChunkAccess chunk,
+            NoiseGeneratorSettings genSettings, RandomState randomState,
+            int cellCountXZ, int noiseH, int noiseV,
+            int minSection, int maxSection) {
+        try {
+            LevelHeightAccessor origLHA = (LevelHeightAccessor) F_LHA.get(chunk);
+            int windowBottom = minSection * 16;
+            LevelHeightAccessor surfaceLHA = new LevelHeightAccessor() {
+                public int getMinBuildHeight() { return windowBottom; }
+                public int getMaxBuildHeight() { return Config.worldGenMaxY; }
+                public int getHeight() { return origLHA.getHeight(); }
+                public int getMinSection() { return origLHA.getMinSection(); }
+                public int getMaxSection() { return origLHA.getMaxSection(); }
+                public int getSectionsCount() { return origLHA.getSectionsCount(); }
+                public int getSectionYFromSectionIndex(int i) { return origLHA.getSectionYFromSectionIndex(i); }
+                public int getSectionIndexFromSectionY(int y) { return origLHA.getSectionIndexFromSectionY(y); }
+                public int getSectionIndex(int y) { return origLHA.getSectionIndex(y); }
+                public boolean isOutsideBuildHeight(int y) { return origLHA.isOutsideBuildHeight(y); }
+            };
+            F_LHA.set(chunk, surfaceLHA);
+
+            Beardifier beardifier = Beardifier.forStructuresInChunk(
+                    level.structureManager(), chunk.getPos());
+            NoiseChunk nc = CTOR_NOISE_CHUNK.newInstance(
+                    cellCountXZ, randomState,
+                    chunk.getPos().getMinBlockX(), chunk.getPos().getMinBlockZ(),
+                    CTOR_NOISE_SETTINGS.newInstance(
+                            minSection * 16, (maxSection - minSection + 1) * 16, noiseH, noiseV),
+                    (DensityFunctions.BeardifierOrMarker) beardifier,
+                    genSettings, this.globalFluidPicker.get(), Blender.empty());
+
+            randomState.surfaceSystem().buildSurface(
+                    randomState,
+                    level.getBiomeManager(),
+                    level.registryAccess().registryOrThrow(Registries.BIOME),
+                    genSettings.useLegacyRandomSource(),
+                    new WorldGenerationContext((NoiseBasedChunkGenerator) (Object) this, level),
+                    chunk,
+                    nc,
+                    genSettings.surfaceRule());
+
+            F_LHA.set(chunk, origLHA);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
