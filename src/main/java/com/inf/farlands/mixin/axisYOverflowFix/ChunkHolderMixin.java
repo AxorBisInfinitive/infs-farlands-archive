@@ -23,6 +23,8 @@ import java.util.List;
 @Mixin(ChunkHolder.class)
 public class ChunkHolderMixin {
 
+    private static final int MAX_SECTION_INDEX = 128;
+
     @Shadow @Final @Mutable
     private ShortSet[] changedBlocksPerSection;
 
@@ -44,16 +46,18 @@ public class ChunkHolderMixin {
         if (levelchunk != null) {
             int i = levelchunk.getSectionIndex(pos.getY());
             if (i < 0) return;
-            if (i >= this.changedBlocksPerSection.length) {
-                ShortSet[] expanded = new ShortSet[i + 1];
-                System.arraycopy(this.changedBlocksPerSection, 0, expanded, 0, this.changedBlocksPerSection.length);
-                this.changedBlocksPerSection = expanded;
+            if (i < MAX_SECTION_INDEX) {
+                if (i >= this.changedBlocksPerSection.length) {
+                    ShortSet[] expanded = new ShortSet[Math.min(i + 1, MAX_SECTION_INDEX)];
+                    System.arraycopy(this.changedBlocksPerSection, 0, expanded, 0, this.changedBlocksPerSection.length);
+                    this.changedBlocksPerSection = expanded;
+                }
+                if (this.changedBlocksPerSection[i] == null) {
+                    this.hasChangedSections = true;
+                    this.changedBlocksPerSection[i] = new ShortOpenHashSet();
+                }
+                this.changedBlocksPerSection[i].add(SectionPos.sectionRelativePos(pos));
             }
-            if (this.changedBlocksPerSection[i] == null) {
-                this.hasChangedSections = true;
-                this.changedBlocksPerSection[i] = new ShortOpenHashSet();
-            }
-            this.changedBlocksPerSection[i].add(SectionPos.sectionRelativePos(pos));
             BlockState state = levelchunk.getBlockState(pos);
             List<ServerPlayer> players = this.playerProvider.getPlayers(levelchunk.getPos(), false);
             if (!players.isEmpty()) {
