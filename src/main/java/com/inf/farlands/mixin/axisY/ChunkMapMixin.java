@@ -29,8 +29,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ChunkMap.class)
 public class ChunkMapMixin {
 
-    /** Sections per side of the window; total window = 2*HALF + 1 = 49 sections */
-    private static final int HALF_WINDOW_SECTIONS = 24;
+    // 34-section window: [sectionY-17, sectionY+16].
+    // 2×17 coverage eliminates the 1/17 blind spot from floorMod wrap.
+    // (good1 design; cynicism5 inflated to 49; reverted to 34.)
+    private static final int HALF_BELOW = 17;
+    private static final int HALF_ABOVE = 16;
 
     private static final Method M_BUILD_WINDOW;
     private static final Field F_ALL_SECTIONS;
@@ -58,10 +61,8 @@ public class ChunkMapMixin {
     private static void onMarkChunkPendingToSend(ServerPlayer player, LevelChunk chunk, CallbackInfo ci) {
         try {
             int sectionY = player.getBlockY() / 16;
-            int minY = sectionY - HALF_WINDOW_SECTIONS;
-            int maxY = sectionY + HALF_WINDOW_SECTIONS;
-            // No position clamping — window follows player Y anywhere.
-            // Size is fixed at 49 sections to prevent OOM.
+            int minY = sectionY - HALF_BELOW;
+            int maxY = sectionY + HALF_ABOVE;
 
             M_BUILD_WINDOW.invoke(chunk, minY, maxY);
 
