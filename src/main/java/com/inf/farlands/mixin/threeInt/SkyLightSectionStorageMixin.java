@@ -38,7 +38,6 @@ public abstract class SkyLightSectionStorageMixin {
             F_TOP_SECTIONS.setAccessible(true);
             F_CURRENT_LOWEST_Y = skyMapCls.getDeclaredField("currentLowestY");
             F_CURRENT_LOWEST_Y.setAccessible(true);
-            // -------------------------------------------------------
             Class<?> lls = LayerLightSectionStorage.class;
             F_UPDATING = lls.getDeclaredField("updatingSectionData");
             F_UPDATING.setAccessible(true);
@@ -54,7 +53,6 @@ public abstract class SkyLightSectionStorageMixin {
             M_STORING.setAccessible(true);
             M_GET_DL_BOOL = lls.getDeclaredMethod("getDataLayer", Long.TYPE, Boolean.TYPE);
             M_GET_DL_BOOL.setAccessible(true);
-            // -------------------------------------------------------
             M_HAS_BELOW = SkyLightSectionStorage.class.getDeclaredMethod("hasLightDataAtOrBelow", Integer.TYPE);
             M_HAS_BELOW.setAccessible(true);
         } catch (Exception error) {
@@ -63,99 +61,55 @@ public abstract class SkyLightSectionStorageMixin {
     }
 
     private Object refUpdating() {
-        try {
-            return F_UPDATING.get(this);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
+        try { return F_UPDATING.get(this); } catch (Exception e) { throw new RuntimeException(e); }
     }
 
     private Object refVisible() {
-        try {
-            return F_VISIBLE.get(this);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
+        try { return F_VISIBLE.get(this); } catch (Exception e) { throw new RuntimeException(e); }
     }
 
     @SuppressWarnings("unchecked")
     private Map<Long, DataLayer> refQueued() {
-        try {
-            return (Map<Long, DataLayer>) F_QUEUED.get(this);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
+        try { return (Map<Long, DataLayer>) F_QUEUED.get(this); } catch (Exception e) { throw new RuntimeException(e); }
     }
 
     private Long2IntOpenHashMap topSections(Object m) {
-        try {
-            return (Long2IntOpenHashMap) F_TOP_SECTIONS.get(m);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
+        try { return (Long2IntOpenHashMap) F_TOP_SECTIONS.get(m); } catch (Exception e) { throw new RuntimeException(e); }
     }
 
     private int currentLowestY(Object m) {
-        try {
-            return F_CURRENT_LOWEST_Y.getInt(m);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
+        try { return F_CURRENT_LOWEST_Y.getInt(m); } catch (Exception e) { throw new RuntimeException(e); }
     }
 
     private void setCurrentLowestY(Object m, int v) {
-        try {
-            F_CURRENT_LOWEST_Y.setInt(m, v);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
+        try { F_CURRENT_LOWEST_Y.setInt(m, v); } catch (Exception e) { throw new RuntimeException(e); }
     }
 
     private DataLayer callGetDataLayer(Object m, long s) {
-        try {
-            return (DataLayer) M_GET_DATA_LAYER.invoke(this, m, s);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
+        try { return (DataLayer) M_GET_DATA_LAYER.invoke(this, m, s); } catch (Exception e) { throw new RuntimeException(e); }
     }
 
     private boolean callLightOnInSection(long s) {
-        try {
-            return (boolean) M_LIGHT_ON_IN_SECTION.invoke(this, s);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
+        try { return (boolean) M_LIGHT_ON_IN_SECTION.invoke(this, s); } catch (Exception e) { throw new RuntimeException(e); }
     }
 
     private boolean callStoring(long s) {
-        try {
-            return (boolean) M_STORING.invoke(this, s);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
+        try { return (boolean) M_STORING.invoke(this, s); } catch (Exception e) { throw new RuntimeException(e); }
     }
 
     private boolean callHasBelow(int y) {
-        try {
-            return (boolean) M_HAS_BELOW.invoke(this, y);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
+        try { return (boolean) M_HAS_BELOW.invoke(this, y); } catch (Exception e) { throw new RuntimeException(e); }
     }
 
     private DataLayer callGetDLBool(long s, boolean b) {
-        try {
-            return (DataLayer) M_GET_DL_BOOL.invoke(this, s, b);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
+        try { return (DataLayer) M_GET_DL_BOOL.invoke(this, s, b); } catch (Exception e) { throw new RuntimeException(e); }
     }
-    // -------------------------------------------------------
 
     @Overwrite
     protected int getLightValue(long packedPos, boolean updateAll) {
         long sec = SectionPos.blockToSection(packedPos);
         int y = SectionPos.y(sec);
+        int startY = y;
         Object map = updateAll ? refUpdating() : refVisible();
         Long2IntOpenHashMap topSec = topSections(map);
 
@@ -163,7 +117,7 @@ public abstract class SkyLightSectionStorageMixin {
         if (k != currentLowestY(map) && y < k) {
             DataLayer dataLayer = callGetDataLayer(map, sec);
             while (dataLayer == null) {
-                if (++y >= k) {
+                if (++y >= k || y - startY > 512) {
                     return 15;
                 }
                 sec = SectionPos.offset(sec, Direction.UP);
