@@ -1,7 +1,10 @@
 package com.inf.farlands.mixin.threeInt;
 
 import net.minecraft.core.SectionPos;
+import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.DataLayer;
+import net.minecraft.world.level.chunk.LightChunk;
+import net.minecraft.world.level.chunk.LightChunkGetter;
 import net.minecraft.world.level.lighting.LayerLightSectionStorage;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
@@ -79,11 +82,29 @@ public abstract class LayerLightSectionStorageMixin {
         SectionPos.aroundAndAtBlockPos(levelPos, this.sectionsAffectedByLightUpdates::add);
     }
 
+    @Shadow
+    protected LightChunkGetter chunkSource;
+
+    /**
+     * Check whether light data exists for a section.
+     * Fallback: if no DataLayer exists but the chunk has block data at this
+     * section Y, return true to allow render compilation. This handles the
+     * axisY window / light-engine section coordinate mismatch after large Y
+     * teleports—the grid maps to extreme Y but DataLayers were only created
+     * for the chunk window range.
+     */
     @Overwrite
     protected boolean lightOnInSection(long sectionPos) {
-        return HashUtil.callGetDataLayer(this, sectionPos, true) != null;
+        if (HashUtil.callGetDataLayer(this, sectionPos, true) != null) {
+            return true;
+        }
+        IntSectionPos sp = IntSectionPos.getSectionPos(sectionPos);
+        LightChunk lc = this.chunkSource.getChunkForLighting(sp.x, sp.z);
+        if (lc instanceof ChunkAccess ca) {
+            return !ca.isSectionEmpty(sp.y);
+        }
+        return false;
     }
-    // 这个方法可能不需要 Mixin
 
     @Shadow
     private LongSet sectionsAffectedByLightUpdates;
