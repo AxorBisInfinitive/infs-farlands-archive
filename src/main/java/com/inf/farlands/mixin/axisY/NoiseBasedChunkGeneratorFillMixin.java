@@ -267,7 +267,7 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
                             hmSurface.update(rx, blockY, rz, bs);
                             if (aquifer.shouldScheduleFluidUpdate() && !bs.getFluidState().isEmpty()) {
                                 mpos.set(blockX, blockY, blockZ);
-                                chunk.markPosForPostprocessing(mpos);
+                                try { chunk.markPosForPostprocessing(mpos); } catch (Exception ignored) {}
                             }
                         }
                     }
