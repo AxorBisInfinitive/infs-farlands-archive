@@ -273,13 +273,20 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
                     nc,
                     genSettings.surfaceRule());
 
-            // Log a sample column to verify surface was applied
+            // Log highest heightmap to verify surface reached extreme Y
             Heightmap hm = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.WORLD_SURFACE_WG);
-            int sampleY = hm.getFirstAvailable(8, 8);
-            BlockState top = chunk.getBlockState(new BlockPos(
-                    chunk.getPos().getMinBlockX() + 8, sampleY, chunk.getPos().getMinBlockZ() + 8));
-            InfFarlands.LOGGER.warn("[SURFACE] chunk={} window=[{},{}] sampleHeight={} topBlock={}",
-                    chunk.getPos(), minSection, maxSection, sampleY, top);
+            int maxH = 0, maxX = 0, maxZ = 0;
+            for (int x = 0; x < 16; x++) {
+                for (int z = 0; z < 16; z++) {
+                    int h = hm.getFirstAvailable(x, z);
+                    if (h > maxH) { maxH = h; maxX = x; maxZ = z; }
+                }
+            }
+            BlockPos mp = new BlockPos(chunk.getPos().getMinBlockX() + maxX, maxH,
+                    chunk.getPos().getMinBlockZ() + maxZ);
+            BlockState top = chunk.getBlockState(mp);
+            InfFarlands.LOGGER.warn("[SURFACE] chunk={} window=[{},{}] maxH={} at({},{}) top={}",
+                    chunk.getPos(), minSection, maxSection, maxH, maxX, maxZ, top);
 
             F_LHA.set(chunk, origLHA);
         } catch (Exception e) {
