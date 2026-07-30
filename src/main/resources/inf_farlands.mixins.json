@@ -19,7 +19,6 @@
     "noise.NoiseChunkMixin",
 
     "render.LevelRendererMixin",
-    "render.LocalPlayerTeleportMixin",
     "render.SectionOcclusionGraphMixin",
     "render.ViewAreaMixin",
 
