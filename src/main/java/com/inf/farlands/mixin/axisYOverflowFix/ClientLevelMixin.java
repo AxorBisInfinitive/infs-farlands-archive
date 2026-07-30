@@ -1,6 +1,5 @@
 package com.inf.farlands.mixin.axisYOverflowFix;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -51,9 +50,6 @@ public class ClientLevelMixin {
             } catch (Exception e) {
                 throw new RuntimeException(e);
             }
-        }
-        if (sectionY < -4 || sectionY > 20) {
-            Minecraft.getInstance().levelRenderer.allChanged();
         }
     }
 }
