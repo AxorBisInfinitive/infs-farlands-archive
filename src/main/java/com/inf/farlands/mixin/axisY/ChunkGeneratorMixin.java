@@ -150,8 +150,11 @@ public abstract class ChunkGeneratorMixin {
                         worldgenrandom.setFeatureSeed(i, l1, k);
                         try {
                             level.setCurrentlyGenerating(supplier1);
-                            placedfeature.placeWithBiomeCheck(level, (ChunkGenerator) (Object) this, worldgenrandom,
+                            boolean placed = placedfeature.placeWithBiomeCheck(level, (ChunkGenerator) (Object) this, worldgenrandom,
                                     blockpos);
+                            if (placed) {
+                                System.err.println("[ABD] placed=" + supplier1.get());
+                            }
                         } catch (Exception exception1) {
                             CrashReport crashreport2 = CrashReport.forThrowable(exception1, "Feature placement");
                             crashreport2.addCategory("Feature").setDetail("Description", supplier1::get);
