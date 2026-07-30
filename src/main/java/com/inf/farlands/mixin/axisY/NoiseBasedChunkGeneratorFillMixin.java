@@ -189,7 +189,14 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
                 s.fillBiomesFromNoise(biomeSource, sampler, quartX, quartY, quartZ);
             }
 
-            // Step 4 — NOISE
+            // Step 4 - NOISE: only fill sections inside the noise settings
+            // range.  Beyond that the density function returns wrong stone
+            // types (deepslate / bedrock on surface).
+            NoiseSettings clampedNS = genSettings.noiseSettings()
+                    .clampToHeightAccessor(chunk.getHeightAccessorForGeneration());
+            int noiseMinSection = net.minecraft.core.SectionPos.blockToSectionCoord(clampedNS.minY());
+            int noiseMaxSection = net.minecraft.core.SectionPos.blockToSectionCoord(
+                    clampedNS.minY() + clampedNS.height() - 1);
             Beardifier beardifier = Beardifier.forStructuresInChunk(
                     level.structureManager(), cpos);
             int cellCountXZ = 16 / cellW;
@@ -197,6 +204,7 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             int segStart = -1;
             boolean anyFilled = false;
             for (int sy = minSection; sy <= maxSection; sy++) {
+                if (sy < noiseMinSection || sy > noiseMaxSection) continue;
                 LevelChunkSection s = all.get(sy);
                 if (s == null || s.hasOnlyAir()) {
                     if (segStart < 0) segStart = sy;
@@ -209,7 +217,8 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             }
             if (segStart >= 0) {
                 fillSegment(level, chunk, genSettings, noiseH, noiseV, cellW,
-                        randomState, beardifier, cellCountXZ, segStart, maxSection);
+                        randomState, beardifier, cellCountXZ, segStart,
+                        Math.min(maxSection, noiseMaxSection));
                 anyFilled = true;
             }
 
