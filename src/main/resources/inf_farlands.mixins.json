@@ -83,6 +83,7 @@
     "worldOverflowFix.NoiseBasedChunkGeneratorMixin",
     "worldOverflowFix.PathNavigationMixin",
     "worldOverflowFix.PathNavigationRegionMixin",
+    "worldOverflowFix.PlacementContextMixin",
     "worldOverflowFix.PlacedFeatureMixin",
     "worldOverflowFix.VoxelShapeMixin",
     "worldOverflowFix.WorldGenRegionMixin",
