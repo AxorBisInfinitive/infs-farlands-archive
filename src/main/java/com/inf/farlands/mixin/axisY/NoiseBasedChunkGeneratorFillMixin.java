@@ -268,8 +268,6 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
                     prevSecIdx = secIdx;
                     section = chunk.getSection(secIdx);
                 }
-                // Skip sections that already have non-air data (e.g. user-placed blocks).
-                if (section != null && !section.hasOnlyAir()) continue;
                 M_UPDATE_FOR_Y.invoke(noisechunk, blockY, (double) ky / (double) ch);
                 for (int kx = 0; kx < cw; kx++) {
                     int blockX = baseX + cx * cw + kx;
