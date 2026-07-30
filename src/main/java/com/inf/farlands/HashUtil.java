@@ -61,10 +61,6 @@ public class HashUtil {
 
     public static void putChunk(long key, IntChunkPos val) {
         chunkLookup.put(key, val);
-        int size = chunkLookup.size();
-        if (size > 10000 && size % 10000 == 0) {
-            InfFarlands.LOGGER.warn("chunkLookup size={}, putting key={}", size, key);
-        }
     }
 
     public static IntChunkPos getChunk(long key) {
