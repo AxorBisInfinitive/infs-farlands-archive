@@ -415,26 +415,33 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
 
             // DEBUG: check if ABD wrote into neighbor chunks
             if (outer) {
-                BlockState def = genSettings.defaultBlock();
                 for (int dx = -1; dx <= 1; dx++) {
                     for (int dz = -1; dz <= 1; dz++) {
                         if (dx == 0 && dz == 0) continue;
                         ChunkAccess nb = level.getChunk(cpos.x + dx, cpos.z + dz);
-                        int midSy = (minSection + maxSection) / 2;
-                        LevelChunkSection sec = nb.getSection(nb.getSectionIndexFromSectionY(midSy));
-                        int nonAir = 0, nonStone = 0;
-                        for (int x = 0; x < 16; x++)
-                            for (int y = 0; y < 16; y++)
-                                for (int z = 0; z < 16; z++) {
-                                    BlockState bs = sec.getBlockState(x, y, z);
-                                    if (!bs.isAir()) {
-                                        nonAir++;
-                                        if (!bs.is(def.getBlock())) nonStone++;
+                        for (int sy = minSection; sy <= maxSection; sy++) {
+                            LevelChunkSection sec = nb.getSection(nb.getSectionIndexFromSectionY(sy));
+                            int nonNoise = 0;
+                            for (int x = 0; x < 16; x++)
+                                for (int y = 0; y < 16; y++)
+                                    for (int z = 0; z < 16; z++) {
+                                        BlockState bs = sec.getBlockState(x, y, z);
+                                        if (bs.isAir()) continue;
+                                        net.minecraft.world.level.block.Block b = bs.getBlock();
+                                        if (b != Blocks.STONE && b != Blocks.DEEPSLATE
+                                                && b != Blocks.WATER && b != Blocks.LAVA
+                                                && b != Blocks.BEDROCK && b != Blocks.DIRT
+                                                && b != Blocks.GRASS_BLOCK && b != Blocks.SAND
+                                                && b != Blocks.GRAVEL && b != Blocks.ANDESITE
+                                                && b != Blocks.DIORITE && b != Blocks.GRANITE
+                                                && b != Blocks.TUFF) {
+                                            nonNoise++;
+                                        }
                                     }
-                                }
-                        if (nonAir > 0) {
-                            LOGGER.warn("[ABD-DEBUG] chunk={} neighbor={} midSy={} nonAir={} nonStone={}",
-                                    chunk.getPos(), nb.getPos(), midSy, nonAir, nonStone);
+                            if (nonNoise > 0) {
+                                LOGGER.warn("[ABD-SPILL] chunk={} neighbor={} sy={} nonNoise={}",
+                                        chunk.getPos(), nb.getPos(), sy, nonNoise);
+                            }
                         }
                     }
                 }
