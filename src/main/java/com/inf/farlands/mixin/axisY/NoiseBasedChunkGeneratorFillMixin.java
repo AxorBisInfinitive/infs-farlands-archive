@@ -185,8 +185,7 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             int noiseMinSection = net.minecraft.core.SectionPos.blockToSectionCoord(orig.minY());
             int noiseMaxSection = net.minecraft.core.SectionPos.blockToSectionCoord(
                     orig.minY() + orig.height() - 1);
-            InfFarlands.LOGGER.info("fillWindowSections chunk={} window=[{},{}] noiseRange=[{},{}]",
-                    cpos, minSection, maxSection, noiseMinSection, noiseMaxSection);
+            InfFarlands.LOGGER.info("fillWindowSections chunk={} window=[{},{}]", cpos, minSection, maxSection);
 
             // Pre-create sections in the noise range so biomes and terrain
             // have somewhere to write.  BetaDensityFunction queries biomes
@@ -205,17 +204,9 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
                 if (s == null) continue;
                 int quartY = net.minecraft.core.QuartPos.fromSection(sy);
                 s.fillBiomesFromNoise(biomeSource, sampler, quartX, quartY, quartZ);
-                biomeCount++;
             }
-            InfFarlands.LOGGER.info("fillWindowSections chunk={} biomes filled={}", cpos, biomeCount);
 
             // Step 4 - NOISE
-            StringBuilder sb = new StringBuilder("pre-noise sections: ");
-            for (int sy = noiseMinSection; sy <= Math.min(maxSection, noiseMaxSection); sy++) {
-                LevelChunkSection s = all.get(sy);
-                sb.append("[").append(sy).append("=").append(s == null ? "null" : s.hasOnlyAir() ? "air" : "filled").append("] ");
-            }
-            InfFarlands.LOGGER.info(sb.toString());
 
             Beardifier beardifier = Beardifier.forStructuresInChunk(
                     level.structureManager(), cpos);
@@ -223,17 +214,12 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
 
             int segStart = -1;
             boolean anyFilled = false;
-            // pinpoint: first section the loop actually checks
-            int firstChecked = -999;
-            boolean firstCheckedAir = false;
             for (int sy = minSection; sy <= maxSection; sy++) {
                 if (sy < noiseMinSection || sy > noiseMaxSection) continue;
-                if (firstChecked == -999) { firstChecked = sy; firstCheckedAir = all.get(sy).hasOnlyAir(); }
                 LevelChunkSection s = all.get(sy);
                 if (s.hasOnlyAir()) {
                     if (segStart == -1) segStart = sy;
                 } else if (segStart != -1) {
-                    InfFarlands.LOGGER.info("fillSplit at sy={} segStart={} segEnd={}", sy, segStart, sy - 1);
                     fillSegment(level, chunk, genSettings, noiseH, noiseV, cellW,
                             randomState, beardifier, cellCountXZ, segStart, sy - 1);
                     segStart = -1;
@@ -241,8 +227,6 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
                 }
             }
             if (segStart != -1) {
-                InfFarlands.LOGGER.info("fillTail firstChecked={} firstCheckedAir={} segStart={} segEnd={}",
-                        firstChecked, firstCheckedAir, segStart, Math.min(maxSection, noiseMaxSection));
                 fillSegment(level, chunk, genSettings, noiseH, noiseV, cellW,
                         randomState, beardifier, cellCountXZ, segStart,
                         Math.min(maxSection, noiseMaxSection));
@@ -332,11 +316,6 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
 
             NoiseSettings customNS = CTOR_NOISE_SETTINGS.newInstance(
                     minBlockY, height, noiseH, noiseV);
-
-            // diagnostic
-            InfFarlands.LOGGER.info("fillSegment seg=[{},{}] NS minY={} height={} nh={} nv={}",
-                    segStart, segEnd, customNS.minY(), customNS.height(),
-                    customNS.noiseSizeHorizontal(), customNS.noiseSizeVertical());
 
             NoiseChunk nc = CTOR_NOISE_CHUNK.newInstance(
                     cellCountXZ, randomState,
