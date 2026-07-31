@@ -212,20 +212,47 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             }
 
             // Step 4 - NOISE
-            // Reset all noise-range sections to empty, so saved feature
-            // blocks (geodes etc.) from previous sessions don't prevent
-            // NOISE from filling them.
-            for (int sy = noiseMinSection; sy <= noiseMaxSection; sy++) {
-                LevelChunkSection old = all.get(sy);
-                if (old != null && !old.hasOnlyAir()) {
+            // Fill terrain in a 3×3 chunk area so features that span
+            // chunk boundaries (geodes, etc.) don't write into empty
+            // neighbor sections and block their future NOISE fill.
+            final int fNoiseH = noiseH, fNoiseV = noiseV, fCellW = cellW;
+            final RandomState fRandomState = randomState;
+            final NoiseGeneratorSettings fGenSettings = genSettings;
+            final int fCellCountXZ = 16 / cellW;
+            ChunkPos.rangeClosed(cpos, 1).forEach(neighbor -> {
+                if (neighbor.equals(cpos)) return;
+                ChunkAccess nChunk = level.getChunk(neighbor.x, neighbor.z);
+                if (nChunk == null) return;
+                try {
                     @SuppressWarnings("unchecked")
-                    net.minecraft.core.Registry<net.minecraft.world.level.biome.Biome> br =
-                            (net.minecraft.core.Registry<net.minecraft.world.level.biome.Biome>)
-                            F_BIOME_REGISTRY.get(chunk);
-                    all.put(sy, new LevelChunkSection(br));
+                    java.util.Map<Integer, LevelChunkSection> nAll =
+                            (java.util.Map<Integer, LevelChunkSection>) F_ALL_SECTIONS.get(nChunk);
+                    int nSegStart = -1;
+                    for (int sy = noiseMinSection; sy <= noiseMaxSection; sy++) {
+                        LevelChunkSection s = nAll.get(sy);
+                        boolean air = (s == null || s.hasOnlyAir());
+                        if (air) {
+                            if (nSegStart == -1) nSegStart = sy;
+                        } else if (nSegStart != -1) {
+                            fillSegment(level, nChunk, fGenSettings, fNoiseH, fNoiseV, fCellW,
+                                    fRandomState,
+                                    Beardifier.forStructuresInChunk(level.structureManager(), nChunk.getPos()),
+                                    fCellCountXZ, nSegStart, sy - 1);
+                            nSegStart = -1;
+                        }
+                    }
+                    if (nSegStart != -1) {
+                        fillSegment(level, nChunk, fGenSettings, fNoiseH, fNoiseV, fCellW,
+                                fRandomState,
+                                Beardifier.forStructuresInChunk(level.structureManager(), nChunk.getPos()),
+                                fCellCountXZ, nSegStart, noiseMaxSection);
+                    }
+                } catch (Exception e) {
+                    InfFarlands.LOGGER.warn("Failed to fill neighbor chunk {}: {}", neighbor, e.getMessage());
                 }
-            }
+            });
 
+            // Now fill the current chunk
             Beardifier beardifier = Beardifier.forStructuresInChunk(
                     level.structureManager(), cpos);
             int cellCountXZ = 16 / cellW;
