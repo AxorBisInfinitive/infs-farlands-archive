@@ -1,5 +1,6 @@
 package com.inf.farlands.mixin.axisY;
 
+import com.inf.farlands.InfFarlands;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -184,6 +185,8 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             int noiseMinSection = net.minecraft.core.SectionPos.blockToSectionCoord(orig.minY());
             int noiseMaxSection = net.minecraft.core.SectionPos.blockToSectionCoord(
                     orig.minY() + orig.height() - 1);
+            InfFarlands.LOGGER.info("fillWindowSections chunk={} window=[{},{}] noiseRange=[{},{}]",
+                    cpos, minSection, maxSection, noiseMinSection, noiseMaxSection);
 
             // Pre-create sections in the noise range so biomes and terrain
             // have somewhere to write.  BetaDensityFunction queries biomes
@@ -195,13 +198,16 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
 
             // Step 1 — BIOMES: fill biome data for window sections that
             // overlap the noise range (pre-created above).
+            int biomeCount = 0;
             for (int sy = minSection; sy <= maxSection; sy++) {
                 if (sy < noiseMinSection || sy > noiseMaxSection) continue;
                 LevelChunkSection s = all.get(sy);
                 if (s == null) continue;
                 int quartY = net.minecraft.core.QuartPos.fromSection(sy);
                 s.fillBiomesFromNoise(biomeSource, sampler, quartX, quartY, quartZ);
+                biomeCount++;
             }
+            InfFarlands.LOGGER.info("fillWindowSections chunk={} biomes filled={}", cpos, biomeCount);
 
             // Step 4 - NOISE: fill empty sections with terrain blocks.
             Beardifier beardifier = Beardifier.forStructuresInChunk(
@@ -314,6 +320,11 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
 
             NoiseSettings customNS = CTOR_NOISE_SETTINGS.newInstance(
                     minBlockY, height, noiseH, noiseV);
+
+            // diagnostic
+            InfFarlands.LOGGER.info("fillSegment seg=[{},{}] NS minY={} height={} nh={} nv={}",
+                    segStart, segEnd, customNS.minY(), customNS.height(),
+                    customNS.noiseSizeHorizontal(), customNS.noiseSizeVertical());
 
             NoiseChunk nc = CTOR_NOISE_CHUNK.newInstance(
                     cellCountXZ, randomState,
