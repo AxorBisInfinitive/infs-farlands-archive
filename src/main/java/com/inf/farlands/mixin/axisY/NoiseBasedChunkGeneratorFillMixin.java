@@ -141,6 +141,8 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
     private static final java.lang.reflect.Field F_ALL_SECTIONS;
     @Unique
     private static final java.lang.reflect.Field F_BIOME_SOURCE;
+    @Unique
+    private static final java.lang.reflect.Field F_BIOME_REGISTRY;
 
     static {
         try {
@@ -149,6 +151,9 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             F_BIOME_SOURCE = net.minecraft.world.level.chunk.ChunkGenerator.class
                     .getDeclaredField("biomeSource");
             F_BIOME_SOURCE.setAccessible(true);
+            F_BIOME_REGISTRY = net.minecraft.world.level.chunk.ChunkAccess.class
+                    .getDeclaredField("biomeRegistry");
+            F_BIOME_REGISTRY.setAccessible(true);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
@@ -207,6 +212,19 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             }
 
             // Step 4 - NOISE
+            // Reset all noise-range sections to empty, so saved feature
+            // blocks (geodes etc.) from previous sessions don't prevent
+            // NOISE from filling them.
+            for (int sy = noiseMinSection; sy <= noiseMaxSection; sy++) {
+                LevelChunkSection old = all.get(sy);
+                if (old != null && !old.hasOnlyAir()) {
+                    @SuppressWarnings("unchecked")
+                    net.minecraft.core.Registry<net.minecraft.world.level.biome.Biome> br =
+                            (net.minecraft.core.Registry<net.minecraft.world.level.biome.Biome>)
+                            F_BIOME_REGISTRY.get(chunk);
+                    all.put(sy, new LevelChunkSection(br));
+                }
+            }
 
             Beardifier beardifier = Beardifier.forStructuresInChunk(
                     level.structureManager(), cpos);
