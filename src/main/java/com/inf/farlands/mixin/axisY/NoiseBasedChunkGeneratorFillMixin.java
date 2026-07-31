@@ -34,6 +34,9 @@ import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseChunk;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.NoiseSettings;
+
+import com.mojang.logging.LogUtils;
+import org.slf4j.Logger;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.blending.Blender;
 
@@ -125,6 +128,7 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
 
     private static final Field F_PIPELINE_WINDOW_MIN_Y;
     private static final Field F_NOISE_FILLED_SECTIONS;
+    private static final Logger LOGGER = LogUtils.getLogger();
     static {
         try {
             F_PIPELINE_WINDOW_MIN_Y = ChunkAccess.class.getDeclaredField("pipelineWindowMinY");
@@ -429,9 +433,8 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
                                     }
                                 }
                         if (nonAir > 0) {
-                            System.err.println("[ABD-DEBUG] chunk=" + chunk.getPos()
-                                    + " neighbor=" + nb.getPos() + " midSy=" + midSy
-                                    + " nonAir=" + nonAir + " nonStone=" + nonStone);
+                            LOGGER.warn("[ABD-DEBUG] chunk={} neighbor={} midSy={} nonAir={} nonStone={}",
+                                    chunk.getPos(), nb.getPos(), midSy, nonAir, nonStone);
                         }
                     }
                 }
