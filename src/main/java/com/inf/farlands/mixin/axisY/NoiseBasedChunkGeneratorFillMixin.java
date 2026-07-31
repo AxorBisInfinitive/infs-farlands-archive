@@ -312,6 +312,12 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
 
             if (!anyFilled || !outer) return;
 
+
+            // Skip surface rules and everything below at extreme Y —
+            // biome lookups in surface rules trigger chunk loading hangs.
+            if (Math.abs((long) minSection * 16) > com.inf.farlands.Constants.MAX_BLOCK
+                    || Math.abs((long) maxSection * 16) > com.inf.farlands.Constants.MAX_BLOCK) return;
+
             // SURFACE
             NoiseGeneratorSettings genSettings = this.settings.value();
             BlockState defaultBlock = genSettings.defaultBlock();
