@@ -235,12 +235,17 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
 
             int segStart = -1;
             boolean anyFilled = false;
+            // pinpoint: first section the loop actually checks
+            int firstChecked = -999;
+            boolean firstCheckedAir = false;
             for (int sy = minSection; sy <= maxSection; sy++) {
                 if (sy < noiseMinSection || sy > noiseMaxSection) continue;
+                if (firstChecked == -999) { firstChecked = sy; firstCheckedAir = all.get(sy).hasOnlyAir(); }
                 LevelChunkSection s = all.get(sy);
                 if (s.hasOnlyAir()) {
                     if (segStart < 0) segStart = sy;
                 } else if (segStart >= 0) {
+                    InfFarlands.LOGGER.info("fillSplit at sy={} segStart={} segEnd={}", sy, segStart, sy - 1);
                     fillSegment(level, chunk, genSettings, noiseH, noiseV, cellW,
                             randomState, beardifier, cellCountXZ, segStart, sy - 1);
                     segStart = -1;
@@ -248,6 +253,8 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
                 }
             }
             if (segStart >= 0) {
+                InfFarlands.LOGGER.info("fillTail firstChecked={} firstCheckedAir={} segStart={} segEnd={}",
+                        firstChecked, firstCheckedAir, segStart, Math.min(maxSection, noiseMaxSection));
                 fillSegment(level, chunk, genSettings, noiseH, noiseV, cellW,
                         randomState, beardifier, cellCountXZ, segStart,
                         Math.min(maxSection, noiseMaxSection));
