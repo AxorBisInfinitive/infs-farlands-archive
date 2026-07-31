@@ -64,6 +64,10 @@ public abstract class ChunkAccessMixin {
     @Unique
     private int windowMinY = 4;
 
+    /** Last minSection for which SURFACE+ABD+LIGHT completed. {@link Integer#MIN_VALUE} = never. */
+    @Unique
+    private int pipelineWindowMinY = Integer.MIN_VALUE;
+
     @Unique
     private Registry<Biome> biomeRegistry;
 

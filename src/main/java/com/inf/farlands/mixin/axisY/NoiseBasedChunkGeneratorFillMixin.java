@@ -123,7 +123,15 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
         return chunk;
     }
 
-    // ---- threading guard ----
+    private static final Field F_PIPELINE_WINDOW_MIN_Y;
+    static {
+        try {
+            F_PIPELINE_WINDOW_MIN_Y = ChunkAccess.class.getDeclaredField("pipelineWindowMinY");
+            F_PIPELINE_WINDOW_MIN_Y.setAccessible(true);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
 
     private static final java.lang.ThreadLocal<Boolean> FILLING =
             java.lang.ThreadLocal.withInitial(() -> false);
@@ -301,16 +309,22 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             java.util.Map<Integer, LevelChunkSection> all =
                     (java.util.Map<Integer, LevelChunkSection>) allF.get(chunk);
 
-            boolean anyFilled = false;
             for (int sy = minSection; sy <= maxSection; sy++) {
                 LevelChunkSection s = all.get(sy);
                 if (s == null || s.hasOnlyAir()) {
                     fillSection(level, chunk, sy);
-                    anyFilled = true;
                 }
             }
 
-            if (!anyFilled || !outer) return;
+            if (!outer) return;
+
+            int prevMin;
+            try {
+                prevMin = F_PIPELINE_WINDOW_MIN_Y.getInt(chunk);
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+            if (prevMin == minSection) return;
 
 
             // Skip surface rules and everything below at extreme Y —
@@ -407,6 +421,12 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
                 le.initializeLight(chunk, true);
             } finally {
                 com.inf.farlands.HashUtil.SKY_LIGHT_TOP.remove();
+            }
+
+            try {
+                F_PIPELINE_WINDOW_MIN_Y.setInt(chunk, minSection);
+            } catch (Exception e) {
+                throw new RuntimeException(e);
             }
         } catch (Exception e) {
             throw new RuntimeException(e);
