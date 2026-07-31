@@ -220,7 +220,15 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             }
             InfFarlands.LOGGER.info("fillWindowSections chunk={} biomes filled={}", cpos, biomeCount);
 
-            // Step 4 - NOISE: fill empty sections with terrain blocks.
+            // Step 4 - NOISE
+            // diagnostic: dump section states before fill
+            StringBuilder sb = new StringBuilder("pre-noise sections: ");
+            for (int sy = noiseMinSection; sy <= Math.min(maxSection, noiseMaxSection); sy++) {
+                LevelChunkSection s = all.get(sy);
+                sb.append("[").append(sy).append("=").append(s == null ? "null" : s.hasOnlyAir() ? "air" : "filled").append("] ");
+            }
+            InfFarlands.LOGGER.info(sb.toString());
+
             Beardifier beardifier = Beardifier.forStructuresInChunk(
                     level.structureManager(), cpos);
             int cellCountXZ = 16 / cellW;
