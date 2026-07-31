@@ -243,8 +243,8 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
                 if (firstChecked == -999) { firstChecked = sy; firstCheckedAir = all.get(sy).hasOnlyAir(); }
                 LevelChunkSection s = all.get(sy);
                 if (s.hasOnlyAir()) {
-                    if (segStart < 0) segStart = sy;
-                } else if (segStart >= 0) {
+                    if (segStart == -1) segStart = sy;
+                } else if (segStart != -1) {
                     InfFarlands.LOGGER.info("fillSplit at sy={} segStart={} segEnd={}", sy, segStart, sy - 1);
                     fillSegment(level, chunk, genSettings, noiseH, noiseV, cellW,
                             randomState, beardifier, cellCountXZ, segStart, sy - 1);
@@ -252,7 +252,7 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
                     anyFilled = true;
                 }
             }
-            if (segStart >= 0) {
+            if (segStart != -1) {
                 InfFarlands.LOGGER.info("fillTail firstChecked={} firstCheckedAir={} segStart={} segEnd={}",
                         firstChecked, firstCheckedAir, segStart, Math.min(maxSection, noiseMaxSection));
                 fillSegment(level, chunk, genSettings, noiseH, noiseV, cellW,
