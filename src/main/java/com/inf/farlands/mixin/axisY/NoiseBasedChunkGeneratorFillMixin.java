@@ -235,7 +235,6 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
 
             int segStart = -1;
             boolean anyFilled = false;
-            NoiseChunk surfaceNc = null;
             // pinpoint: first section the loop actually checks
             int firstChecked = -999;
             boolean firstCheckedAir = false;
@@ -247,7 +246,7 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
                     if (segStart == -1) segStart = sy;
                 } else if (segStart != -1) {
                     InfFarlands.LOGGER.info("fillSplit at sy={} segStart={} segEnd={}", sy, segStart, sy - 1);
-                    surfaceNc = fillSegment(level, chunk, genSettings, noiseH, noiseV, cellW,
+                    fillSegment(level, chunk, genSettings, noiseH, noiseV, cellW,
                             randomState, beardifier, cellCountXZ, segStart, sy - 1);
                     segStart = -1;
                     anyFilled = true;
@@ -256,7 +255,7 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             if (segStart != -1) {
                 InfFarlands.LOGGER.info("fillTail firstChecked={} firstCheckedAir={} segStart={} segEnd={}",
                         firstChecked, firstCheckedAir, segStart, Math.min(maxSection, noiseMaxSection));
-                surfaceNc = fillSegment(level, chunk, genSettings, noiseH, noiseV, cellW,
+                fillSegment(level, chunk, genSettings, noiseH, noiseV, cellW,
                         randomState, beardifier, cellCountXZ, segStart,
                         Math.min(maxSection, noiseMaxSection));
                 anyFilled = true;
@@ -268,7 +267,7 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             // everything (sections already have blocks), anyFilled
             // stays false, and we don't double-place features or light.
             if (anyFilled) {
-                applySurface(level, chunk, genSettings, randomState, minSection, maxSection, surfaceNc);
+                applySurface(level, chunk, genSettings, randomState, minSection, maxSection);
 
             // Step 7 — FEATURES
             net.minecraft.world.level.StructureManager sm =
@@ -334,11 +333,11 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
     }
 
     @Unique
-    private NoiseChunk fillSegment(ServerLevel level, ChunkAccess chunk,
+    private void fillSegment(ServerLevel level, ChunkAccess chunk,
             NoiseGeneratorSettings genSettings, int noiseH, int noiseV, int cellW,
             RandomState randomState, Beardifier beardifier, int cellCountXZ,
             int segStart, int segEnd) {
-        if (segStart > segEnd) return null;
+        if (segStart > segEnd) return;
         try {
             int minBlockY = segStart * 16;
             int maxBlockY = (segEnd + 1) * 16 - 1;
@@ -415,12 +414,10 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
                         }
                     }
                 }
-                return nc;
             }
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
-        return null;
     }
 
     /**
@@ -432,14 +429,13 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
     @Unique
     private void applySurface(ServerLevel level, ChunkAccess chunk,
             NoiseGeneratorSettings genSettings, RandomState randomState,
-            int minSection, int maxSection, NoiseChunk nc) {
+            int minSection, int maxSection) {
         try {
             int windowBottom = minSection * 16;
             BlockState defaultBlock = genSettings.defaultBlock();
 
-            // Use the NoiseChunk from fillSegment (correct NoiseSettings)
-            // instead of chunk.getOrCreateNoiseChunk which would clamp
-            // to the LevelChunk window LHA.
+            NoiseChunk nc = chunk.getOrCreateNoiseChunk(
+                    p -> createNoiseChunk(p, level.structureManager(), Blender.empty(), randomState));
 
             // Reflect protected SurfaceRules.Context and SurfaceRule
             Class<?> ctxClass = Class.forName(
