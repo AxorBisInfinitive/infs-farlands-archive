@@ -217,6 +217,7 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             for (int sy = minSection; sy <= maxSection; sy++) {
                 if (sy < noiseMinSection || sy > noiseMaxSection) continue;
                 LevelChunkSection s = all.get(sy);
+                InfFarlands.LOGGER.info("chunk={} sy={} air={} segStart={}", cpos, sy, s.hasOnlyAir(), segStart);
                 if (s.hasOnlyAir()) {
                     if (segStart == -1) segStart = sy;
                 } else if (segStart != -1) {
