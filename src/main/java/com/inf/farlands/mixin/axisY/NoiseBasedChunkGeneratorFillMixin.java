@@ -35,8 +35,6 @@ import net.minecraft.world.level.levelgen.NoiseChunk;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.NoiseSettings;
 
-import com.mojang.logging.LogUtils;
-import org.slf4j.Logger;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.blending.Blender;
 
@@ -128,7 +126,6 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
 
     private static final Field F_PIPELINE_WINDOW_MIN_Y;
     private static final Field F_NOISE_FILLED_SECTIONS;
-    private static final Logger LOGGER = LogUtils.getLogger();
     static {
         try {
             F_PIPELINE_WINDOW_MIN_Y = ChunkAccess.class.getDeclaredField("pipelineWindowMinY");
@@ -412,40 +409,6 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             // ABD
             ((ChunkGenerator) (Object) this).applyBiomeDecoration(
                     level, chunk, level.structureManager());
-
-            // DEBUG: check if ABD wrote into neighbor chunks
-            if (outer) {
-                for (int dx = -1; dx <= 1; dx++) {
-                    for (int dz = -1; dz <= 1; dz++) {
-                        if (dx == 0 && dz == 0) continue;
-                        ChunkAccess nb = level.getChunk(cpos.x + dx, cpos.z + dz);
-                        for (int sy = minSection; sy <= maxSection; sy++) {
-                            LevelChunkSection sec = nb.getSection(nb.getSectionIndexFromSectionY(sy));
-                            int nonNoise = 0;
-                            for (int x = 0; x < 16; x++)
-                                for (int y = 0; y < 16; y++)
-                                    for (int z = 0; z < 16; z++) {
-                                        BlockState bs = sec.getBlockState(x, y, z);
-                                        if (bs.isAir()) continue;
-                                        net.minecraft.world.level.block.Block b = bs.getBlock();
-                                        if (b != Blocks.STONE && b != Blocks.DEEPSLATE
-                                                && b != Blocks.WATER && b != Blocks.LAVA
-                                                && b != Blocks.BEDROCK && b != Blocks.DIRT
-                                                && b != Blocks.GRASS_BLOCK && b != Blocks.SAND
-                                                && b != Blocks.GRAVEL && b != Blocks.ANDESITE
-                                                && b != Blocks.DIORITE && b != Blocks.GRANITE
-                                                && b != Blocks.TUFF) {
-                                            nonNoise++;
-                                        }
-                                    }
-                            if (nonNoise > 0) {
-                                LOGGER.warn("[ABD-SPILL] chunk={} neighbor={} sy={} nonNoise={}",
-                                        chunk.getPos(), nb.getPos(), sy, nonNoise);
-                            }
-                        }
-                    }
-                }
-            }
 
             // LIGHT — sky source at nearest 32-multiple above window
             com.inf.farlands.HashUtil.SKY_LIGHT_TOP.set(maxSection);
