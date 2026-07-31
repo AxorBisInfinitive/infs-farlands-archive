@@ -188,6 +188,17 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             InfFarlands.LOGGER.info("fillWindowSections chunk={} window=[{},{}] noiseRange=[{},{}]",
                     cpos, minSection, maxSection, noiseMinSection, noiseMaxSection);
 
+            // If any noise-range section already has blocks from a
+            // previous fillWindowSections call, skip to avoid partial
+            // fills with wrong NoiseSettings range.
+            boolean alreadyGenerated = false;
+            for (int sy = noiseMinSection; sy <= noiseMaxSection; sy++) {
+                if (sy < minSection || sy > maxSection) continue;
+                LevelChunkSection s = all.get(sy);
+                if (s != null && !s.hasOnlyAir()) { alreadyGenerated = true; break; }
+            }
+            if (alreadyGenerated) return;
+
             // Pre-create sections in the noise range so biomes and terrain
             // have somewhere to write.  BetaDensityFunction queries biomes
             // via chunk.getNoiseBiome() which needs populated sections.
