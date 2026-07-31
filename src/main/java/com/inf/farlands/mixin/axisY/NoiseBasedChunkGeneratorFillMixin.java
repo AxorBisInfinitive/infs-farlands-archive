@@ -390,29 +390,17 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
                     Heightmap.Types.OCEAN_FLOOR,
                     Heightmap.Types.WORLD_SURFACE));
 
-            // 3x3x3 neighbor pre-fill
+            // 3x3 neighbor pre-fill — ensure NOISE on all neighbors before ABD.
+            // noiseFilledSections prevents re-fill when the neighbor later triggers
+            // its own fillWindowSections.
             ChunkPos cpos = chunk.getPos();
-            Heightmap hm = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.WORLD_SURFACE);
-            int surfMin = Integer.MAX_VALUE, surfMax = Integer.MIN_VALUE;
-            for (int x = 0; x < 16; x++) {
-                for (int z = 0; z < 16; z++) {
-                    int sh = hm.getFirstAvailable(x, z);
-                    int sy = SectionPos.blockToSectionCoord(sh);
-                    if (sy < surfMin) surfMin = sy;
-                    if (sy > surfMax) surfMax = sy;
-                }
-            }
-            if (surfMin != Integer.MAX_VALUE) {
-                surfMin--;
-                surfMax++;
-                for (int dx = -1; dx <= 1; dx++) {
-                    for (int dz = -1; dz <= 1; dz++) {
-                        if (dx == 0 && dz == 0) continue;
-                        net.minecraft.world.level.chunk.LevelChunk nc2 =
-                                level.getChunk(cpos.x + dx, cpos.z + dz);
-                        for (int sy = surfMin; sy <= surfMax; sy++) {
-                            this.fillSection(level, nc2, sy);
-                        }
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    if (dx == 0 && dz == 0) continue;
+                    net.minecraft.world.level.chunk.LevelChunk nc2 =
+                            level.getChunk(cpos.x + dx, cpos.z + dz);
+                    for (int sy = minSection; sy <= maxSection; sy++) {
+                        this.fillSection(level, nc2, sy);
                     }
                 }
             }
