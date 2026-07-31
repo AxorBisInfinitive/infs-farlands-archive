@@ -323,9 +323,61 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
 
             int actualMinCellY = F_NOISE_CHUNK_CELL_NOISE_MIN_Y.getInt(nc);
             int actualCellCountY = F_NOISE_CHUNK_CELL_COUNT_Y.getInt(nc);
+            int cellH = (int) M_CELL_HEIGHT.invoke(nc);
+            int cw2 = (int) M_CELL_WIDTH.invoke(nc);
 
-            doFillRangeWithNoiseChunk(nc, chunk, segStart, segEnd,
-                    actualMinCellY, actualCellCountY);
+            // Vanilla fill (matches doFill body line-for-line)
+            Heightmap hmOcean = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.OCEAN_FLOOR_WG);
+            Heightmap hmSurface = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.WORLD_SURFACE_WG);
+            ChunkPos cp = chunk.getPos();
+            int bx = cp.getMinBlockX();
+            int bz = cp.getMinBlockZ();
+            Aquifer aquifer = (Aquifer) M_AQUIFER.invoke(nc);
+            M_INIT_FIRST_CELL_X.invoke(nc);
+            BlockPos.MutableBlockPos mp = new BlockPos.MutableBlockPos();
+            int cxz = 16 / cw2;
+            BlockState air = Blocks.AIR.defaultBlockState();
+            BlockState defBlock = genSettings.defaultBlock();
+
+            for (int cx = 0; cx < cxz; cx++) {
+                M_ADVANCE_CELL_X.invoke(nc, cx);
+                for (int cz = 0; cz < cxz; cz++) {
+                    int pIdx = chunk.getSectionsCount() - 1;
+                    LevelChunkSection sec = chunk.getSection(pIdx);
+                    for (int cy = actualCellCountY - 1; cy >= 0; cy--) {
+                        M_SELECT_CELL_YZ.invoke(nc, cy, cz);
+                        for (int ky = cellH - 1; ky >= 0; ky--) {
+                            int blockY = (actualMinCellY + cy) * cellH + ky;
+                            int ry = blockY & 15;
+                            int sIdx = chunk.getSectionIndex(blockY);
+                            if (pIdx != sIdx) { pIdx = sIdx; sec = chunk.getSection(sIdx); }
+                            M_UPDATE_FOR_Y.invoke(nc, blockY, (double) ky / (double) cellH);
+                            for (int kx = 0; kx < cw2; kx++) {
+                                int blockX = bx + cx * cw2 + kx;
+                                int rx = blockX & 15;
+                                M_UPDATE_FOR_X.invoke(nc, blockX, (double) kx / (double) cw2);
+                                for (int kz = 0; kz < cw2; kz++) {
+                                    int blockZ = bz + cz * cw2 + kz;
+                                    int rz = blockZ & 15;
+                                    M_UPDATE_FOR_Z.invoke(nc, blockZ, (double) kz / (double) cw2);
+                                    BlockState bs = (BlockState) M_GET_INTERP_STATE.invoke(nc);
+                                    if (bs == null) bs = defBlock;
+                                    bs = debugPreliminarySurfaceLevel(nc, blockX, blockY, blockZ, bs);
+                                    if (bs != air && !SharedConstants.debugVoidTerrain(cp)) {
+                                        sec.setBlockState(rx, ry, rz, bs, false);
+                                        hmOcean.update(rx, blockY, rz, bs);
+                                        hmSurface.update(rx, blockY, rz, bs);
+                                        if (aquifer.shouldScheduleFluidUpdate() && !bs.getFluidState().isEmpty()) {
+                                            mp.set(blockX, blockY, blockZ);
+                                            chunk.markPosForPostprocessing(mp);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
