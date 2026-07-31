@@ -187,13 +187,19 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
                     orig.minY() + orig.height() - 1);
             InfFarlands.LOGGER.info("fillWindowSections chunk={} window=[{},{}]", cpos, minSection, maxSection);
 
-            // Pre-create all sections in the full noise range
-            for (int sy = noiseMinSection; sy <= noiseMaxSection; sy++) {
+            // Pre-create sections in the noise range so biomes and terrain
+            // have somewhere to write.  BetaDensityFunction queries biomes
+            // via chunk.getNoiseBiome() which needs populated sections.
+            for (int sy = Math.max(minSection, noiseMinSection);
+                    sy <= Math.min(maxSection, noiseMaxSection); sy++) {
                 chunk.getSection(chunk.getSectionIndexFromSectionY(sy));
             }
 
-            // Step 1 - BIOMES: fill biomes for entire noise range
-            for (int sy = noiseMinSection; sy <= noiseMaxSection; sy++) {
+            // Step 1 — BIOMES: fill biome data for window sections that
+            // overlap the noise range (pre-created above).
+            int biomeCount = 0;
+            for (int sy = minSection; sy <= maxSection; sy++) {
+                if (sy < noiseMinSection || sy > noiseMaxSection) continue;
                 LevelChunkSection s = all.get(sy);
                 if (s == null) continue;
                 int quartY = net.minecraft.core.QuartPos.fromSection(sy);
@@ -208,8 +214,8 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
 
             int segStart = -1;
             boolean anyFilled = false;
-            // Always fill the complete noise range, independent of window
-            for (int sy = noiseMinSection; sy <= noiseMaxSection; sy++) {
+            for (int sy = minSection; sy <= maxSection; sy++) {
+                if (sy < noiseMinSection || sy > noiseMaxSection) continue;
                 LevelChunkSection s = all.get(sy);
                 if (s.hasOnlyAir()) {
                     if (segStart == -1) segStart = sy;
@@ -222,11 +228,13 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             }
             if (segStart != -1) {
                 fillSegment(level, chunk, genSettings, noiseH, noiseV, cellW,
-                        randomState, beardifier, cellCountXZ, segStart, noiseMaxSection);
+                        randomState, beardifier, cellCountXZ, segStart,
+                        Math.min(maxSection, noiseMaxSection));
                 anyFilled = true;
             }
 
-            // Step 5 — SURFACE
+            // Step 5 — SURFACE (temporarily disabled for debugging)
+            // if (anyFilled) { applySurface(...); }
 
             if (anyFilled) {
                 applySurface(level, chunk, genSettings, randomState, minSection, maxSection);
