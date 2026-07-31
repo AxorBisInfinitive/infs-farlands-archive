@@ -1,7 +1,9 @@
 package com.inf.farlands.mixin.axisY;
 
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
 import java.util.function.BiPredicate;
@@ -67,6 +69,10 @@ public abstract class ChunkAccessMixin {
     /** Last minSection for which SURFACE+ABD+LIGHT completed. {@link Integer#MIN_VALUE} = never. */
     @Unique
     private int pipelineWindowMinY = Integer.MIN_VALUE;
+
+    /** Section Ys that have completed NOISE fill. Prevents re-fill after ABD cross-chunk spill. */
+    @Unique
+    private final Set<Integer> noiseFilledSections = new HashSet<>();
 
     @Unique
     private Registry<Biome> biomeRegistry;

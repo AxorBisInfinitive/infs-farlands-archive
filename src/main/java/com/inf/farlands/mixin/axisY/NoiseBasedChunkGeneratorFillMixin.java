@@ -124,10 +124,13 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
     }
 
     private static final Field F_PIPELINE_WINDOW_MIN_Y;
+    private static final Field F_NOISE_FILLED_SECTIONS;
     static {
         try {
             F_PIPELINE_WINDOW_MIN_Y = ChunkAccess.class.getDeclaredField("pipelineWindowMinY");
             F_PIPELINE_WINDOW_MIN_Y.setAccessible(true);
+            F_NOISE_FILLED_SECTIONS = ChunkAccess.class.getDeclaredField("noiseFilledSections");
+            F_NOISE_FILLED_SECTIONS.setAccessible(true);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
@@ -141,16 +144,18 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
     @Unique
     public void fillSection(ServerLevel level, ChunkAccess chunk, int sectionY) {
         try {
+            @SuppressWarnings("unchecked")
+            java.util.Set<Integer> noiseFilled =
+                    (java.util.Set<Integer>) F_NOISE_FILLED_SECTIONS.get(chunk);
+            if (noiseFilled.contains(sectionY)) {
+                return;
+            }
+
             Field allF = ChunkAccess.class.getDeclaredField("allSections");
             allF.setAccessible(true);
             @SuppressWarnings("unchecked")
             java.util.Map<Integer, LevelChunkSection> all =
                     (java.util.Map<Integer, LevelChunkSection>) allF.get(chunk);
-
-            LevelChunkSection existing = all.get(sectionY);
-            if (existing != null && !existing.hasOnlyAir()) {
-                return;
-            }
 
             // 1. create section
             LevelChunkSection section = chunk.getSection(
@@ -235,6 +240,8 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
                     }
                 }
             }
+
+            noiseFilled.add(sectionY);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
