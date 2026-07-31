@@ -409,6 +409,34 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             ((ChunkGenerator) (Object) this).applyBiomeDecoration(
                     level, chunk, level.structureManager());
 
+            // DEBUG: check if ABD wrote into neighbor chunks
+            if (outer && !FILLING.get()) {
+                BlockState def = genSettings.defaultBlock();
+                for (int dx = -1; dx <= 1; dx++) {
+                    for (int dz = -1; dz <= 1; dz++) {
+                        if (dx == 0 && dz == 0) continue;
+                        ChunkAccess nb = level.getChunk(cpos.x + dx, cpos.z + dz);
+                        int midSy = (minSection + maxSection) / 2;
+                        LevelChunkSection sec = nb.getSection(nb.getSectionIndexFromSectionY(midSy));
+                        int nonAir = 0, nonStone = 0;
+                        for (int x = 0; x < 16; x++)
+                            for (int y = 0; y < 16; y++)
+                                for (int z = 0; z < 16; z++) {
+                                    BlockState bs = sec.getBlockState(x, y, z);
+                                    if (!bs.isAir()) {
+                                        nonAir++;
+                                        if (!bs.is(def.getBlock())) nonStone++;
+                                    }
+                                }
+                        if (nonAir > 0) {
+                            System.err.println("[ABD-DEBUG] chunk=" + chunk.getPos()
+                                    + " neighbor=" + nb.getPos() + " midSy=" + midSy
+                                    + " nonAir=" + nonAir + " nonStone=" + nonStone);
+                        }
+                    }
+                }
+            }
+
             // LIGHT — sky source at nearest 32-multiple above window
             com.inf.farlands.HashUtil.SKY_LIGHT_TOP.set(maxSection);
             try {
