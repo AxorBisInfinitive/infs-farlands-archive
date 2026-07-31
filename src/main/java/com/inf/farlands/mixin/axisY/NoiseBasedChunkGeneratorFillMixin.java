@@ -485,7 +485,7 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
         int prevSecIdx = chunk.getSectionsCount() - 1;
         LevelChunkSection section = chunk.getSection(prevSecIdx);
         for (int cy = cyEnd; cy >= cyStart; cy--) {
-            M_SELECT_CELL_YZ.invoke(noisechunk, cy, cz);
+            M_SELECT_CELL_YZ.invoke(noisechunk, minCellY + cy, cz);
             for (int ky = ch - 1; ky >= 0; ky--) {
                 int blockY = (minCellY + cy) * ch + ky;
                 int ry = blockY & 15;
@@ -504,8 +504,9 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
                         int rz = blockZ & 15;
                         M_UPDATE_FOR_Z.invoke(noisechunk, blockZ, (double) kz / (double) cw);
                         BlockState bs = (BlockState) M_GET_INTERP_STATE.invoke(noisechunk);
+                        if (bs == null) bs = settings.value().defaultBlock();
                         bs = debugPreliminarySurfaceLevel(noisechunk, blockX, blockY, blockZ, bs);
-                        if (bs != null && bs != Blocks.AIR.defaultBlockState() && !SharedConstants.debugVoidTerrain(cpos)) {
+                        if (bs != Blocks.AIR.defaultBlockState() && !SharedConstants.debugVoidTerrain(cpos)) {
                             section.setBlockState(rx, ry, rz, bs, false);
                             if (blockY < 320) {
                                 hmOcean.update(rx, blockY, rz, bs);
