@@ -1,5 +1,6 @@
 package com.inf.farlands.mixin.axisY;
 
+import java.util.EnumSet;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
@@ -20,6 +21,7 @@ import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeResolver;
 import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -29,6 +31,7 @@ import net.minecraft.world.level.levelgen.blending.BlendingData;
 import net.minecraft.core.Registry;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
@@ -49,6 +52,9 @@ public abstract class ChunkAccessMixin {
 
     @Unique
     private volatile LevelChunkSection[] windowSections = new LevelChunkSection[0];
+
+    @Shadow
+    private Map<Heightmap.Types, Heightmap> heightmaps;
 
     @Redirect(method = "<init>(Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/world/level/chunk/UpgradeData;Lnet/minecraft/world/level/LevelHeightAccessor;Lnet/minecraft/core/Registry;J[Lnet/minecraft/world/level/chunk/LevelChunkSection;Lnet/minecraft/world/level/levelgen/blending/BlendingData;)V", at = @At(value = "INVOKE", target = "Lorg/slf4j/Logger;warn(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V"), require = 0)
     private void suppressSectionMismatchWarn(Logger logger, String msg, Object a, Object b) {
@@ -296,6 +302,20 @@ public abstract class ChunkAccessMixin {
     public boolean isSectionEmpty(int y) {
         LevelChunkSection s = this.getSection(_indexFromY(y));
         return s == null || s.hasOnlyAir();
+    }
+
+    // ---------------- getHeight ----------------
+
+    @SuppressWarnings("null")
+    @Overwrite
+    public int getHeight(Heightmap.Types type, int x, int z) {
+        ChunkAccess self = (ChunkAccess) (Object) this;
+        Heightmap heightmap = this.heightmaps.get(type);
+        if (heightmap == null) {
+            Heightmap.primeHeightmaps(self, EnumSet.of(type));
+            heightmap = this.heightmaps.get(type);
+        }
+        return heightmap.getFirstAvailable(x & 15, z & 15) - 1;
     }
 
     // ---------------- findBlocks ----------------

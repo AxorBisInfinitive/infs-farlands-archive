@@ -3,11 +3,13 @@ package com.inf.farlands.mixin.axisY;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.EnumSet;
 import java.util.function.Supplier;
 
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.QuartPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
@@ -18,6 +20,8 @@ import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.levelgen.SurfaceSystem;
 import net.minecraft.world.level.levelgen.WorldGenerationContext;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.BiomeSource;
+import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.chunk.LevelChunkSection;
@@ -69,7 +73,6 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
     private static final Method M_UPDATE_FOR_X;
     private static final Method M_UPDATE_FOR_Z;
     private static final Method M_GET_INTERP_STATE;
-    private static final Method M_AQUIFER;
     private static final Constructor<NoiseChunk> CTOR_NOISE_CHUNK;
     private static final Constructor<NoiseSettings> CTOR_NOISE_SETTINGS;
     private static final Field F_NOISE_CHUNK_CELL_NOISE_MIN_Y;
@@ -95,8 +98,6 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             M_UPDATE_FOR_Z.setAccessible(true);
             M_GET_INTERP_STATE = NoiseChunk.class.getDeclaredMethod("getInterpolatedState");
             M_GET_INTERP_STATE.setAccessible(true);
-            M_AQUIFER = NoiseChunk.class.getDeclaredMethod("aquifer");
-            M_AQUIFER.setAccessible(true);
             CTOR_NOISE_CHUNK = NoiseChunk.class.getDeclaredConstructor(
                     int.class, RandomState.class, int.class, int.class,
                     NoiseSettings.class, DensityFunctions.BeardifierOrMarker.class,
@@ -114,176 +115,167 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
         }
     }
 
-    // ---- doFill — initial generation (called by fillFromNoise) ----
+    // ---- doFill — stub, vanilla pipeline skipped ----
 
     @Overwrite
     private ChunkAccess doFill(Blender blender, StructureManager structureManager, RandomState random,
             ChunkAccess chunk, int minCellY, int cellCountY) {
-        NoiseSettings ns = this.settings.value().noiseSettings()
-                .clampToHeightAccessor(chunk.getHeightAccessorForGeneration());
-        int cellH = ns.getCellHeight();
-        int minSy = SectionPos.blockToSectionCoord(minCellY * cellH);
-        int maxSy = SectionPos.blockToSectionCoord((minCellY + cellCountY) * cellH - 1);
-        return doFillRange(blender, structureManager, random, chunk, minSy, maxSy);
+        return chunk;
     }
 
-    // ---- on-demand fill — called from markChunkPendingToSend ----
+    // ---- threading guard ----
 
-    /**
-     * Fill terrain into chunk sections in {@code [minSection, maxSection]}.
-     * Creates a temporary NoiseChunk with a NoiseSettings covering the
-     * requested block-Y range so beta terrain can generate at any Y.
-     */
+    private static final java.lang.ThreadLocal<Boolean> FILLING =
+            java.lang.ThreadLocal.withInitial(() -> false);
+
+    // ---- per-section noise fill ----
+
     @Unique
-    public void fillWindowSections(ServerLevel level, ChunkAccess chunk, int minSection, int maxSection) {
+    public void fillSection(ServerLevel level, ChunkAccess chunk, int sectionY) {
         try {
-            // Scan for contiguous gap segments.
             Field allF = ChunkAccess.class.getDeclaredField("allSections");
             allF.setAccessible(true);
             @SuppressWarnings("unchecked")
             java.util.Map<Integer, LevelChunkSection> all =
                     (java.util.Map<Integer, LevelChunkSection>) allF.get(chunk);
 
+            LevelChunkSection existing = all.get(sectionY);
+            if (existing != null && !existing.hasOnlyAir()) {
+                return;
+            }
+
+            // 1. create section
+            LevelChunkSection section = chunk.getSection(
+                    chunk.getSectionIndexFromSectionY(sectionY));
+
+            // 2. biomes
+            BiomeSource biomeSource = ((ChunkGenerator) (Object) this).getBiomeSource();
+            Climate.Sampler sampler = level.getChunkSource().randomState().sampler();
+            ChunkPos cpos = chunk.getPos();
+            int quartX = QuartPos.fromBlock(cpos.getMinBlockX());
+            int quartZ = QuartPos.fromBlock(cpos.getMinBlockZ());
+            section.fillBiomesFromNoise(biomeSource, sampler,
+                    quartX, QuartPos.fromSection(sectionY), quartZ);
+
+            // 3. noise — one NoiseChunk covers exactly 16 blocks
             NoiseGeneratorSettings genSettings = this.settings.value();
             NoiseSettings orig = genSettings.noiseSettings();
             int noiseH = orig.noiseSizeHorizontal();
             int noiseV = orig.noiseSizeVertical();
-            int cellW = 1 << noiseH;
 
-            RandomState randomState = level.getChunkSource().randomState();
-            Beardifier beardifier = Beardifier.forStructuresInChunk(
-                    level.structureManager(), chunk.getPos());
-            int cellCountXZ = 16 / cellW;
-
-            int segStart = -1;
-            boolean anyFilled = false;
-            for (int sy = minSection; sy <= maxSection; sy++) {
-                LevelChunkSection s = all.get(sy);
-                if (s == null || s.hasOnlyAir()) {
-                    if (segStart < 0) segStart = sy;
-                } else if (segStart >= 0) {
-                    int segEnd = sy - 1;
-                    fillSegment(level, chunk, genSettings, noiseH, noiseV, cellW,
-                            randomState, beardifier, cellCountXZ, segStart, segEnd);
-                    segStart = -1;
-                    anyFilled = true;
-                }
-            }
-            if (segStart >= 0) {
-                fillSegment(level, chunk, genSettings, noiseH, noiseV, cellW,
-                        randomState, beardifier, cellCountXZ, segStart, maxSection);
-                anyFilled = true;
-            }
-
-            if (anyFilled) {
-                applySurface(level, chunk, genSettings, randomState, minSection, maxSection);
-            }
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
-    }
-
-    @Unique
-    private void fillSegment(ServerLevel level, ChunkAccess chunk,
-            NoiseGeneratorSettings genSettings, int noiseH, int noiseV, int cellW,
-            RandomState randomState, Beardifier beardifier, int cellCountXZ,
-            int segStart, int segEnd) {
-        if (segStart > segEnd) return;
-        try {
-            int minBlockY = segStart * 16;
-            int maxBlockY = (segEnd + 1) * 16 - 1;
-            int height = maxBlockY - minBlockY + 1;
-            if (height % 16 != 0) height = ((height + 15) / 16) * 16;
-
+            int minBlockY = sectionY * 16;
             NoiseSettings customNS = CTOR_NOISE_SETTINGS.newInstance(
-                    minBlockY, height, noiseH, noiseV);
+                    minBlockY, 16, noiseH, noiseV);
+
+            Beardifier beardifier = Beardifier.forStructuresInChunk(
+                    level.structureManager(), cpos);
+            RandomState randomState = level.getChunkSource().randomState();
+            int cellCountXZ = net.minecraft.core.QuartPos.fromBlock(16);
 
             NoiseChunk nc = CTOR_NOISE_CHUNK.newInstance(
                     cellCountXZ, randomState,
-                    chunk.getPos().getMinBlockX(), chunk.getPos().getMinBlockZ(),
+                    cpos.getMinBlockX(), cpos.getMinBlockZ(),
                     customNS, (DensityFunctions.BeardifierOrMarker) beardifier,
                     genSettings, this.globalFluidPicker.get(), Blender.empty());
 
-            int actualMinCellY = F_NOISE_CHUNK_CELL_NOISE_MIN_Y.getInt(nc);
-            int actualCellCountY = F_NOISE_CHUNK_CELL_COUNT_Y.getInt(nc);
+            int ch = (int) M_CELL_HEIGHT.invoke(nc);
+            int cw = (int) M_CELL_WIDTH.invoke(nc);
+            int minCellY = F_NOISE_CHUNK_CELL_NOISE_MIN_Y.getInt(nc);
+            int cellCountY = F_NOISE_CHUNK_CELL_COUNT_Y.getInt(nc);
+            int cyStart = Math.max(0, sectionY * 16 / ch - minCellY);
+            int cyEnd = Math.min(cellCountY - 1,
+                    (sectionY * 16 + 15) / ch - minCellY);
+            if (cyStart > cyEnd) return;
 
-            doFillRangeWithNoiseChunk(nc, chunk, segStart, segEnd,
-                    actualMinCellY, actualCellCountY);
+            M_INIT_FIRST_CELL_X.invoke(nc);
+            int cellsX = 16 / cw;
+            int cellsZ = 16 / cw;
+            int baseX = cpos.getMinBlockX();
+            int baseZ = cpos.getMinBlockZ();
+            BlockState defaultBlock = genSettings.defaultBlock();
+
+            for (int cx = 0; cx < cellsX; cx++) {
+                M_ADVANCE_CELL_X.invoke(nc, cx);
+                for (int cz = 0; cz < cellsZ; cz++) {
+                    for (int cy = cyEnd; cy >= cyStart; cy--) {
+                        M_SELECT_CELL_YZ.invoke(nc, cy, cz);
+                        for (int ky = ch - 1; ky >= 0; ky--) {
+                            int blockY = (minCellY + cy) * ch + ky;
+                            if (SectionPos.blockToSectionCoord(blockY) != sectionY) {
+                                continue;
+                            }
+                            int ry = blockY & 15;
+                            M_UPDATE_FOR_Y.invoke(nc, blockY, (double) ky / (double) ch);
+                            for (int kx = 0; kx < cw; kx++) {
+                                int blockX = baseX + cx * cw + kx;
+                                int rx = blockX & 15;
+                                M_UPDATE_FOR_X.invoke(nc, blockX, (double) kx / (double) cw);
+                                for (int kz = 0; kz < cw; kz++) {
+                                    int blockZ = baseZ + cz * cw + kz;
+                                    int rz = blockZ & 15;
+                                    M_UPDATE_FOR_Z.invoke(nc, blockZ, (double) kz / (double) cw);
+                                    BlockState bs = (BlockState) M_GET_INTERP_STATE.invoke(nc);
+                                    if (bs == null) bs = defaultBlock;
+                                    bs = debugPreliminarySurfaceLevel(nc, blockX, blockY, blockZ, bs);
+                                    if (bs != Blocks.AIR.defaultBlockState()
+                                            && !SharedConstants.debugVoidTerrain(cpos)) {
+                                        section.setBlockState(rx, ry, rz, bs, false);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
     }
 
-    /**
-     * Apply the real SurfaceRule to the window we just filled.
-     * Only iterates columns whose heightmap is within or above
-     * the window, walking down from surfaceY to windowBottom.
-     * No LHA replacement, no heightmap cap, no custom NoiseChunk.
-     */
+    // ---- per-section surface ----
+
     @Unique
-    private void applySurface(ServerLevel level, ChunkAccess chunk,
-            NoiseGeneratorSettings genSettings, RandomState randomState,
-            int minSection, int maxSection) {
+    private void applySurfaceSection(ChunkAccess chunk, int sectionY,
+            Object surfaceContext, Method updateXZ, Method updateY,
+            Object rule, Method tryApply,
+            BlockState defaultBlock,
+            java.util.Map<Integer, LevelChunkSection> all) {
         try {
-            int windowBottom = minSection * 16;
-            BlockState defaultBlock = genSettings.defaultBlock();
-
-            NoiseChunk nc = chunk.getOrCreateNoiseChunk(
-                    p -> createNoiseChunk(p, level.structureManager(), Blender.empty(), randomState));
-
-            // Reflect protected SurfaceRules.Context and SurfaceRule
-            Class<?> ctxClass = Class.forName(
-                    "net.minecraft.world.level.levelgen.SurfaceRules$Context");
-            Constructor<?> ctxCtor = ctxClass.getDeclaredConstructor(
-                    SurfaceSystem.class, RandomState.class, ChunkAccess.class, NoiseChunk.class,
-                    java.util.function.Function.class, Registry.class, WorldGenerationContext.class);
-            ctxCtor.setAccessible(true);
-            Object context = ctxCtor.newInstance(new Object[]{
-                    randomState.surfaceSystem(), randomState, chunk, nc,
-                    (java.util.function.Function<BlockPos, Holder<Biome>>) level.getBiomeManager()::getBiome,
-                    level.registryAccess().registryOrThrow(Registries.BIOME),
-                    new WorldGenerationContext((NoiseBasedChunkGenerator) (Object) this, level)});
-
-            Method updateXZ = ctxClass.getDeclaredMethod("updateXZ", int.class, int.class);
-            updateXZ.setAccessible(true);
-            Method updateY = ctxClass.getDeclaredMethod("updateY", int.class, int.class, int.class, int.class, int.class, int.class);
-            updateY.setAccessible(true);
-
-            Object rule = genSettings.surfaceRule().getClass()
-                    .getDeclaredMethod("apply", ctxClass)
-                    .invoke(genSettings.surfaceRule(), context);
-            Method tryApply = rule.getClass().getDeclaredMethod("tryApply", int.class, int.class, int.class);
-            tryApply.setAccessible(true);
-
-            BlockPos.MutableBlockPos mpos = new BlockPos.MutableBlockPos();
-            int bx = chunk.getPos().getMinBlockX();
-            int bz = chunk.getPos().getMinBlockZ();
+            LevelChunkSection section = all.get(sectionY);
+            if (section == null) return;
+            LevelChunkSection above = all.get(sectionY + 1);
+            ChunkPos cpos = chunk.getPos();
+            int bx = cpos.getMinBlockX();
+            int bz = cpos.getMinBlockZ();
 
             for (int x = 0; x < 16; x++) {
                 for (int z = 0; z < 16; z++) {
-                    // Find surface by scanning from window top, since extreme-Y
-                    // sections don't update the heightmap (to keep client compat).
-                    int surfaceY = -1;
-                    for (int y = (maxSection + 1) * 16 - 1; y >= windowBottom; y--) {
-                        if (!chunk.getBlockState(mpos.set(bx + x, y, bz + z)).isAir()) {
-                            surfaceY = y;
-                            break;
+                    int stoneAbove = 0;
+                    if (above != null) {
+                        for (int ay = (sectionY + 1) * 16; ay < (sectionY + 2) * 16; ay++) {
+                            BlockState ab = above.getBlockState(x, ay & 15, z);
+                            if (ab == defaultBlock) {
+                                stoneAbove++;
+                            } else {
+                                break;
+                            }
                         }
                     }
-                    if (surfaceY < 0) continue;
 
-                    updateXZ.invoke(context, bx + x, bz + z);
-                    int stoneAbove = 0;
-                    for (int y = surfaceY; y >= windowBottom; y--) {
-                        BlockState block = chunk.getBlockState(mpos.set(bx + x, y, bz + z));
-                        if (block == defaultBlock) {
+                    updateXZ.invoke(surfaceContext, bx + x, bz + z);
+                    for (int y = sectionY * 16 + 15; y >= sectionY * 16; y--) {
+                        BlockState b = section.getBlockState(x, y & 15, z);
+                        if (b == defaultBlock) {
                             stoneAbove++;
-                            updateY.invoke(context, stoneAbove, 0, Integer.MIN_VALUE, bx + x, y, bz + z);
-                            BlockState result = (BlockState) tryApply.invoke(rule, bx + x, y, bz + z);
-                            if (result != null) {
-                                chunk.setBlockState(mpos, result, false);
+                            updateY.invoke(surfaceContext, stoneAbove, 0,
+                                    Integer.MIN_VALUE, bx + x, y, bz + z);
+                            BlockState result = (BlockState) tryApply.invoke(
+                                    rule, bx + x, y, bz + z);
+                            if (result != null
+                                    && !result.is(net.minecraft.world.level.block.Blocks.BEDROCK)) {
+                                section.setBlockState(x, y & 15, z, result, false);
                             }
-                        } else if (block.isAir()) {
+                        } else if (b.isAir()) {
                             stoneAbove = 0;
                         } else {
                             break;
@@ -296,115 +288,124 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
         }
     }
 
-    // ---- common fill ----
+    // ---- on-demand fill — called from markChunkPendingToSend ----
 
     @Unique
-    private ChunkAccess doFillRange(Blender blender, StructureManager structureManager, RandomState random,
-            ChunkAccess chunk, int minSection, int maxSection) {
+    public void fillWindowSections(ServerLevel level, ChunkAccess chunk, int minSection, int maxSection) {
+        boolean outer = !FILLING.get();
+        if (outer) FILLING.set(true);
         try {
+            Field allF = ChunkAccess.class.getDeclaredField("allSections");
+            allF.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            java.util.Map<Integer, LevelChunkSection> all =
+                    (java.util.Map<Integer, LevelChunkSection>) allF.get(chunk);
+
+            boolean anyFilled = false;
+            for (int sy = minSection; sy <= maxSection; sy++) {
+                LevelChunkSection s = all.get(sy);
+                if (s == null || s.hasOnlyAir()) {
+                    fillSection(level, chunk, sy);
+                    anyFilled = true;
+                }
+            }
+
+            if (!anyFilled || !outer) return;
+
+            // SURFACE
+            NoiseGeneratorSettings genSettings = this.settings.value();
+            BlockState defaultBlock = genSettings.defaultBlock();
+            RandomState randomState = level.getChunkSource().randomState();
             NoiseChunk nc = chunk.getOrCreateNoiseChunk(
-                    p -> createNoiseChunk(p, structureManager, blender, random));
-            NoiseSettings ns = this.settings.value().noiseSettings()
-                    .clampToHeightAccessor(chunk.getHeightAccessorForGeneration());
-            int cellH = ns.getCellHeight();
-            int minCellY = Mth.floorDiv(ns.minY(), cellH);
-            int cellCountY = Mth.floorDiv(ns.height(), cellH);
-            return doFillRangeWithNoiseChunk(nc, chunk, minSection, maxSection, minCellY, cellCountY);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
-    }
+                    p -> createNoiseChunk(p, level.structureManager(),
+                            Blender.empty(), randomState));
+            try {
+                Class<?> ctxClass = Class.forName(
+                        "net.minecraft.world.level.levelgen.SurfaceRules$Context");
+                Constructor<?> ctxCtor = ctxClass.getDeclaredConstructor(
+                        SurfaceSystem.class, RandomState.class, ChunkAccess.class,
+                        NoiseChunk.class, java.util.function.Function.class,
+                        Registry.class, WorldGenerationContext.class);
+                ctxCtor.setAccessible(true);
+                Object context = ctxCtor.newInstance(
+                        randomState.surfaceSystem(), randomState, chunk, nc,
+                        (java.util.function.Function<BlockPos, Holder<Biome>>)
+                                level.getBiomeManager()::getBiome,
+                        level.registryAccess().registryOrThrow(Registries.BIOME),
+                        new WorldGenerationContext(
+                                (NoiseBasedChunkGenerator) (Object) this, level));
+                Method updateXZ = ctxClass.getDeclaredMethod("updateXZ", int.class, int.class);
+                updateXZ.setAccessible(true);
+                Method updateY = ctxClass.getDeclaredMethod("updateY",
+                        int.class, int.class, int.class, int.class, int.class, int.class);
+                updateY.setAccessible(true);
+                Object rule = genSettings.surfaceRule().getClass()
+                        .getDeclaredMethod("apply", ctxClass)
+                        .invoke(genSettings.surfaceRule(), context);
+                Method tryApply = rule.getClass().getDeclaredMethod("tryApply", int.class, int.class, int.class);
+                tryApply.setAccessible(true);
 
-    @Unique
-    @SuppressWarnings("null")
-    private ChunkAccess doFillRangeWithNoiseChunk(NoiseChunk noisechunk, ChunkAccess chunk,
-            int minSection, int maxSection, int minCellY, int cellCountY) {
-        try {
-            Heightmap hmOcean = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.OCEAN_FLOOR_WG);
-            Heightmap hmSurface = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.WORLD_SURFACE_WG);
+                for (int sy = maxSection; sy >= minSection; sy--) {
+                    applySurfaceSection(chunk, sy, context, updateXZ, updateY,
+                            rule, tryApply, defaultBlock, all);
+                }
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+
+            // heightmap prime
+            Heightmap.primeHeightmaps(chunk, EnumSet.of(
+                    Heightmap.Types.MOTION_BLOCKING,
+                    Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                    Heightmap.Types.OCEAN_FLOOR,
+                    Heightmap.Types.WORLD_SURFACE));
+
+            // 3x3x3 neighbor pre-fill
             ChunkPos cpos = chunk.getPos();
-            int baseX = cpos.getMinBlockX();
-            int baseZ = cpos.getMinBlockZ();
-            Aquifer aquifer = (Aquifer) M_AQUIFER.invoke(noisechunk);
-            M_INIT_FIRST_CELL_X.invoke(noisechunk);
-            BlockPos.MutableBlockPos mpos = new BlockPos.MutableBlockPos();
-            int cw = (int) M_CELL_WIDTH.invoke(noisechunk);
-            int ch = (int) M_CELL_HEIGHT.invoke(noisechunk);
-            int cellsX = 16 / cw;
-            int cellsZ = 16 / cw;
-
-            int totalSections = chunk.getMaxSection() - chunk.getMinSection();
-            for (int i = 0; i < totalSections; i++) {
-                chunk.getSection(i);
-            }
-
-            for (int cx = 0; cx < cellsX; cx++) {
-                M_ADVANCE_CELL_X.invoke(noisechunk, cx);
-                for (int cz = 0; cz < cellsZ; cz++) {
-                    fillCellColumn(noisechunk, chunk, minSection, maxSection, minCellY, cellCountY,
-                            ch, cw, cx, cz, baseX, baseZ, hmOcean, hmSurface, aquifer, mpos, cpos);
+            Heightmap hm = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.WORLD_SURFACE);
+            int surfMin = Integer.MAX_VALUE, surfMax = Integer.MIN_VALUE;
+            for (int x = 0; x < 16; x++) {
+                for (int z = 0; z < 16; z++) {
+                    int sh = hm.getFirstAvailable(x, z);
+                    int sy = SectionPos.blockToSectionCoord(sh);
+                    if (sy < surfMin) surfMin = sy;
+                    if (sy > surfMax) surfMax = sy;
                 }
             }
-            return chunk;
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
-    }
-
-    @SuppressWarnings("null")
-    private void fillCellColumn(
-            NoiseChunk noisechunk, ChunkAccess chunk,
-            int minSection, int maxSection,
-            int minCellY, int cellCountY,
-            int ch, int cw, int cx, int cz,
-            int baseX, int baseZ,
-            Heightmap hmOcean, Heightmap hmSurface,
-            Aquifer aquifer, BlockPos.MutableBlockPos mpos,
-            ChunkPos cpos) throws Exception {
-        int cyStart = Math.max(0, minSection * 16 / ch - minCellY);
-        int cyEnd = Math.min(cellCountY - 1, (maxSection * 16 + 15) / ch - minCellY);
-        if (cyStart > cyEnd) return;
-
-        int prevSecIdx = chunk.getSectionsCount() - 1;
-        LevelChunkSection section = chunk.getSection(prevSecIdx);
-        for (int cy = cyEnd; cy >= cyStart; cy--) {
-            M_SELECT_CELL_YZ.invoke(noisechunk, cy, cz);
-            for (int ky = ch - 1; ky >= 0; ky--) {
-                int blockY = (minCellY + cy) * ch + ky;
-                int ry = blockY & 15;
-                int secIdx = chunk.getSectionIndex(blockY);
-                if (prevSecIdx != secIdx) {
-                    prevSecIdx = secIdx;
-                    section = chunk.getSection(secIdx);
-                }
-                M_UPDATE_FOR_Y.invoke(noisechunk, blockY, (double) ky / (double) ch);
-                for (int kx = 0; kx < cw; kx++) {
-                    int blockX = baseX + cx * cw + kx;
-                    int rx = blockX & 15;
-                    M_UPDATE_FOR_X.invoke(noisechunk, blockX, (double) kx / (double) cw);
-                    for (int kz = 0; kz < cw; kz++) {
-                        int blockZ = baseZ + cz * cw + kz;
-                        int rz = blockZ & 15;
-                        M_UPDATE_FOR_Z.invoke(noisechunk, blockZ, (double) kz / (double) cw);
-                        BlockState bs = (BlockState) M_GET_INTERP_STATE.invoke(noisechunk);
-                        if (bs == null) bs = settings.value().defaultBlock();
-                        bs = debugPreliminarySurfaceLevel(noisechunk, blockX, blockY, blockZ, bs);
-                        if (bs != Blocks.AIR.defaultBlockState() && !SharedConstants.debugVoidTerrain(cpos)) {
-                            section.setBlockState(rx, ry, rz, bs, false);
-                            if (blockY < 320) {
-                                hmOcean.update(rx, blockY, rz, bs);
-                                hmSurface.update(rx, blockY, rz, bs);
-                            }
-                            if (aquifer.shouldScheduleFluidUpdate() && !bs.getFluidState().isEmpty()) {
-                                if (chunk instanceof ProtoChunk) {
-                                    mpos.set(blockX, blockY, blockZ);
-                                    chunk.markPosForPostprocessing(mpos);
-                                }
-                            }
+            if (surfMin != Integer.MAX_VALUE) {
+                surfMin--;
+                surfMax++;
+                for (int dx = -1; dx <= 1; dx++) {
+                    for (int dz = -1; dz <= 1; dz++) {
+                        if (dx == 0 && dz == 0) continue;
+                        net.minecraft.world.level.chunk.LevelChunk nc2 =
+                                level.getChunk(cpos.x + dx, cpos.z + dz);
+                        for (int sy = surfMin; sy <= surfMax; sy++) {
+                            this.fillSection(level, nc2, sy);
                         }
                     }
                 }
             }
+
+            // ABD
+            ((ChunkGenerator) (Object) this).applyBiomeDecoration(
+                    level, chunk, level.structureManager());
+
+            // LIGHT — sky source at nearest 32-multiple above window
+            com.inf.farlands.HashUtil.SKY_LIGHT_TOP.set(maxSection);
+            try {
+                net.minecraft.server.level.ThreadedLevelLightEngine le =
+                        level.getChunkSource().getLightEngine();
+                le.setLightEnabled(cpos, true);
+                le.retainData(cpos, false);
+                le.initializeLight(chunk, true);
+            } finally {
+                com.inf.farlands.HashUtil.SKY_LIGHT_TOP.remove();
+            }
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        } finally {
+            if (outer) FILLING.remove();
         }
     }
 }

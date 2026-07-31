@@ -80,6 +80,11 @@ public class HashUtil {
 
     // --------------------------------------------
 
+    public static final java.lang.ThreadLocal<Integer> SKY_LIGHT_TOP =
+            java.lang.ThreadLocal.withInitial(() -> null);
+
+    // --------------------------------------------
+
     private static final Method GET_DATA_LAYER;
     private static final Method GET_DATA_LAYER_TO_WRITE;
 

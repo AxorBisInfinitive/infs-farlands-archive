@@ -322,7 +322,10 @@ public abstract class SkyLightEngineMixin {
                 HashUtil.hashSection(chunkPos.x, 0, chunkPos.z), lightEnabled);
         if (lightEnabled) {
             long k = HashUtil.hashSection(chunkPos.x, 0, chunkPos.z);
-            int rawL = storageGetTopSectionY(k);
+            Integer windowTop = com.inf.farlands.HashUtil.SKY_LIGHT_TOP.get();
+            int rawL = windowTop != null
+                    ? ((windowTop / 32) * 32) + 32
+                    : storageGetTopSectionY(k);
 
             ChunkSkyLightSources sources = getChunkSourcesOrEmpty(chunkPos.x, chunkPos.z);
             int i = sources.getHighestLowestSourceY() - 1;
