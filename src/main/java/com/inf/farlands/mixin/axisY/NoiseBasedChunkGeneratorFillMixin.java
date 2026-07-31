@@ -449,8 +449,6 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             int ch = (int) M_CELL_HEIGHT.invoke(noisechunk);
             int cellsX = 16 / cw;
             int cellsZ = 16 / cw;
-            int firstCellX = Math.floorDiv(baseX, cw);
-            int firstCellZ = Math.floorDiv(baseZ, cw);
 
             int totalSections = chunk.getMaxSection() - chunk.getMinSection();
             for (int i = 0; i < totalSections; i++) {
@@ -458,11 +456,10 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             }
 
             for (int cx = 0; cx < cellsX; cx++) {
-                M_ADVANCE_CELL_X.invoke(noisechunk, firstCellX + cx);
+                M_ADVANCE_CELL_X.invoke(noisechunk, cx);
                 for (int cz = 0; cz < cellsZ; cz++) {
                     fillCellColumn(noisechunk, chunk, minSection, maxSection, minCellY, cellCountY,
-                            ch, cw, cx, cz, baseX, baseZ, hmOcean, hmSurface, aquifer, mpos, cpos,
-                            firstCellZ + cz);
+                            ch, cw, cx, cz, baseX, baseZ, hmOcean, hmSurface, aquifer, mpos, cpos);
                 }
             }
             return chunk;
@@ -480,7 +477,7 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             int baseX, int baseZ,
             Heightmap hmOcean, Heightmap hmSurface,
             Aquifer aquifer, BlockPos.MutableBlockPos mpos,
-            ChunkPos cpos, int absoluteCellZ) throws Exception {
+            ChunkPos cpos) throws Exception {
         int cyStart = Math.max(0, minSection * 16 / ch - minCellY);
         int cyEnd = Math.min(cellCountY - 1, (maxSection * 16 + 15) / ch - minCellY);
         if (cyStart > cyEnd) return;
@@ -488,7 +485,7 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
         int prevSecIdx = chunk.getSectionsCount() - 1;
         LevelChunkSection section = chunk.getSection(prevSecIdx);
         for (int cy = cyEnd; cy >= cyStart; cy--) {
-            M_SELECT_CELL_YZ.invoke(noisechunk, minCellY + cy, absoluteCellZ);
+            M_SELECT_CELL_YZ.invoke(noisechunk, cy, cz);
             for (int ky = ch - 1; ky >= 0; ky--) {
                 int blockY = (minCellY + cy) * ch + ky;
                 int ry = blockY & 15;
