@@ -261,13 +261,12 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
                 anyFilled = true;
             }
 
-            // Step 5 — SURFACE
-            // Steps 7-9: only run when new terrain was filled.
-            // On re-track of an already-generated chunk, NOISE skips
-            // everything (sections already have blocks), anyFilled
-            // stays false, and we don't double-place features or light.
+            // Step 5 — SURFACE (temporarily disabled for debugging)
+            // if (anyFilled) { applySurface(...); }
+
             if (anyFilled) {
-                applySurface(level, chunk, genSettings, randomState, minSection, maxSection);
+                // applySurface disabled for debugging
+                // applySurface(level, chunk, genSettings, randomState, minSection, maxSection);
 
             // Step 7 — FEATURES
             net.minecraft.world.level.StructureManager sm =
