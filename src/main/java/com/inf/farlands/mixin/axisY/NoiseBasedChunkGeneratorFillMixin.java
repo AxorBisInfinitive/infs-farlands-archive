@@ -341,6 +341,7 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             int cxz = 16 / cw2;
             BlockState air = Blocks.AIR.defaultBlockState();
             BlockState defBlock = genSettings.defaultBlock();
+            int placed = 0;
 
             for (int cx = 0; cx < cxz; cx++) {
                 M_ADVANCE_CELL_X.invoke(nc, cx);
@@ -368,6 +369,7 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
                                     bs = debugPreliminarySurfaceLevel(nc, blockX, blockY, blockZ, bs);
                                     if (bs != air && !SharedConstants.debugVoidTerrain(cp)) {
                                         sec.setBlockState(rx, ry, rz, bs, false);
+                                        placed++;
                                         hmOcean.update(rx, blockY, rz, bs);
                                         hmSurface.update(rx, blockY, rz, bs);
                                         if (aquifer.shouldScheduleFluidUpdate() && !bs.getFluidState().isEmpty()) {
@@ -381,6 +383,7 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
                     }
                 }
             }
+            InfFarlands.LOGGER.info("fillSegment chunk={} range=[{},{}] placed={}", cp, segStart, segEnd, placed);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
