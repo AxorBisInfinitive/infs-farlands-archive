@@ -434,8 +434,16 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             int windowBottom = minSection * 16;
             BlockState defaultBlock = genSettings.defaultBlock();
 
-            NoiseChunk nc = chunk.getOrCreateNoiseChunk(
-                    p -> createNoiseChunk(p, level.structureManager(), Blender.empty(), randomState));
+            // Create NoiseChunk with raw NoiseSettings, not clamped to
+            // LevelChunk window LHA (which would shift surface rules).
+            NoiseSettings origNS = genSettings.noiseSettings();
+            NoiseChunk nc = CTOR_NOISE_CHUNK.newInstance(
+                    16 / (1 << origNS.noiseSizeHorizontal()), randomState,
+                    chunk.getPos().getMinBlockX(), chunk.getPos().getMinBlockZ(),
+                    origNS,
+                    (DensityFunctions.BeardifierOrMarker) Beardifier.forStructuresInChunk(
+                            level.structureManager(), chunk.getPos()),
+                    genSettings, this.globalFluidPicker.get(), Blender.empty());
 
             // Reflect protected SurfaceRules.Context and SurfaceRule
             Class<?> ctxClass = Class.forName(
