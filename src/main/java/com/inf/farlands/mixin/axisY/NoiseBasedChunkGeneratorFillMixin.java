@@ -316,9 +316,12 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             java.util.Map<Integer, LevelChunkSection> all =
                     (java.util.Map<Integer, LevelChunkSection>) allF.get(chunk);
 
+            @SuppressWarnings("unchecked")
+            java.util.Set<Integer> noiseFilled =
+                    (java.util.Set<Integer>) F_NOISE_FILLED_SECTIONS.get(chunk);
+
             for (int sy = minSection; sy <= maxSection; sy++) {
-                LevelChunkSection s = all.get(sy);
-                if (s == null || s.hasOnlyAir()) {
+                if (!noiseFilled.contains(sy)) {
                     fillSection(level, chunk, sy);
                 }
             }
