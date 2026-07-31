@@ -504,9 +504,8 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
                         int rz = blockZ & 15;
                         M_UPDATE_FOR_Z.invoke(noisechunk, blockZ, (double) kz / (double) cw);
                         BlockState bs = (BlockState) M_GET_INTERP_STATE.invoke(noisechunk);
-                        if (bs == null) bs = settings.value().defaultBlock();
                         bs = debugPreliminarySurfaceLevel(noisechunk, blockX, blockY, blockZ, bs);
-                        if (bs != Blocks.AIR.defaultBlockState() && !SharedConstants.debugVoidTerrain(cpos)) {
+                        if (bs != null && bs != Blocks.AIR.defaultBlockState() && !SharedConstants.debugVoidTerrain(cpos)) {
                             section.setBlockState(rx, ry, rz, bs, false);
                             if (blockY < 320) {
                                 hmOcean.update(rx, blockY, rz, bs);
