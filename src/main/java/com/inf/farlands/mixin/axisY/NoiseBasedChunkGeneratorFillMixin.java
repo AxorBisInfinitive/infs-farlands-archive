@@ -414,7 +414,7 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
                     level, chunk, level.structureManager());
 
             // DEBUG: check if ABD wrote into neighbor chunks
-            if (outer && !FILLING.get()) {
+            if (outer) {
                 BlockState def = genSettings.defaultBlock();
                 for (int dx = -1; dx <= 1; dx++) {
                     for (int dz = -1; dz <= 1; dz++) {
