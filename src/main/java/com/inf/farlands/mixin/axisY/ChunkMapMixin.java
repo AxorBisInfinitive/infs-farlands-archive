@@ -2,6 +2,9 @@ package com.inf.farlands.mixin.axisY;
 
 import java.lang.reflect.Method;
 
+import com.mojang.logging.LogUtils;
+import org.slf4j.Logger;
+
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ChunkMap;
@@ -25,6 +28,8 @@ public class ChunkMapMixin {
 
     private static final Method M_BUILD_WINDOW;
     private static final Method M_FILL_WINDOW;
+    private static final Logger LOGGER = LogUtils.getLogger();
+    private static final java.util.Set<Long> loggedChunks = new java.util.HashSet<>();
 
     static {
         try {
@@ -56,6 +61,13 @@ public class ChunkMapMixin {
                     (NoiseBasedChunkGenerator) player.serverLevel().getChunkSource().getGenerator();
             M_FILL_WINDOW.invoke(gen, player.serverLevel(), chunk, minY, maxY);
             M_BUILD_WINDOW.invoke(chunk, minY, maxY);
+
+            long ck = chunk.getPos().toLong();
+            if (loggedChunks.add(ck)) {
+                LOGGER.warn("[MARK-SEND] chunk={} playerY={} window=[{},{}] sections={}",
+                        chunk.getPos(), player.getBlockY(), minY, maxY,
+                        chunk.getSections().length);
+            }
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
