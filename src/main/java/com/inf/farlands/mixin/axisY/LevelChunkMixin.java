@@ -29,9 +29,6 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import com.mojang.logging.LogUtils;
-import org.slf4j.Logger;
-
 import org.slf4j.Logger;
 
 import java.lang.reflect.Field;
@@ -45,7 +42,6 @@ public abstract class LevelChunkMixin {
     private static final Field F_BIOME_REGISTRY;
     private static final Field F_LHA;
     private static final java.lang.reflect.Method M_BUILD_WINDOW;
-    private static final Logger LOGGER = LogUtils.getLogger();
     static {
         try {
             F_ALL_SECTIONS = ChunkAccess.class.getDeclaredField("allSections");
@@ -140,9 +136,6 @@ public abstract class LevelChunkMixin {
                 }
             }
             M_BUILD_WINDOW.invoke(ca, minY, maxY);
-
-            LOGGER.warn("[CLIENT-RECV] chunk={} sections={} window=[{},{}]",
-                    ca.getPos(), sectionCount, minY, maxY);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
