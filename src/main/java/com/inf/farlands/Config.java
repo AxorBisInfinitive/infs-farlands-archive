@@ -23,8 +23,9 @@ public class Config {
 
     private static final ModConfigSpec.IntValue VERTICAL_RENDER_DISTANCE = BUILDER.comment(
             "Vertical render distance in sections (16 blocks each).",
-            "The loaded Y range is player section ± this value. Default 8 (17 sections, 272 blocks).")
-            .defineInRange("verticalRenderDistance", 8, 1, 16);
+            "The loaded Y range is player section ± this value.",
+            "Must be ≥ 17 to match the 34-section window; default 17 (35 grid slots).")
+            .defineInRange("verticalRenderDistance", 17, 1, 34);
 
     private static final ModConfigSpec.IntValue WORLD_GEN_MAX_Y = BUILDER.comment(
             "Maximum absolute Y coordinate for world generation (terrain, features, structures).",
@@ -45,7 +46,7 @@ public class Config {
     public static int borderAbsoluteMax = Integer.MAX_VALUE;
     public static boolean disableFluidSpread = true;
     public static boolean betaTerrain = true;
-    public static int verticalRenderDistance = 8;
+    public static int verticalRenderDistance = 17;
     public static int worldGenMaxY = Constants.MAX_BLOCK;
     public static int worldGenMinY = -Constants.MAX_BLOCK;
 
