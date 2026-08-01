@@ -125,6 +125,10 @@ public abstract class ClientPacketListenerMixin {
             int sectionY = chunk.getSectionYFromSectionIndex(i);
             lightEngine.updateSectionStatus(SectionPos.of(chunkPos, sectionY), section.hasOnlyAir());
             this.level.setSectionDirtyWithNeighbors(x, sectionY, z);
+
+            if (chunkPos.x == 0 && chunkPos.z == 0 && section.hasOnlyAir()) {
+                com.inf.farlands.InfFarlands.LOGGER.warn("[ENABLE-EMPTY] chunk=[0,0] sectionY={}", sectionY);
+            }
         }
     }
 }
