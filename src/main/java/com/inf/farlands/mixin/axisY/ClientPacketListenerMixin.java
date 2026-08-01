@@ -125,6 +125,16 @@ public abstract class ClientPacketListenerMixin {
             int sectionY = chunk.getSectionYFromSectionIndex(i);
             lightEngine.updateSectionStatus(SectionPos.of(chunkPos, sectionY), section.hasOnlyAir());
             this.level.setSectionDirtyWithNeighbors(x, sectionY, z);
+
+            if (chunkPos.x == 0 && chunkPos.z == 0 && sectionY == 4) {
+                int cnt = 0;
+                for (int bx = 0; bx < 16; bx++)
+                    for (int by = 0; by < 16; by++)
+                        for (int bz = 0; bz < 16; bz++)
+                            if (!section.getBlockState(bx, by, bz).isAir()) cnt++;
+                InfFarlands.LOGGER.warn("[ENABLE-LIGHT] chunk=[0,0] sy=4 hasAir={} nonAirBlocks={}",
+                        section.hasOnlyAir(), cnt);
+            }
         }
     }
 }
