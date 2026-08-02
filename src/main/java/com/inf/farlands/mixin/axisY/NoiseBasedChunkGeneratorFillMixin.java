@@ -107,6 +107,8 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
         int cellH = ns.getCellHeight();
         int minSy = SectionPos.blockToSectionCoord(minCellY * cellH);
         int maxSy = SectionPos.blockToSectionCoord((minCellY + cellCountY) * cellH - 1);
+        com.inf.farlands.InfFarlands.LOGGER.warn("[DOFILL] chunk={} minSy={} maxSy={} minCellY={} cellCountY={}",
+                chunk.getPos(), minSy, maxSy, minCellY, cellCountY);
         return doFillRange(blender, structureManager, random, chunk, minSy, maxSy);
     }
 
