@@ -326,6 +326,13 @@ public abstract class ChunkAccessMixin {
         }
     }
 
+    // ---------------- suppress post-processing on LevelChunk ----------------
+
+    @Overwrite
+    public void markPosForPostprocessing(BlockPos pos) {
+        // LevelChunk doesn't support post-processing; silently ignore.
+    }
+
     // ---------------- fillBiomesFromNoise ----------------
 
     @SuppressWarnings("null")
