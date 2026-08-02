@@ -1,7 +1,6 @@
 package com.inf.farlands.mixin.threeInt;
 
 import net.minecraft.core.SectionPos;
-import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.chunk.LightChunk;
 import net.minecraft.world.level.chunk.LightChunkGetter;
@@ -87,11 +86,13 @@ public abstract class LayerLightSectionStorageMixin {
 
     /**
      * Check whether light data exists for a section.
-     * Fallback: if no DataLayer exists but the chunk has block data at this
-     * section Y, return true to allow render compilation. This handles the
-     * axisY window / light-engine section coordinate mismatch after large Y
-     * teleports—the grid maps to extreme Y but DataLayers were only created
-     * for the chunk window range.
+     * Fallback: if no DataLayer exists, permission to compile is granted by
+     * chunk presence alone—independent of section contents. This mirrors the
+     * vanilla column-enabled semantics (a loaded chunk column is compilable)
+     * and lets an emptied section compile once to CompiledSection.EMPTY so
+     * stale geometry is hidden. It also covers the axisY window / light-engine
+     * coordinate mismatch after large Y teleports, where DataLayers were only
+     * created for the chunk window range.
      */
     @Overwrite
     protected boolean lightOnInSection(long sectionPos) {
@@ -100,10 +101,7 @@ public abstract class LayerLightSectionStorageMixin {
         }
         IntSectionPos sp = IntSectionPos.getSectionPos(sectionPos);
         LightChunk lc = this.chunkSource.getChunkForLighting(sp.x, sp.z);
-        if (lc instanceof ChunkAccess ca) {
-            return !ca.isSectionEmpty(sp.y);
-        }
-        return false;
+        return lc != null;
     }
 
     @Shadow
