@@ -41,19 +41,6 @@ public class Config {
             "This is NOT the world border — it only limits terrain generation depth.")
             .defineInRange("worldGenMinY", -Constants.MAX_BLOCK, -Constants.MAX_BLOCK, Constants.MAX_BLOCK);
 
-    private static final ModConfigSpec.IntValue WORLD_GEN_MAX_Y = BUILDER.comment(
-            "Maximum absolute Y coordinate for world generation (terrain, features, structures).",
-            "Sections above this Y will not generate. Negative values clamp generation below.",
-            "Default 2147483647 (Integer.MAX_VALUE, effectively unlimited).",
-            "This is NOT the world border — it only limits terrain generation height.")
-            .defineInRange("worldGenMaxY", Integer.MAX_VALUE, -Integer.MAX_VALUE, Integer.MAX_VALUE);
-
-    private static final ModConfigSpec.IntValue WORLD_GEN_MIN_Y = BUILDER.comment(
-            "Minimum absolute Y coordinate for world generation (terrain, features, structures).",
-            "Sections below this Y will not generate. Default -2147483647.",
-            "This is NOT the world border — it only limits terrain generation depth.")
-            .defineInRange("worldGenMinY", -Integer.MAX_VALUE, -Integer.MAX_VALUE, Integer.MAX_VALUE);
-
     static final ModConfigSpec SPEC = BUILDER.build();
 
     public static int borderAbsoluteMax = Integer.MAX_VALUE;
