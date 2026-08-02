@@ -335,7 +335,7 @@ public abstract class ChunkAccessMixin {
         ChunkPos cpos = self.getPos();
         int i = QuartPos.fromBlock(cpos.getMinBlockX());
         int j = QuartPos.fromBlock(cpos.getMinBlockZ());
-        LevelHeightAccessor lha = self.getHeightAccessorForGeneration();
+        LevelHeightAccessor lha = this.levelHeightAccessor;
         for (int k = lha.getMinSection(); k < lha.getMaxSection(); k++) {
             LevelChunkSection s = this.getSection(_indexFromY(k));
             if (s == null) {
