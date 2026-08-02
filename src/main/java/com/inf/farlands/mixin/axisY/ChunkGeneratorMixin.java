@@ -58,7 +58,6 @@ public abstract class ChunkGeneratorMixin {
     @SuppressWarnings("null")
     @Overwrite
     public void applyBiomeDecoration(WorldGenLevel level, ChunkAccess chunk, StructureManager structureManager) {
-        com.inf.farlands.InfFarlands.LOGGER.warn("[ABD] chunk={}", chunk.getPos());
         ChunkPos chunkpos = chunk.getPos();
         if (!SharedConstants.debugVoidTerrain(chunkpos)) {
             SectionPos sectionpos = SectionPos.of(chunkpos, level.getMinSection());
