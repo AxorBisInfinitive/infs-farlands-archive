@@ -9,9 +9,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 
 import com.inf.farlands.Config;
+import com.inf.farlands.WindowedChunk;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
@@ -74,6 +78,18 @@ public abstract class ViewAreaMixin {
                         section.setOrigin(originX, originY, originZ);
                     }
                 }
+            }
+        }
+
+        // Z: 客户端窗口跟随相机 Y（区块线/视图始终在玩家周围）。
+        // 每帧调用，buildWindow 早退保证窗口未变时零开销；
+        // 操作滑窗（expandWindowTo）后下一帧自动拉回相机位置。
+        if (camera != null) {
+            int camSecY = Mth.floorDiv(Mth.floor(camera.getY()), 16);
+            ChunkPos cpos = camera.chunkPosition();
+            LevelChunk chunk = (LevelChunk) this.level.getChunk(cpos.x, cpos.z, ChunkStatus.FULL, false);
+            if (chunk != null) {
+                ((WindowedChunk) chunk).moveWindowTo(camSecY);
             }
         }
     }

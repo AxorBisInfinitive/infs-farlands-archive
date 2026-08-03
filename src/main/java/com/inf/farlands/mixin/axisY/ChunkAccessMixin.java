@@ -178,6 +178,9 @@ public abstract class ChunkAccessMixin implements WindowedChunk {
         if (sectionYMin > sectionYMax) {
             return;
         }
+        if (sectionYMin == this.windowMinY && sectionYMax == this.getWindowMaxY()) {
+            return; // 窗口未变 → 零开销（每帧调用的前提）
+        }
         int count = sectionYMax - sectionYMin + 1;
         this.windowMinY = sectionYMin;
         LevelChunkSection[] win = new LevelChunkSection[count];
