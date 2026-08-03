@@ -36,8 +36,11 @@ public abstract class RenderChunkRegionMixin {
 
     @Unique
     private boolean outOfChunkRange(int x, int z) {
-        return x > Constants.MAX_CHUNK || x < ~Constants.MAX_CHUNK
-                || z > Constants.MAX_CHUNK || z < ~Constants.MAX_CHUNK;
+        // 边界 chunk 本身不可用（方块触 int 极值，邻居运算必溢出）：
+        // 134217727 覆盖到 int max，-134217728 覆盖到 int min。
+        // 可用范围 = [-MAX_CHUNK, MAX_CHUNK-1]（正负对称）。
+        return x >= Constants.MAX_CHUNK || x <= ~Constants.MAX_CHUNK
+                || z >= Constants.MAX_CHUNK || z <= ~Constants.MAX_CHUNK;
     }
 
     @Inject(method = "getBlockState(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;",
