@@ -104,6 +104,7 @@
 
     "compat.sodium.SodiumClonedChunkSectionCacheMixin",
     "compat.sodium.SodiumLevelSliceMixin",
+    "compat.sodium.SodiumOcclusionCullerMixin",
     "compat.sodium.SodiumRenderSectionManagerMixin",
   ],
   "injectors": {

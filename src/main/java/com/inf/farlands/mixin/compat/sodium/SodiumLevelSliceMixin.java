@@ -1,5 +1,6 @@
 package com.inf.farlands.mixin.compat.sodium;
 
+import com.inf.farlands.InfFarlands;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -10,6 +11,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 
 /**
@@ -35,6 +37,18 @@ public abstract class SodiumLevelSliceMixin {
     private static int wrapGetSectionIndex(Level instance, int y, Operation<Integer> original,
             @Local(argsOnly = true, index = 1) SectionPos pos) {
         LevelChunk chunk = instance.getChunk(pos.getX(), pos.getZ());
-        return chunk == null ? original.call(instance, y) : chunk.getSectionIndexFromSectionY(y);
+        if (chunk == null) {
+            return original.call(instance, y);
+        }
+        int idx = chunk.getSectionIndexFromSectionY(y);
+        int len = chunk.getSections().length;
+        if (idx < 0 || idx >= len) {
+            // 兜底：过时 RenderSection（窗口滑动后）编译——clamp 防越界，错位一次可接受
+            InfFarlands.LOGGER.info("[SOD-A3] OUT-OF-RANGE pos={},{},{} y={} idx={} minY={} len={} -> clamp",
+                    pos.getX(), pos.getY(), pos.getZ(), y, idx,
+                    ((com.inf.farlands.WindowedChunk) chunk).getWindowMinY(), len);
+            return Math.max(0, Math.min(idx, len - 1));
+        }
+        return idx;
     }
 }

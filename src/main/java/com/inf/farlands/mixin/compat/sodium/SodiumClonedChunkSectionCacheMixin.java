@@ -1,5 +1,7 @@
 package com.inf.farlands.mixin.compat.sodium;
 
+import com.inf.farlands.InfFarlands;
+import com.inf.farlands.WindowedChunk;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -9,6 +11,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 
 /**
@@ -35,12 +38,21 @@ public abstract class SodiumClonedChunkSectionCacheMixin {
     private boolean wrapIsOutsideBuildHeight(Level instance, int y, Operation<Boolean> original,
             @Local(argsOnly = true, index = 1) int x,
             @Local(argsOnly = true, index = 3) int z) {
+        // 调用点是 isOutsideBuildHeight(sectionToBlockCoord(y)) = y<<4——handler 的 y 是 blockY，
+        // 必须 >>4 转回 sectionY（16 的倍数，算术右移无精度损失），否则窗口检查用错单位：
+        // 窗口内 section 被误拦截（变空气，只渲染 y≈0）+ 窗口外 section 漏拦截（A1 越界 CTD）。
+        int sy = y >> 4;
         LevelChunk chunk = instance.getChunk(x, z);
         if (chunk == null) {
             return original.call(instance, y);
         }
-        int idx = chunk.getSectionIndexFromSectionY(y);
-        return idx < 0 || idx >= chunk.getSections().length;
+        int idx = chunk.getSectionIndexFromSectionY(sy);
+        boolean out = idx < 0 || idx >= chunk.getSections().length;
+        if (out) {
+            InfFarlands.LOGGER.info("[SOD-B] window-out sy={} x={} z={} idx={} minY={}", sy, x, z, idx,
+                    ((WindowedChunk) chunk).getWindowMinY());
+        }
+        return out;
     }
 
     @WrapOperation(method = "clone",
@@ -50,6 +62,17 @@ public abstract class SodiumClonedChunkSectionCacheMixin {
             @Local(argsOnly = true, index = 1) int x,
             @Local(argsOnly = true, index = 3) int z) {
         LevelChunk chunk = instance.getChunk(x, z);
-        return chunk == null ? original.call(instance, y) : chunk.getSectionIndexFromSectionY(y);
+        if (chunk == null) {
+            return original.call(instance, y);
+        }
+        int idx = chunk.getSectionIndexFromSectionY(y);
+        int len = chunk.getSections().length;
+        if (idx < 0 || idx >= len) {
+            // 兜底：B 放行后窗口变化（理论竞态）——clamp 防越界，错位一帧可接受
+            InfFarlands.LOGGER.info("[SOD-A1] OUT-OF-RANGE y={} x={} z={} idx={} minY={} len={} -> clamp", y, x, z,
+                    idx, ((WindowedChunk) chunk).getWindowMinY(), len);
+            return Math.max(0, Math.min(idx, len - 1));
+        }
+        return idx;
     }
 }
