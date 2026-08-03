@@ -36,9 +36,7 @@ public abstract class RenderChunkRegionMixin {
 
     @Unique
     private boolean outOfChunkRange(int x, int z) {
-        // 边界 chunk 本身不可用（方块触 int 极值，邻居运算必溢出）：
-        // 134217727 覆盖到 int max，-134217728 覆盖到 int min。
-        // 可用范围 = [-MAX_CHUNK, MAX_CHUNK-1]（正负对称）。
+        // 边界 chunk（覆盖 int 极值方块）不可用，与 BoundingBoxMixin 的 > MAX_BLOCK 同语义
         return x >= Constants.MAX_CHUNK || x <= ~Constants.MAX_CHUNK
                 || z >= Constants.MAX_CHUNK || z <= ~Constants.MAX_CHUNK;
     }
