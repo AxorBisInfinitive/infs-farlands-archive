@@ -92,6 +92,8 @@
     "FlowingFluidMixin",
 
     "axisYOverflowFix.ChunkHolderMixin",
+    "axisYOverflowFix.ClientboundLevelChunkPacketData$BlockEntityInfoMixin",
+    "axisYOverflowFix.ClientboundLevelChunkPacketDataBlockEntitiesMixin",
     "axisYOverflowFix.ClientLevelMixin",
     "axisYOverflowFix.ClientLevelSetBlockMixin",
     "axisYOverflowFix.DimensionTypeMixin",
