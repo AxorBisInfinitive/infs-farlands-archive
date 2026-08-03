@@ -1,5 +1,7 @@
 package com.inf.farlands.mixin.axisY;
 
+import com.inf.farlands.WindowedChunk;
+
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
@@ -42,7 +44,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.slf4j.Logger;
 
 @Mixin(ChunkAccess.class)
-public abstract class ChunkAccessMixin {
+public abstract class ChunkAccessMixin implements WindowedChunk {
 
     @Unique
     private final Map<Integer, LevelChunkSection> allSections = new ConcurrentHashMap<>();
@@ -79,14 +81,16 @@ public abstract class ChunkAccessMixin {
     }
 
     // helpers: LevelChunk uses windowMinY, ProtoChunk uses ServerLevel
-    private int _yFromIndex(int idx) {
+    @Override
+    public int windowSectionYFromIndex(int idx) {
         if ((Object) this instanceof net.minecraft.world.level.chunk.LevelChunk) {
             return this.windowMinY + idx;
         }
         return this.levelHeightAccessor.getSectionYFromSectionIndex(idx);
     }
 
-    private int _indexFromY(int y) {
+    @Override
+    public int windowSectionIndexFromY(int y) {
         if ((Object) this instanceof net.minecraft.world.level.chunk.LevelChunk) {
             return y - this.windowMinY;
         }
@@ -168,6 +172,7 @@ public abstract class ChunkAccessMixin {
         }
     }
 
+    @Override
     public void buildWindow(int sectionYMin, int sectionYMax) {
         if (sectionYMin > sectionYMax) {
             return;
@@ -176,7 +181,7 @@ public abstract class ChunkAccessMixin {
         this.windowMinY = sectionYMin;
         LevelChunkSection[] win = new LevelChunkSection[count];
         for (int sy = sectionYMin; sy <= sectionYMax; sy++) {
-            int idx = _indexFromY(sy);
+            int idx = windowSectionIndexFromY(sy);
             LevelChunkSection s = this.getSection(idx);
             win[sy - sectionYMin] = s;
             try {
@@ -190,6 +195,21 @@ public abstract class ChunkAccessMixin {
         this.windowSections = win;
     }
 
+    @Override
+    public int getWindowMinY() {
+        return this.windowMinY;
+    }
+
+    @Override
+    public int getWindowMaxY() {
+        return this.windowMinY + this.windowSections.length - 1;
+    }
+
+    @Override
+    public Map<Integer, LevelChunkSection> windowedAllSections() {
+        return this.allSections;
+    }
+
     // ---------------- getSections / getSection ----------------
 
     @Overwrite
@@ -200,7 +220,7 @@ public abstract class ChunkAccessMixin {
     @SuppressWarnings("null")
     @Overwrite
     public LevelChunkSection getSection(int index) {
-        int sy = _yFromIndex(index);
+        int sy = windowSectionYFromIndex(index);
         LevelChunkSection s = this.allSections.get(sy);
         if (s == null) {
             s = new LevelChunkSection(this.biomeRegistry);
@@ -225,11 +245,11 @@ public abstract class ChunkAccessMixin {
             for (Integer sy : this.allSections.keySet()) {
                 if (sy > max) max = sy;
             }
-            return max == -1 ? -1 : _indexFromY(max);
+            return max == -1 ? -1 : windowSectionIndexFromY(max);
         }
         int sectionsCount = this.getSections().length;
         for (Integer sy : this.allSections.keySet()) {
-            int idx = _indexFromY(sy);
+            int idx = windowSectionIndexFromY(sy);
             if (idx >= 0 && idx < sectionsCount && idx > max) {
                 max = idx;
             }
@@ -292,7 +312,7 @@ public abstract class ChunkAccessMixin {
 
     @Overwrite
     public boolean isSectionEmpty(int y) {
-        LevelChunkSection s = this.getSection(_indexFromY(y));
+        LevelChunkSection s = this.getSection(windowSectionIndexFromY(y));
         return s == null || s.hasOnlyAir();
     }
 
@@ -307,7 +327,7 @@ public abstract class ChunkAccessMixin {
         ChunkAccess self = (ChunkAccess) (Object) this;
         BlockPos.MutableBlockPos mpos = new BlockPos.MutableBlockPos();
         for (int i = _minSection(); i < _maxSection(); i++) {
-            LevelChunkSection s = this.getSection(_indexFromY(i));
+            LevelChunkSection s = this.getSection(windowSectionIndexFromY(i));
             if (s == null) {
                 continue;
             }
@@ -344,7 +364,7 @@ public abstract class ChunkAccessMixin {
         int j = QuartPos.fromBlock(cpos.getMinBlockZ());
         LevelHeightAccessor lha = this.levelHeightAccessor;
         for (int k = lha.getMinSection(); k < lha.getMaxSection(); k++) {
-            LevelChunkSection s = this.getSection(_indexFromY(k));
+            LevelChunkSection s = this.getSection(windowSectionIndexFromY(k));
             if (s == null) {
                 continue;
             }
