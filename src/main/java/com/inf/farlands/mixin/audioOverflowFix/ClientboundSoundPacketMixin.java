@@ -66,7 +66,7 @@ public abstract class ClientboundSoundPacketMixin {
     }
 
     @Redirect(method = "<init>(Lnet/minecraft/network/RegistryFriendlyByteBuf;)V",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/network/FriendlyByteBuf;readInt()I"))
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/network/RegistryFriendlyByteBuf;readInt()I"))
     private int redirectReadInt(FriendlyByteBuf buffer) {
         long v = buffer.readLong();
         if (this.coordIndex == 0) {
