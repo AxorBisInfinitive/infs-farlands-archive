@@ -1,7 +1,5 @@
 package com.inf.farlands.mixin.axisY;
 
-import com.inf.farlands.WindowedChunk;
-
 import net.minecraft.CrashReport;
 import net.minecraft.CrashReportCategory;
 import net.minecraft.ReportedException;
@@ -43,6 +41,7 @@ public abstract class LevelChunkMixin {
     private static final Field F_ALL_SECTIONS;
     private static final Field F_BIOME_REGISTRY;
     private static final Field F_LHA;
+    private static final java.lang.reflect.Method M_BUILD_WINDOW;
     static {
         try {
             F_ALL_SECTIONS = ChunkAccess.class.getDeclaredField("allSections");
@@ -51,6 +50,8 @@ public abstract class LevelChunkMixin {
             F_BIOME_REGISTRY.setAccessible(true);
             F_LHA = ChunkAccess.class.getDeclaredField("levelHeightAccessor");
             F_LHA.setAccessible(true);
+            M_BUILD_WINDOW = ChunkAccess.class.getDeclaredMethod("buildWindow", int.class, int.class);
+            M_BUILD_WINDOW.setAccessible(true);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
@@ -134,7 +135,7 @@ public abstract class LevelChunkMixin {
                     maxY = sectionY;
                 }
             }
-            ((WindowedChunk) ca).buildWindow(minY, maxY);
+            M_BUILD_WINDOW.invoke(ca, minY, maxY);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
