@@ -85,6 +85,7 @@
     "worldOverflowFix.PathNavigationMixin",
     "worldOverflowFix.PathNavigationRegionMixin",
     "worldOverflowFix.PlacedFeatureMixin",
+    "worldOverflowFix.RenderChunkRegionMixin",
     "worldOverflowFix.VoxelShapeMixin",
     "worldOverflowFix.WorldGenRegionMixin",
 
