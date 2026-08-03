@@ -1,5 +1,7 @@
 package com.inf.farlands.mixin.axisY;
 
+import com.inf.farlands.WindowedChunk;
+
 import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ThreadedLevelLightEngine;
 import net.minecraft.world.level.ChunkPos;
@@ -36,7 +38,6 @@ public abstract class ThreadedLevelLightEngineMixin {
     private static final Method M_SUPER_SET_LIGHT_ENABLED;
     private static final Method M_SUPER_RETAIN_DATA;
     private static final Method M_SUPER_QUEUE_SECTION_DATA;
-    private static final Field F_ALL_SECTIONS;
     static {
         try {
             Class<?> taskTypeClass = Class.forName("net.minecraft.server.level.ThreadedLevelLightEngine$TaskType");
@@ -61,8 +62,6 @@ public abstract class ThreadedLevelLightEngineMixin {
             M_SUPER_QUEUE_SECTION_DATA = LevelLightEngine.class
                     .getDeclaredMethod("queueSectionData", LightLayer.class, SectionPos.class, DataLayer.class);
             M_SUPER_QUEUE_SECTION_DATA.setAccessible(true);
-            F_ALL_SECTIONS = ChunkAccess.class.getDeclaredField("allSections");
-            F_ALL_SECTIONS.setAccessible(true);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
@@ -97,8 +96,8 @@ public abstract class ThreadedLevelLightEngineMixin {
             M_ADD_TASK.invoke(self, chunkpos.x, chunkpos.z, PRE_UPDATE,
                     Util.name(() -> {
                         try {
-                            Map<Integer, LevelChunkSection> all = (Map<Integer, LevelChunkSection>) F_ALL_SECTIONS
-                                    .get(chunk);
+                            Map<Integer, LevelChunkSection> all = ((WindowedChunk) chunk)
+                                    .windowedAllSections();
                             for (Entry<Integer, LevelChunkSection> e : all.entrySet()) {
                                 LevelChunkSection s = e.getValue();
                                 if (s == null || s.hasOnlyAir()) {
