@@ -101,6 +101,10 @@
     "axisYOverflowFix.HeightmapMixin",
     "axisYOverflowFix.ServerGamePacketListenerImplMixin",
     "axisYOverflowFix.TheEndGatewayBlockEntityMixin",
+
+    "compat.sodium.SodiumClonedChunkSectionCacheMixin",
+    "compat.sodium.SodiumLevelSliceMixin",
+    "compat.sodium.SodiumRenderSectionManagerMixin",
   ],
   "injectors": {
     "defaultRequire": 1
