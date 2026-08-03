@@ -1,7 +1,6 @@
 package com.inf.farlands.mixin.audioOverflowFix;
 
 import net.minecraft.core.Holder;
-import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.sounds.SoundEvent;
@@ -67,7 +66,7 @@ public abstract class ClientboundSoundPacketMixin {
 
     @Redirect(method = "<init>(Lnet/minecraft/network/RegistryFriendlyByteBuf;)V",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/network/RegistryFriendlyByteBuf;readInt()I"))
-    private int redirectReadInt(FriendlyByteBuf buffer) {
+    private int redirectReadInt(RegistryFriendlyByteBuf buffer) {
         long v = buffer.readLong();
         if (this.coordIndex == 0) {
             this.x8 = v;
