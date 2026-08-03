@@ -1,5 +1,7 @@
 package com.inf.farlands.mixin.axisY;
 
+import com.inf.farlands.WindowedChunk;
+
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -168,16 +170,9 @@ public abstract class ChunkGeneratorMixin {
         throw new AbstractMethodError();
     }
 
-    @SuppressWarnings("unchecked")
     private static Iterable<LevelChunkSection> getAllSections(ChunkAccess ca) {
-        try {
-            java.lang.reflect.Field f = ChunkAccess.class.getDeclaredField("allSections");
-            f.setAccessible(true);
-            java.util.Map<Integer, LevelChunkSection> all =
-                    (java.util.Map<Integer, LevelChunkSection>) f.get(ca);
-            if (all != null && !all.isEmpty()) return all.values();
-        } catch (Exception ignored) {
-        }
+        Map<Integer, LevelChunkSection> all = ((WindowedChunk) ca).windowedAllSections();
+        if (all != null && !all.isEmpty()) return all.values();
         return java.util.Arrays.asList(ca.getSections());
     }
 }
