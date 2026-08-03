@@ -1,5 +1,6 @@
 package com.inf.farlands.mixin.worldOverflowFix;
 
+import com.inf.farlands.Constants;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
@@ -30,10 +31,13 @@ public class ChunkBorderRendererMixin {
         int minY, maxY;
         ChunkAccess chunk = this.minecraft.level.getChunk(chunkpos.x, chunkpos.z, ChunkStatus.FULL, false);
         if (chunk != null) {
-            // Window-aware vertical range: section boundaries need long math
-            // (extreme-Y window sections exceed the int block range).
-            minY = (int) Math.max((long) chunk.getMinSection() * 16, Integer.MIN_VALUE);
-            maxY = (int) Math.min((long) chunk.getMaxSection() * 16 - 1, Integer.MAX_VALUE);
+            // Window-aware vertical range. Section boundaries need long math
+            // (extreme-Y window sections exceed the int block range). The
+            // clamp keeps loop increments (+=2 / +=16) from overflowing int:
+            // an upper bound of MAX_BLOCK would make j1/l1 wrap negative and
+            // loop forever.
+            minY = (int) Math.max((long) chunk.getMinSection() * 16, -Constants.MAX_BLOCK);
+            maxY = (int) Math.min((long) chunk.getMaxSection() * 16 - 1, Constants.MAX_BLOCK - 1);
         } else {
             minY = Math.max(this.minecraft.level.getMinBuildHeight(), -256);
             maxY = Math.min(this.minecraft.level.getMaxBuildHeight(), 512);
