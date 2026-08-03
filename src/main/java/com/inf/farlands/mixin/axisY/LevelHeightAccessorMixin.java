@@ -1,7 +1,7 @@
 package com.inf.farlands.mixin.axisY;
 
 import com.inf.farlands.Config;
-import com.inf.farlands.LHAHelper;
+import com.inf.farlands.WindowedChunk;
 
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.LevelHeightAccessor;
@@ -18,17 +18,11 @@ public interface LevelHeightAccessorMixin {
 
     @Overwrite
     default int getMinSection() {
-        if ((Object) this instanceof net.minecraft.world.level.chunk.ImposterProtoChunk ipc) {
-            try {
-                return LHAHelper.WINDOW_MIN_Y.getInt(ipc.getWrapped());
-            } catch (Exception ignored) {
-            }
+        if ((Object) this instanceof ImposterProtoChunk ipc) {
+            return ((WindowedChunk) ipc.getWrapped()).getWindowMinY();
         }
         if ((Object) this instanceof LevelChunk lc) {
-            try {
-                return LHAHelper.WINDOW_MIN_Y.getInt(lc);
-            } catch (Exception ignored) {
-            }
+            return ((WindowedChunk) lc).getWindowMinY();
         }
         if ((Object) this instanceof ChunkAccess) {
             LevelHeightAccessor self = (LevelHeightAccessor) (Object) this;
@@ -57,17 +51,11 @@ public interface LevelHeightAccessorMixin {
 
     @Overwrite
     default int getSectionYFromSectionIndex(int sectionIndex) {
-        if ((Object) this instanceof net.minecraft.world.level.chunk.ImposterProtoChunk ipc) {
-            try {
-                return LHAHelper.WINDOW_MIN_Y.getInt(ipc.getWrapped()) + sectionIndex;
-            } catch (Exception ignored) {
-            }
+        if ((Object) this instanceof ImposterProtoChunk ipc) {
+            return ((WindowedChunk) ipc.getWrapped()).getWindowMinY() + sectionIndex;
         }
         if ((Object) this instanceof LevelChunk ca) {
-            try {
-                return LHAHelper.WINDOW_MIN_Y.getInt(ca) + sectionIndex;
-            } catch (Exception ignored) {
-            }
+            return ((WindowedChunk) ca).getWindowMinY() + sectionIndex;
         }
         LevelHeightAccessor self = (LevelHeightAccessor) (Object) this;
         return sectionIndex + self.getMinSection();
@@ -75,17 +63,11 @@ public interface LevelHeightAccessorMixin {
 
     @Overwrite
     default int getSectionIndexFromSectionY(int sectionY) {
-        if ((Object) this instanceof net.minecraft.world.level.chunk.ImposterProtoChunk ipc) {
-            try {
-                return sectionY - LHAHelper.WINDOW_MIN_Y.getInt(ipc.getWrapped());
-            } catch (Exception ignored) {
-            }
+        if ((Object) this instanceof ImposterProtoChunk ipc) {
+            return sectionY - ((WindowedChunk) ipc.getWrapped()).getWindowMinY();
         }
         if ((Object) this instanceof LevelChunk ca) {
-            try {
-                return sectionY - LHAHelper.WINDOW_MIN_Y.getInt(ca);
-            } catch (Exception ignored) {
-            }
+            return sectionY - ((WindowedChunk) ca).getWindowMinY();
         }
         LevelHeightAccessor self = (LevelHeightAccessor) (Object) this;
         return sectionY - self.getMinSection();
