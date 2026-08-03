@@ -5,6 +5,7 @@
   "refmap": "inf_farlands.refmap.json",
   "mixins": [
     "audioOverflowFix.BeeSoundInstanceMixin",
+    "audioOverflowFix.ClientboundSoundPacketMixin",
     "audioOverflowFix.ElytraOnPlayerSoundInstanceMixin",
     "audioOverflowFix.EntityBoundSoundInstanceMixin",
     "audioOverflowFix.EntityMixin",
