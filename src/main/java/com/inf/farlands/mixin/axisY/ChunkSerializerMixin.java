@@ -1,5 +1,7 @@
 package com.inf.farlands.mixin.axisY;
 
+import com.inf.farlands.WindowedChunk;
+
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Map;
@@ -38,18 +40,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(ChunkSerializer.class)
 public class ChunkSerializerMixin {
 
-    private static final Field F_ALL_SECTIONS;
-    private static final Field F_LHA;
     private static final Codec<PalettedContainer<BlockState>> BLOCK_EC;
     private static final Method MAKE_BIOME_CODEC;
 
     static {
         try {
-            F_ALL_SECTIONS = ChunkAccess.class.getDeclaredField("allSections");
-            F_ALL_SECTIONS.setAccessible(true);
-            F_LHA = ChunkAccess.class.getDeclaredField("levelHeightAccessor");
-            F_LHA.setAccessible(true);
-
             Field bf = ChunkSerializer.class.getDeclaredField("BLOCK_STATE_CODEC");
             bf.setAccessible(true);
             @SuppressWarnings("unchecked")
@@ -67,8 +62,8 @@ public class ChunkSerializerMixin {
     @SuppressWarnings("unchecked")
     private static LevelChunkSection[] redirectGetSections(ChunkAccess chunk) {
         try {
-            LevelHeightAccessor lha = (LevelHeightAccessor) F_LHA.get(chunk);
-            Map<Integer, LevelChunkSection> all = (Map<Integer, LevelChunkSection>) F_ALL_SECTIONS.get(chunk);
+            LevelHeightAccessor lha = ((WindowedChunk) chunk).levelHeightAccessor();
+            Map<Integer, LevelChunkSection> all = ((WindowedChunk) chunk).windowedAllSections();
             int cMin = chunk.getMinSection(), cMax = chunk.getMaxSection();
             int lMin = lha.getMinSection(), lMax = lha.getMaxSection();
             if (cMax <= lMin - 1 || cMin >= lMax + 1) {
@@ -118,7 +113,7 @@ public class ChunkSerializerMixin {
             LevelLightEngine le = level.getChunkSource().getLightEngine();
             ChunkPos cpos = chunk.getPos();
 
-            Map<Integer, LevelChunkSection> all = (Map<Integer, LevelChunkSection>) F_ALL_SECTIONS.get(chunk);
+            Map<Integer, LevelChunkSection> all = ((WindowedChunk) chunk).windowedAllSections();
             ListTag list = tag.getList("sections", 10);
             // Remove stale extreme-Y entries from previous saves to prevent duplicates
             list.removeIf(e -> {
@@ -164,7 +159,7 @@ public class ChunkSerializerMixin {
             ProtoChunk proto = cir.getReturnValue();
             ChunkAccess target = proto instanceof ImposterProtoChunk ipc ? ipc.getWrapped() : proto;
             Map<Integer, LevelChunkSection> all =
-                    (Map<Integer, LevelChunkSection>) F_ALL_SECTIONS.get(target);
+                    ((WindowedChunk) target).windowedAllSections();
 
             int lMin = level.getMinSection(), lMax = level.getMaxSection();
             Registry<Biome> biomes = level.registryAccess().registryOrThrow(Registries.BIOME);

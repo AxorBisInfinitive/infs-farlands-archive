@@ -2,6 +2,7 @@ package com.inf.farlands;
 
 import java.util.Map;
 
+import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 
 /**
@@ -43,4 +44,7 @@ public interface WindowedChunk {
     int windowSectionIndexFromY(int sectionY);
 
     Map<Integer, LevelChunkSection> windowedAllSections();
+
+    /** chunk 的真实 LevelHeightAccessor（维度范围，非窗口感知） */
+    LevelHeightAccessor levelHeightAccessor();
 }

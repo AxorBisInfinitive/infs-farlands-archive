@@ -76,7 +76,8 @@ public abstract class ChunkAccessMixin implements WindowedChunk {
     @Shadow
     protected LevelHeightAccessor levelHeightAccessor;
 
-    public LevelHeightAccessor _getLevelHeightAccessor() {
+    @Override
+    public LevelHeightAccessor levelHeightAccessor() {
         return this.levelHeightAccessor;
     }
 
