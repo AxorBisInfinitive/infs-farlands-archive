@@ -1,5 +1,6 @@
 package com.inf.farlands.mixin.threeInt;
 
+import com.inf.farlands.HashUtil;
 import com.inf.farlands.IntBlockPos;
 
 import net.minecraft.core.SectionPos;
@@ -7,16 +8,9 @@ import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.lighting.BlockLightSectionStorage;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
-import org.spongepowered.asm.mixin.Shadow;
 
 @Mixin(BlockLightSectionStorage.class)
 public abstract class BlockLightSectionStorageMixin {
-
-    @Shadow
-    protected DataLayer getDataLayer(long sectionPos, boolean cached) {
-        return null;
-    }
-
     // @Override
     // protected int getLightValue(long levelPos) {
     // long i = SectionPos.blockToSection(levelPos);
@@ -33,7 +27,7 @@ public abstract class BlockLightSectionStorageMixin {
     protected int getLightValue(long levelPos) {
         IntBlockPos bp = IntBlockPos.getBlockPos(levelPos);
         long sec = SectionPos.blockToSection(levelPos);
-        DataLayer dl = this.getDataLayer(sec, false);
+        DataLayer dl = HashUtil.callGetDataLayer(this, sec, false);
         return dl == null ? 0
                 : dl.get(SectionPos.sectionRelative(bp.x), SectionPos.sectionRelative(bp.y),
                         SectionPos.sectionRelative(bp.z));
