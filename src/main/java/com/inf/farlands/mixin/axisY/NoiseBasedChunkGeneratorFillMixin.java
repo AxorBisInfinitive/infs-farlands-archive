@@ -110,7 +110,7 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
         return doFillRange(blender, structureManager, random, chunk, minSy, maxSy);
     }
 
-    // ---- on‑demand fill — called from markChunkPendingToSend ----
+    // ---- on‑demand fill — 任意 Y 窗口地形生成（预留入口；当前无调用点）----
 
     /**
      * Fill terrain into chunk sections in {@code [minSection, maxSection]}.
