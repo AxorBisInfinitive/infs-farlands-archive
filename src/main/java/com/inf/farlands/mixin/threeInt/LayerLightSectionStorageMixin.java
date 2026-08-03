@@ -16,8 +16,12 @@ import com.inf.farlands.IntSectionPos;
 import it.unimi.dsi.fastutil.longs.Long2ByteMap;
 import it.unimi.dsi.fastutil.longs.LongSet;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 @Mixin(LayerLightSectionStorage.class)
 public abstract class LayerLightSectionStorageMixin {
+    private static final Logger LOGGER = LoggerFactory.getLogger(LayerLightSectionStorageMixin.class);
     // protected int getStoredLevel(long levelPos) {
     // long i = SectionPos.blockToSection(levelPos);
     // DataLayer datalayer = this.getDataLayer(i, true);
@@ -101,7 +105,11 @@ public abstract class LayerLightSectionStorageMixin {
         }
         IntSectionPos sp = IntSectionPos.getSectionPos(sectionPos);
         LightChunk lc = this.chunkSource.getChunkForLighting(sp.x, sp.z);
-        return lc != null;
+        boolean ret = lc != null;
+        if (!ret && (sp.y > 1_000_000 || sp.y < -1_000_000)) {
+            LOGGER.info("[LOIS] sp=({},{},{}) -> false", sp.x, sp.y, sp.z);
+        }
+        return ret;
     }
 
     @Shadow

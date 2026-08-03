@@ -135,6 +135,9 @@ public abstract class LevelChunkMixin {
                 }
             }
             ((WindowedChunk) ca).buildWindow(minY, maxY);
+            LOGGER.info("[RWP] chunk=({},{}) count={} win=[{},{}] cur=[{},{}]",
+                    ca.getPos().x, ca.getPos().z, sectionCount, minY, maxY,
+                    ((WindowedChunk) ca).getWindowMinY(), ((WindowedChunk) ca).getWindowMaxY());
         } catch (Exception e) {
             throw new RuntimeException(e);
         }

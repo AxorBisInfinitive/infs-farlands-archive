@@ -21,8 +21,13 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 @Mixin(ChunkMap.class)
 public class ChunkMapMixin {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(ChunkMapMixin.class);
 
     @Shadow
     private PlayerMap playerMap;
@@ -50,6 +55,8 @@ public class ChunkMapMixin {
             if (last == null) {
                 this.lastPlayerSectionY.put(player, secY);
             } else if (Math.abs(secY - last) >= WindowedChunk.WINDOW_HALF_BELOW) {
+                LOGGER.info("[YR] trigger player={} secY={} last={}",
+                        player.getName().getString(), secY, last);
                 if (player.getChunkTrackingView() instanceof ChunkTrackingView.Positioned pv) {
                     ChunkPos.rangeClosed(pv.center(), pv.viewDistance()).forEach(pos -> {
                         LevelChunk chunk = this.getChunkToSend(pos.toLong());
