@@ -9,7 +9,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 
-import com.inf.farlands.HashUtil;
 import com.inf.farlands.IntBlockPos;
 import com.inf.farlands.IntSectionPos;
 
@@ -18,6 +17,16 @@ import it.unimi.dsi.fastutil.longs.LongSet;
 
 @Mixin(LayerLightSectionStorage.class)
 public abstract class LayerLightSectionStorageMixin {
+
+    @Shadow
+    protected DataLayer getDataLayer(long sectionPos, boolean cached) {
+        return null;
+    }
+
+    @Shadow
+    protected DataLayer getDataLayerToWrite(long sectionPos) {
+        return null;
+    }
     // protected int getStoredLevel(long levelPos) {
     // long i = SectionPos.blockToSection(levelPos);
     // DataLayer datalayer = this.getDataLayer(i, true);
@@ -32,7 +41,7 @@ public abstract class LayerLightSectionStorageMixin {
     protected int getStoredLevel(long levelPos) {
         IntBlockPos pos = IntBlockPos.getBlockPos(levelPos);
         long secKey = SectionPos.blockToSection(levelPos);
-        DataLayer dl = HashUtil.callGetDataLayer(this, secKey, false);
+        DataLayer dl = this.getDataLayer(secKey, false);
         if (dl != null) {
             return dl.get(
                     SectionPos.sectionRelative(pos.x),
@@ -71,7 +80,7 @@ public abstract class LayerLightSectionStorageMixin {
     protected void setStoredLevel(long levelPos, int lightLevel) {
         IntBlockPos pos = IntBlockPos.getBlockPos(levelPos);
         long secKey = SectionPos.blockToSection(levelPos);
-        DataLayer dl = HashUtil.callGetDataLayerToWrite(this, secKey);
+        DataLayer dl = this.getDataLayerToWrite(secKey);
         if (dl == null) {
             dl = new DataLayer();
             updatingSectionData.setLayer(secKey, dl);
@@ -96,7 +105,7 @@ public abstract class LayerLightSectionStorageMixin {
      */
     @Overwrite
     protected boolean lightOnInSection(long sectionPos) {
-        if (HashUtil.callGetDataLayer(this, sectionPos, true) != null) {
+        if (this.getDataLayer(sectionPos, true) != null) {
             return true;
         }
         IntSectionPos sp = IntSectionPos.getSectionPos(sectionPos);
