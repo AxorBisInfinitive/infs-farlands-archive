@@ -9,6 +9,8 @@ import net.minecraft.client.renderer.debug.ChunkBorderRenderer;
 import net.minecraft.util.FastColor;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import org.joml.Matrix4f;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -24,11 +26,20 @@ public class ChunkBorderRendererMixin {
     @Overwrite
     public void render(PoseStack poseStack, MultiBufferSource bufferSource, double camX, double camY, double camZ) {
         Entity entity = this.minecraft.gameRenderer.getMainCamera().getEntity();
-        int minY = Math.max(this.minecraft.level.getMinBuildHeight(), -256);
-        int maxY = Math.min(this.minecraft.level.getMaxBuildHeight(), 512);
+        ChunkPos chunkpos = entity.chunkPosition();
+        int minY, maxY;
+        ChunkAccess chunk = this.minecraft.level.getChunk(chunkpos.x, chunkpos.z, ChunkStatus.FULL, false);
+        if (chunk != null) {
+            // Window-aware vertical range: section boundaries need long math
+            // (extreme-Y window sections exceed the int block range).
+            minY = (int) Math.max((long) chunk.getMinSection() * 16, Integer.MIN_VALUE);
+            maxY = (int) Math.min((long) chunk.getMaxSection() * 16 - 1, Integer.MAX_VALUE);
+        } else {
+            minY = Math.max(this.minecraft.level.getMinBuildHeight(), -256);
+            maxY = Math.min(this.minecraft.level.getMaxBuildHeight(), 512);
+        }
         float f = (float)((double)minY - camY);
         float f1 = (float)((double)maxY - camY);
-        ChunkPos chunkpos = entity.chunkPosition();
         float f2 = (float)((double)chunkpos.getMinBlockX() - camX);
         float f3 = (float)((double)chunkpos.getMinBlockZ() - camZ);
         VertexConsumer vertexconsumer = bufferSource.getBuffer(RenderType.debugLineStrip(1.0));
