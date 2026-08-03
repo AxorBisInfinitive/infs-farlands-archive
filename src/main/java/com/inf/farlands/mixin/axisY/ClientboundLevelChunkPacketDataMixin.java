@@ -1,45 +1,17 @@
 package com.inf.farlands.mixin.axisY;
 
+import com.inf.farlands.WindowedChunk;
+
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkPacketData;
-import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 
-import java.lang.reflect.Field;
-
 @Mixin(ClientboundLevelChunkPacketData.class)
 public class ClientboundLevelChunkPacketDataMixin {
-
-    private static final Field F_WINDOW_MIN_Y;
-    static {
-        Field f = null;
-        Field my = null;
-        try {
-            for (Field ff : ChunkAccess.class.getDeclaredFields()) {
-                if (ff.getName().endsWith("windowSections")) {
-                    f = ff;
-                }
-                if (ff.getName().endsWith("windowMinY")) {
-                    my = ff;
-                }
-            }
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
-        if (f == null) {
-            throw new RuntimeException("windowSections field not found");
-        }
-        if (my == null) {
-            throw new RuntimeException("windowMinY field not found");
-        }
-        f.setAccessible(true);
-        my.setAccessible(true);
-        F_WINDOW_MIN_Y = my;
-    }
 
     @Overwrite
     private static int calculateChunkSize(LevelChunk chunk) {
@@ -54,12 +26,7 @@ public class ClientboundLevelChunkPacketDataMixin {
     public static void extractChunkData(FriendlyByteBuf buffer, LevelChunk chunk) {
         LevelChunkSection[] sections = chunk.getSections();
         buffer.writeVarInt(sections.length);
-        int minY;
-        try {
-            minY = F_WINDOW_MIN_Y.getInt(chunk);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
+        int minY = ((WindowedChunk) chunk).getWindowMinY();
         for (int i = 0; i < sections.length; i++) {
             buffer.writeVarInt(minY + i);
             sections[i].write(buffer);
