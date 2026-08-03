@@ -119,7 +119,6 @@ public abstract class LevelChunkMixin {
             Map<Integer, LevelChunkSection> all = (Map<Integer, LevelChunkSection>) F_ALL_SECTIONS.get(this);
             int sectionCount = buffer.readVarInt();
             int minY = Integer.MAX_VALUE, maxY = Integer.MIN_VALUE;
-            int nonEmpty = 0;
             for (int i = 0; i < sectionCount; i++) {
                 int sectionY = buffer.readVarInt();
                 LevelChunkSection s = all.get(sectionY);
@@ -128,9 +127,6 @@ public abstract class LevelChunkMixin {
                     all.put(sectionY, s);
                 }
                 s.read(buffer);
-                if (!s.hasOnlyAir()) {
-                    nonEmpty++;
-                }
                 if (sectionY < minY) {
                     minY = sectionY;
                 }
@@ -138,8 +134,6 @@ public abstract class LevelChunkMixin {
                     maxY = sectionY;
                 }
             }
-            com.inf.farlands.InfFarlands.LOGGER.info("[PKT] chunk={},{} count={} range=[{},{}] nonEmpty={}",
-                    self.getPos().x, self.getPos().z, sectionCount, minY, maxY, nonEmpty);
             ((WindowedChunk) ca).buildWindow(minY, maxY);
         } catch (Exception e) {
             throw new RuntimeException(e);

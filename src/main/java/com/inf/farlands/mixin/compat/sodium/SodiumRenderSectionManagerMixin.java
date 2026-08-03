@@ -1,6 +1,5 @@
 package com.inf.farlands.mixin.compat.sodium;
 
-import com.inf.farlands.InfFarlands;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -44,8 +43,6 @@ public abstract class SodiumRenderSectionManagerMixin {
         int len = chunk.getSections().length;
         if (idx < 0 || idx >= len) {
             // 兜底：onChunkAdded 遍历窗口与 chunk 窗口变化（防御）——clamp 防越界
-            InfFarlands.LOGGER.info("[SOD-A2] OUT-OF-RANGE x={} y={} z={} idx={} minY={} len={} -> clamp", x, y, z,
-                    idx, ((com.inf.farlands.WindowedChunk) chunk).getWindowMinY(), len);
             return Math.max(0, Math.min(idx, len - 1));
         }
         return idx;
@@ -58,10 +55,7 @@ public abstract class SodiumRenderSectionManagerMixin {
             @Local(argsOnly = true, index = 1) int x,
             @Local(argsOnly = true, index = 2) int z) {
         LevelChunk chunk = instance.getChunk(x, z);
-        int v = chunk != null ? chunk.getMinSection() : original.call(instance);
-        InfFarlands.LOGGER.info("[SOD-C] min x={} z={} val={} winMinY={}", x, z, v,
-                chunk instanceof com.inf.farlands.WindowedChunk wc ? wc.getWindowMinY() : -9999);
-        return v;
+        return chunk != null ? chunk.getMinSection() : original.call(instance);
     }
 
     @WrapOperation(method = "onChunkAdded",

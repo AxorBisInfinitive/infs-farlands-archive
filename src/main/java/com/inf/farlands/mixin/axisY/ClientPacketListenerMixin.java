@@ -17,7 +17,14 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 
-@Mixin(ClientPacketListener.class)
+/**
+ * priority = 100：Mixin 的 priority 数字越小越先应用（默认 1000）。本类
+ * 的 @Overwrite 必须先于 sodium 的 core.world.map.ClientPacketListenerMixin
+ * 应用——sodium 的 handleForgetLevelChunk @Inject RETURN（ChunkTracker.
+ * onChunkStatusRemoved）注入到我们的新方法体，卸载清理钩子保留（若 sodium
+ * 先应用，其注入会被我们的 @Overwrite 整体覆盖而丢失）。
+ */
+@Mixin(value = ClientPacketListener.class, priority = 100)
 public abstract class ClientPacketListenerMixin {
 
     @Shadow

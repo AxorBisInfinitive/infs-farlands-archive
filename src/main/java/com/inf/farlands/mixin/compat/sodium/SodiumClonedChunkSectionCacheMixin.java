@@ -1,7 +1,5 @@
 package com.inf.farlands.mixin.compat.sodium;
 
-import com.inf.farlands.InfFarlands;
-import com.inf.farlands.WindowedChunk;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -48,10 +46,6 @@ public abstract class SodiumClonedChunkSectionCacheMixin {
         }
         int idx = chunk.getSectionIndexFromSectionY(sy);
         boolean out = idx < 0 || idx >= chunk.getSections().length;
-        if (out) {
-            InfFarlands.LOGGER.info("[SOD-B] window-out sy={} x={} z={} idx={} minY={}", sy, x, z, idx,
-                    ((WindowedChunk) chunk).getWindowMinY());
-        }
         return out;
     }
 
@@ -69,8 +63,6 @@ public abstract class SodiumClonedChunkSectionCacheMixin {
         int len = chunk.getSections().length;
         if (idx < 0 || idx >= len) {
             // 兜底：B 放行后窗口变化（理论竞态）——clamp 防越界，错位一帧可接受
-            InfFarlands.LOGGER.info("[SOD-A1] OUT-OF-RANGE y={} x={} z={} idx={} minY={} len={} -> clamp", y, x, z,
-                    idx, ((WindowedChunk) chunk).getWindowMinY(), len);
             return Math.max(0, Math.min(idx, len - 1));
         }
         return idx;
