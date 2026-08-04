@@ -41,6 +41,11 @@ public class Config {
             "This is NOT the world border — it only limits terrain generation depth.")
             .defineInRange("worldGenMinY", -Constants.MAX_BLOCK, -Constants.MAX_BLOCK, Constants.MAX_BLOCK);
 
+    private static final ModConfigSpec.IntValue SECTION_SEND_BYTES_PER_TICK = BUILDER.comment(
+            "Max bytes of window-slide section data sent per tick per player (window.md 4.2).",
+            "Default 131072 (128KB/tick).")
+            .defineInRange("sectionSendBytesPerTick", 131072, 1024, 1048576);
+
     static final ModConfigSpec SPEC = BUILDER.build();
 
     public static int borderAbsoluteMax = Integer.MAX_VALUE;
@@ -49,6 +54,7 @@ public class Config {
     public static int verticalRenderDistance = 17;
     public static int worldGenMaxY = Constants.MAX_BLOCK;
     public static int worldGenMinY = -Constants.MAX_BLOCK;
+    public static int sectionSendBytesPerTick = 131072;
 
     static void onLoad(final ModConfigEvent event) {
         borderAbsoluteMax = BORDER_ABSOLUTE_MAX.get();
@@ -57,5 +63,6 @@ public class Config {
         verticalRenderDistance = VERTICAL_RENDER_DISTANCE.get();
         worldGenMaxY = WORLD_GEN_MAX_Y.get();
         worldGenMinY = WORLD_GEN_MIN_Y.get();
+        sectionSendBytesPerTick = SECTION_SEND_BYTES_PER_TICK.get();
     }
 }

@@ -1,27 +1,33 @@
 package com.inf.farlands;
 
-import net.minecraft.world.level.Level;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.server.level.ServerLevel;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.ModContainer;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.config.ModConfig;
-import net.neoforged.fml.loading.FMLEnvironment;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
-import net.neoforged.neoforge.event.level.LevelEvent;
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
-import net.neoforged.neoforge.network.registration.PayloadRegistrar;
-
 import com.inf.farlands.network.FarLandsChunkDataPacket;
 import com.inf.farlands.network.FarLandsSectionBlocksUpdatePacket;
 import com.inf.farlands.terrain.BetaTerrain;
 
 import io.netty.buffer.Unpooled;
+import it.unimi.dsi.fastutil.ints.IntArraySet;
+import it.unimi.dsi.fastutil.ints.IntIterator;
+import it.unimi.dsi.fastutil.ints.IntSet;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.SectionPos;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.DataLayer;
@@ -29,6 +35,18 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.lighting.LevelLightEngine;
+
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
+import net.neoforged.fml.loading.FMLEnvironment;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -48,20 +66,155 @@ public class InfFarlands {
         return tickCounter;
     }
 
+    // ---- §4.1 per-player 窗口状态（window.md，服务端主线程）----
+
+    private static final class PlayerWindowState {
+        int centerY;
+        ResourceKey<Level> dimension;
+
+        PlayerWindowState(int centerY, ResourceKey<Level> dimension) {
+            this.centerY = centerY;
+            this.dimension = dimension;
+        }
+    }
+
+    /** UUID → 上次窗口中心（centerY）+ 维度。维度变化 = 首次记录语义（不发 difference）。 */
+    private static final Map<UUID, PlayerWindowState> windowStates = new ConcurrentHashMap<>();
+
+    /** §4.2 队列：UUID → (chunkPos asLong → 新进入 sectionY 集合)。已发送即出队（队列语义，无历史状态机）。 */
+    private static final Map<UUID, Map<Long, IntSet>> pendingQueues = new ConcurrentHashMap<>();
+
+    // --------------------------------
+
     public InfFarlands(IEventBus modBus, ModContainer container) {
         modBus.addListener(this::registerPayloads);
         container.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
         NeoForge.EVENT_BUS.addListener(this::onServerTick);
         NeoForge.EVENT_BUS.addListener(this::onOverworldLoad);
+        NeoForge.EVENT_BUS.addListener(this::onPlayerLogout);
         if (FMLEnvironment.dist.isClient()) {
             com.inf.farlands.client.compat.sodium.SodiumWindowSync.register();
         }
     }
 
+    private void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        UUID id = event.getEntity().getUUID();
+        windowStates.remove(id);
+        pendingQueues.remove(id);
+    }
+
     private void onServerTick(ServerTickEvent.Post event) {
         if (++tickCounter % TRIM_INTERVAL == 0)
             HashUtil.trimLookups(tickCounter);
+
+        // §4.2 管线：窗口变化检测 → difference → 入队 → 限量发送
+        MinecraftServer server = event.getServer();
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            updatePlayerWindow(player);
+        }
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            flushPendingSections(player);
+        }
     }
+
+    /** 窗口变化检测 + difference：新窗口 34 个 sectionY 中不在旧窗口区间内的 = 新进入，入队。 */
+    private static void updatePlayerWindow(ServerPlayer player) {
+        ResourceKey<Level> dim = player.level().dimension();
+        UUID id = player.getUUID();
+        int centerY = Mth.floorDiv(player.getBlockY(), 16);
+        PlayerWindowState state = windowStates.get(id);
+        if (state == null || state.dimension != dim) {
+            windowStates.put(id, new PlayerWindowState(centerY, dim));
+            return;
+        }
+        if (state.centerY == centerY) {
+            return;
+        }
+        int oldMin = state.centerY - WindowedChunk.WINDOW_HALF_BELOW;
+        int oldMax = state.centerY + WindowedChunk.WINDOW_HALF_ABOVE;
+        int newMin = centerY - WindowedChunk.WINDOW_HALF_BELOW;
+        int newMax = centerY + WindowedChunk.WINDOW_HALF_ABOVE;
+        for (int sy = newMin; sy <= newMax; sy++) {
+            if (sy >= oldMin && sy <= oldMax) {
+                continue;
+            }
+            int s = sy;
+            player.getChunkTrackingView().forEach(cp -> pendingQueues
+                    .computeIfAbsent(id, k -> new ConcurrentHashMap<>())
+                    .computeIfAbsent(cp.toLong(), k -> new IntArraySet())
+                    .add(s));
+        }
+        state.centerY = centerY;
+    }
+
+    /** 限量发送：按距离排序出队，累计 ≤ Config.sectionSendBytesPerTick，打包为一个 §5 section 包。 */
+    private static void flushPendingSections(ServerPlayer player) {
+        Map<Long, IntSet> queue = pendingQueues.get(player.getUUID());
+        if (queue == null || queue.isEmpty()) {
+            return;
+        }
+        ServerLevel level = (ServerLevel) player.level();
+        ChunkPos playerChunk = player.chunkPosition();
+        int budget = Config.sectionSendBytesPerTick;
+        int windowMinY = Mth.floorDiv(player.getBlockY(), 16) - WindowedChunk.WINDOW_HALF_BELOW;
+
+        List<Map.Entry<Long, IntSet>> sorted = new ArrayList<>(queue.entrySet());
+        sorted.sort(Comparator.comparingLong(e -> distSq(e.getKey(), playerChunk)));
+
+        List<FarLandsChunkDataPacket.SectionEntry> batch = new ArrayList<>();
+        int used = 0;
+        outer:
+        for (Map.Entry<Long, IntSet> e : sorted) {
+            int cx = ChunkPos.getX(e.getKey());
+            int cz = ChunkPos.getZ(e.getKey());
+            ChunkAccess chunk = level.getChunk(cx, cz, ChunkStatus.FULL, false);
+            if (!(chunk instanceof LevelChunk lc)) {
+                continue;
+            }
+            IntIterator it = e.getValue().iterator();
+            while (it.hasNext()) {
+                int sy = it.nextInt();
+                LevelChunkSection section = ((WindowedChunk) lc).windowedAllSections().get(sy);
+                if (section == null || section.hasOnlyAir()) {
+                    it.remove(); // 空 section 无需发送
+                    continue;
+                }
+                FriendlyByteBuf tmp = new FriendlyByteBuf(Unpooled.buffer());
+                section.write(tmp);
+                byte[] data = new byte[tmp.readableBytes()];
+                tmp.readBytes(data);
+                int est = 24 + data.length;
+                if (used + est > budget) {
+                    break outer; // 预算耗尽，剩余留队列
+                }
+                SectionPos spos = SectionPos.of(lc.getPos(), sy);
+                LevelLightEngine le = level.getChunkSource().getLightEngine();
+                DataLayer bl = le.getLayerListener(LightLayer.BLOCK).getDataLayerData(spos);
+                DataLayer sl = le.getLayerListener(LightLayer.SKY).getDataLayerData(spos);
+                batch.add(new FarLandsChunkDataPacket.SectionEntry(
+                        cx, cz, sy, data,
+                        FarLandsChunkDataPacket.encodeLight(bl),
+                        FarLandsChunkDataPacket.encodeLight(sl)));
+                it.remove();
+                used += est;
+            }
+            if (e.getValue().isEmpty()) {
+                queue.remove(e.getKey());
+            }
+        }
+        if (!batch.isEmpty()) {
+            player.connection.send(new ClientboundCustomPayloadPacket(
+                    new FarLandsChunkDataPacket(windowMinY, batch)));
+        }
+    }
+
+    private static long distSq(long chunkKey, ChunkPos playerChunk) {
+        long dx = (long) ChunkPos.getX(chunkKey) - playerChunk.x;
+        long dz = (long) ChunkPos.getZ(chunkKey) - playerChunk.z;
+        return dx * dx + dz * dz;
+    }
+
+    // --------------------------------
 
     private void onOverworldLoad(LevelEvent.Load event) {
         if (event.getLevel() instanceof ServerLevel sl && sl.dimension() == Level.OVERWORLD) {
