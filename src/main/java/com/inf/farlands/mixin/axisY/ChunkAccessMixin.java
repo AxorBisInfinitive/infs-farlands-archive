@@ -60,6 +60,14 @@ public abstract class ChunkAccessMixin implements WindowedChunk {
     @Unique
     private int windowMinY = 4;
 
+    // 客户端持有边界（window.md §7.2）：服务端承诺发送的 Y 范围，
+    // 由 §5 section 包 handler 更新；MIN_VALUE = 未收到包。
+    @Unique
+    private int lastPacketMinY = Integer.MIN_VALUE;
+
+    @Unique
+    private int lastPacketMaxY = Integer.MIN_VALUE;
+
     @Unique
     private Registry<Biome> biomeRegistry;
 
@@ -207,6 +215,22 @@ public abstract class ChunkAccessMixin implements WindowedChunk {
     @Override
     public int getWindowMaxY() {
         return this.windowMinY + this.windowSections.length - 1;
+    }
+
+    @Override
+    public int lastPacketMinY() {
+        return this.lastPacketMinY;
+    }
+
+    @Override
+    public int lastPacketMaxY() {
+        return this.lastPacketMaxY;
+    }
+
+    @Override
+    public void setLastPacketWindow(int minY, int maxY) {
+        this.lastPacketMinY = minY;
+        this.lastPacketMaxY = maxY;
     }
 
     @Override

@@ -47,4 +47,21 @@ public interface WindowedChunk {
 
     /** chunk 的真实 LevelHeightAccessor（维度范围，非窗口感知） */
     LevelHeightAccessor levelHeightAccessor();
+
+    // ---- 客户端持有边界（window.md §7.2）----
+    // 服务端承诺发送的 Y 范围，由 §5 section 包 handler 更新；
+    // MIN_VALUE = 未收到包。独立于视图窗口（windowMinY 被相机占用）。
+    // 丢弃检查（§7.3）必须带 minY != MIN_VALUE 守卫：未收包时跳过，
+    // 否则 MIN_VALUE 下丢弃条件恒真，会丢光未收包 chunk 的数据。
+
+    default int lastPacketMinY() {
+        return Integer.MIN_VALUE;
+    }
+
+    default int lastPacketMaxY() {
+        return Integer.MIN_VALUE;
+    }
+
+    default void setLastPacketWindow(int minY, int maxY) {
+    }
 }
