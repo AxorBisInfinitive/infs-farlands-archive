@@ -39,6 +39,13 @@ public interface WindowedChunk {
 
     int getWindowMaxY();
 
+    /** 客户端持有边界（§7.2）：最后一次 section 包声明的窗口范围，默认 MIN_VALUE = 未收到包 */
+    int getLastPacketMinY();
+
+    int getLastPacketMaxY();
+
+    void setLastPacketRange(int minY, int maxY);
+
     int windowSectionYFromIndex(int index);
 
     int windowSectionIndexFromY(int sectionY);
