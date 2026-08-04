@@ -131,32 +131,39 @@ public abstract class ViewAreaMixin {
     }
 
     /**
-     * §7.3 滑出丢弃：持有边界（服务端承诺发送范围）±2 外的 section 从
-     * allSections 移除并清光照（queueSectionData null + updateSectionStatus）。
-     * 守卫：lastPacketMinY == MIN_VALUE（未收到 §5 包）时跳过——否则 MIN_VALUE
-     * 下丢弃条件恒真，会丢光未收包 chunk 的数据（window.md §7.2）。
+     * §7.3 滑出丢弃（修订：丢弃参考 = 持有边界 ∪ 视图窗口并集）。
+     * 持有边界滞后于玩家窗口（无数据 chunk 不发 section 包、快速移动包延迟），
+     * 单独用它判定会把 view 内新数据误丢（实测 C4 证据）；view 每帧实时。
+     * 保护区间 = [min(hold, view)-2, max(hold, view)+2]，两者之外才丢。
+     * 空 section（懒创建产物）不丢——丢弃会触发光照查询再懒创建，形成每帧循环。
      * 滑回由服务端 difference 重发（数据源 = 服务端内存，§8 闭环）。
      */
     private void discardOutsideHoldBoundary(LevelChunk chunk) {
         WindowedChunk wc = (WindowedChunk) chunk;
-        int minY = wc.lastPacketMinY();
-        if (minY == Integer.MIN_VALUE) {
-            return;
+        int viewMin = wc.getWindowMinY();
+        int viewMax = wc.getWindowMaxY();
+        int holdMin = wc.lastPacketMinY();
+        int dropBelow;
+        int dropAbove;
+        if (holdMin == Integer.MIN_VALUE) {
+            dropBelow = viewMin - 2;
+            dropAbove = viewMax + 2;
+        } else {
+            dropBelow = Math.min(holdMin, viewMin) - 2;
+            dropAbove = Math.max(wc.lastPacketMaxY(), viewMax) + 2;
         }
-        int maxY = wc.lastPacketMaxY();
-        int dropBelow = minY - 2;
-        int dropAbove = maxY + 2;
         ChunkPos cpos = chunk.getPos();
         LevelLightEngine le = this.level.getLightEngine();
         Iterator<Map.Entry<Integer, LevelChunkSection>> it = wc.windowedAllSections().entrySet().iterator();
         while (it.hasNext()) {
             Map.Entry<Integer, LevelChunkSection> e = it.next();
             int sy = e.getKey();
-            if (sy < dropBelow || sy > dropAbove) {
+            LevelChunkSection s = e.getValue();
+            if (s != null && !s.hasOnlyAir() && (sy < dropBelow || sy > dropAbove)) {
                 it.remove();
                 InfFarlands.LOGGER.info("[C4] drop chunk=({},{}) sy={} hold=[{},{}] view=[{},{}]",
-                        cpos.x, cpos.z, sy, minY, maxY,
-                        wc.getWindowMinY(), wc.getWindowMaxY());
+                        cpos.x, cpos.z, sy, holdMin, wc.lastPacketMaxY(),
+                        viewMin, viewMax);
                 SectionPos spos = SectionPos.of(cpos, sy);
                 le.queueSectionData(LightLayer.BLOCK, spos, null);
                 le.queueSectionData(LightLayer.SKY, spos, null);

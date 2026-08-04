@@ -132,26 +132,32 @@ public final class SodiumWindowSync {
     }
 
     /**
-     * §7.3 滑出丢弃（sodium 版）。守卫：MIN_VALUE = 未收到 §5 包，跳过。
-     * onSectionRemoved 反射失败仅 WARN 不禁用——窗口跟随（onChunkAdded）
-     * 独立可用，丢弃降级为保守持有（内存略增，无碍）。
+     * §7.3 滑出丢弃（sodium 版，修订同 ViewArea：丢弃参考 = 持有边界 ∪ 视图窗口并集）。
+     * 空 section 不丢（防懒创建循环）。onSectionRemoved 反射失败仅 WARN 不禁用——
+     * 窗口跟随（onChunkAdded）独立可用，丢弃降级为保守持有（内存略增，无碍）。
      */
     private static void discardOutsideHoldBoundary(LevelChunk chunk) {
         WindowedChunk wc = (WindowedChunk) chunk;
-        int minY = wc.lastPacketMinY();
-        if (minY == Integer.MIN_VALUE) {
-            return;
+        int viewMin = wc.getWindowMinY();
+        int viewMax = wc.getWindowMaxY();
+        int holdMin = wc.lastPacketMinY();
+        int dropBelow;
+        int dropAbove;
+        if (holdMin == Integer.MIN_VALUE) {
+            dropBelow = viewMin - 2;
+            dropAbove = viewMax + 2;
+        } else {
+            dropBelow = Math.min(holdMin, viewMin) - 2;
+            dropAbove = Math.max(wc.lastPacketMaxY(), viewMax) + 2;
         }
-        int maxY = wc.lastPacketMaxY();
-        int dropBelow = minY - 2;
-        int dropAbove = maxY + 2;
         ChunkPos cpos = chunk.getPos();
         ClientLevel level = Minecraft.getInstance().level;
         Iterator<Map.Entry<Integer, LevelChunkSection>> it = wc.windowedAllSections().entrySet().iterator();
         while (it.hasNext()) {
             Map.Entry<Integer, LevelChunkSection> e = it.next();
             int sy = e.getKey();
-            if (sy < dropBelow || sy > dropAbove) {
+            LevelChunkSection s = e.getValue();
+            if (s != null && !s.hasOnlyAir() && (sy < dropBelow || sy > dropAbove)) {
                 it.remove();
                 if (level != null) {
                     SectionPos spos = SectionPos.of(cpos, sy);
