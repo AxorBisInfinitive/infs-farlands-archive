@@ -2,6 +2,9 @@ package com.inf.farlands.mixin.render;
 
 import javax.annotation.Nullable;
 
+import java.util.Iterator;
+import java.util.Map;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ViewArea;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
@@ -10,10 +13,13 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.EmptyLevelChunk;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.lighting.LevelLightEngine;
 
 import com.inf.farlands.Config;
 import com.inf.farlands.WindowedChunk;
@@ -95,6 +101,7 @@ public abstract class ViewAreaMixin {
                     LevelChunk chunk = (LevelChunk) this.level.getChunk(cx, cz, ChunkStatus.FULL, false);
                     if (chunk != null && !(chunk instanceof EmptyLevelChunk)) {
                         ((WindowedChunk) chunk).moveWindowTo(camSecY);
+                        discardOutsideHoldBoundary(chunk); // §7.3 滑出丢弃
                     }
                 }
             }
@@ -120,5 +127,37 @@ public abstract class ViewAreaMixin {
 
     private int gridIndex(int x, int y, int z) {
         return (z * this.sectionGridSizeY + y) * this.sectionGridSizeX + x;
+    }
+
+    /**
+     * §7.3 滑出丢弃：持有边界（服务端承诺发送范围）±2 外的 section 从
+     * allSections 移除并清光照（queueSectionData null + updateSectionStatus）。
+     * 守卫：lastPacketMinY == MIN_VALUE（未收到 §5 包）时跳过——否则 MIN_VALUE
+     * 下丢弃条件恒真，会丢光未收包 chunk 的数据（window.md §7.2）。
+     * 滑回由服务端 difference 重发（数据源 = 服务端内存，§8 闭环）。
+     */
+    private void discardOutsideHoldBoundary(LevelChunk chunk) {
+        WindowedChunk wc = (WindowedChunk) chunk;
+        int minY = wc.lastPacketMinY();
+        if (minY == Integer.MIN_VALUE) {
+            return;
+        }
+        int maxY = wc.lastPacketMaxY();
+        int dropBelow = minY - 2;
+        int dropAbove = maxY + 2;
+        ChunkPos cpos = chunk.getPos();
+        LevelLightEngine le = this.level.getLightEngine();
+        Iterator<Map.Entry<Integer, LevelChunkSection>> it = wc.windowedAllSections().entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<Integer, LevelChunkSection> e = it.next();
+            int sy = e.getKey();
+            if (sy < dropBelow || sy > dropAbove) {
+                it.remove();
+                SectionPos spos = SectionPos.of(cpos, sy);
+                le.queueSectionData(LightLayer.BLOCK, spos, null);
+                le.queueSectionData(LightLayer.SKY, spos, null);
+                le.updateSectionStatus(spos, true);
+            }
+        }
     }
 }

@@ -5,14 +5,20 @@ import com.inf.farlands.WindowedChunk;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.Iterator;
+import java.util.Map;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.SectionPos;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.chunk.EmptyLevelChunk;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.lighting.LevelLightEngine;
 
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
@@ -43,6 +49,7 @@ public final class SodiumWindowSync {
     private static Method mInstanceNullable;
     private static Field fRenderSectionManager;
     private static Method mOnChunkAdded;
+    private static Method mOnSectionRemoved;
 
     private static ClientLevel lastLevel;
     private static long lastSyncX = Long.MIN_VALUE;
@@ -110,6 +117,9 @@ public final class SodiumWindowSync {
         lastSyncZ = chunkZ;
         lastSyncMinY = minY;
 
+        // §7.3 滑出丢弃：持有边界 ±2 外移除 allSections + 清光照 + sodium 集合移除
+        discardOutsideHoldBoundary(chunk);
+
         try {
             Object rsm = renderSectionManager();
             if (rsm != null) {
@@ -118,6 +128,55 @@ public final class SodiumWindowSync {
         } catch (Exception e) {
             warnOnce();
             disabled = true;
+        }
+    }
+
+    /**
+     * §7.3 滑出丢弃（sodium 版）。守卫：MIN_VALUE = 未收到 §5 包，跳过。
+     * onSectionRemoved 反射失败仅 WARN 不禁用——窗口跟随（onChunkAdded）
+     * 独立可用，丢弃降级为保守持有（内存略增，无碍）。
+     */
+    private static void discardOutsideHoldBoundary(LevelChunk chunk) {
+        WindowedChunk wc = (WindowedChunk) chunk;
+        int minY = wc.lastPacketMinY();
+        if (minY == Integer.MIN_VALUE) {
+            return;
+        }
+        int maxY = wc.lastPacketMaxY();
+        int dropBelow = minY - 2;
+        int dropAbove = maxY + 2;
+        ChunkPos cpos = chunk.getPos();
+        ClientLevel level = Minecraft.getInstance().level;
+        Iterator<Map.Entry<Integer, LevelChunkSection>> it = wc.windowedAllSections().entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<Integer, LevelChunkSection> e = it.next();
+            int sy = e.getKey();
+            if (sy < dropBelow || sy > dropAbove) {
+                it.remove();
+                if (level != null) {
+                    SectionPos spos = SectionPos.of(cpos, sy);
+                    LevelLightEngine le = level.getLightEngine();
+                    le.queueSectionData(LightLayer.BLOCK, spos, null);
+                    le.queueSectionData(LightLayer.SKY, spos, null);
+                    le.updateSectionStatus(spos, true);
+                }
+                sodiumOnSectionRemoved(chunk, sy);
+            }
+        }
+    }
+
+    private static void sodiumOnSectionRemoved(LevelChunk chunk, int sy) {
+        try {
+            if (mOnSectionRemoved == null) {
+                mOnSectionRemoved = Class.forName("net.caffeinemc.mods.sodium.client.render.chunk.RenderSectionManager")
+                        .getMethod("onSectionRemoved", int.class, int.class, int.class);
+            }
+            Object rsm = renderSectionManager();
+            if (rsm != null) {
+                mOnSectionRemoved.invoke(rsm, chunk.getPos().x, sy, chunk.getPos().z);
+            }
+        } catch (Exception e) {
+            warnOnce();
         }
     }
 
