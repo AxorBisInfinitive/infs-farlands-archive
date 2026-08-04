@@ -61,12 +61,6 @@ public abstract class ChunkAccessMixin implements WindowedChunk {
     private int windowMinY = 4;
 
     @Unique
-    private int lastPacketMinY = Integer.MIN_VALUE;
-
-    @Unique
-    private int lastPacketMaxY = Integer.MIN_VALUE;
-
-    @Unique
     private Registry<Biome> biomeRegistry;
 
     private static final Field F_SECTIONS;
@@ -208,22 +202,6 @@ public abstract class ChunkAccessMixin implements WindowedChunk {
     @Override
     public int getWindowMinY() {
         return this.windowMinY;
-    }
-
-    @Override
-    public int getLastPacketMinY() {
-        return this.lastPacketMinY;
-    }
-
-    @Override
-    public int getLastPacketMaxY() {
-        return this.lastPacketMaxY;
-    }
-
-    @Override
-    public void setLastPacketRange(int minY, int maxY) {
-        this.lastPacketMinY = minY;
-        this.lastPacketMaxY = maxY;
     }
 
     @Override
