@@ -1,6 +1,9 @@
 package com.inf.farlands.mixin.axisY;
 
-import com.inf.farlands.WindowedChunk;
+import com.inf.farlands.WindowSendState;
+
+import java.util.List;
+import java.util.Map;
 
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkPacketData;
@@ -16,20 +19,19 @@ public class ClientboundLevelChunkPacketDataMixin {
     @Overwrite
     private static int calculateChunkSize(LevelChunk chunk) {
         int i = 5;
-        for (LevelChunkSection s : chunk.getSections()) {
-            i += 5 + s.getSerializedSize();
+        for (Map.Entry<Integer, LevelChunkSection> e : WindowSendState.sendableSections(chunk)) {
+            i += 5 + e.getValue().getSerializedSize();
         }
         return i;
     }
 
     @Overwrite
     public static void extractChunkData(FriendlyByteBuf buffer, LevelChunk chunk) {
-        LevelChunkSection[] sections = chunk.getSections();
-        buffer.writeVarInt(sections.length);
-        int minY = ((WindowedChunk) chunk).getWindowMinY();
-        for (int i = 0; i < sections.length; i++) {
-            buffer.writeVarInt(minY + i);
-            sections[i].write(buffer);
+        List<Map.Entry<Integer, LevelChunkSection>> toSend = WindowSendState.sendableSections(chunk);
+        buffer.writeVarInt(toSend.size());
+        for (Map.Entry<Integer, LevelChunkSection> e : toSend) {
+            buffer.writeVarInt(e.getKey());
+            e.getValue().write(buffer);
         }
     }
 }

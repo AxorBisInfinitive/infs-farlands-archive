@@ -102,10 +102,12 @@
     "axisYOverflowFix.ServerGamePacketListenerImplMixin",
     "axisYOverflowFix.TheEndGatewayBlockEntityMixin",
 
+    "server.PlayerChunkSenderMixin",
+
     "compat.sodium.SodiumClonedChunkSectionCacheMixin",
     "compat.sodium.SodiumLevelSliceMixin",
     "compat.sodium.SodiumOcclusionCullerMixin",
-    "compat.sodium.SodiumRenderSectionManagerMixin",
+    "compat.sodium.SodiumRenderSectionManagerMixin"
   ],
   "injectors": {
     "defaultRequire": 1

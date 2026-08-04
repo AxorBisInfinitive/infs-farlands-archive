@@ -1,5 +1,10 @@
 package com.inf.farlands.mixin.axisY;
 
+import com.inf.farlands.WindowSendState;
+
+import java.util.List;
+import java.util.Map;
+
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.game.ClientboundChunksBiomesPacket;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -14,30 +19,20 @@ public class ClientboundChunksBiomesPacket$ChunkBiomeDataMixin {
     @Overwrite
     private static int calculateChunkSize(LevelChunk chunk) {
         int size = 5;
-        LevelChunkSection[] sections = chunk.getSections();
-        for (int i = 0; i < sections.length; i++) {
-            LevelChunkSection s = sections[i];
-            if (s != null) {
-                size += 5;
-                size += s.getBiomes().getSerializedSize();
-            }
+        for (Map.Entry<Integer, LevelChunkSection> e : WindowSendState.sendableSections(chunk)) {
+            size += 5;
+            size += e.getValue().getBiomes().getSerializedSize();
         }
         return size;
     }
 
     @Overwrite
     public static void extractChunkData(FriendlyByteBuf buffer, LevelChunk chunk) {
-        LevelChunkSection[] sections = chunk.getSections();
-        int count = 0;
-        for (LevelChunkSection s : sections) if (s != null) count++;
-        buffer.writeVarInt(count);
-        for (int i = 0; i < sections.length; i++) {
-            LevelChunkSection s = sections[i];
-            if (s != null) {
-                int sectionY = chunk.getSectionYFromSectionIndex(i);
-                buffer.writeVarInt(sectionY);
-                s.getBiomes().write(buffer);
-            }
+        List<Map.Entry<Integer, LevelChunkSection>> toSend = WindowSendState.sendableSections(chunk);
+        buffer.writeVarInt(toSend.size());
+        for (Map.Entry<Integer, LevelChunkSection> e : toSend) {
+            buffer.writeVarInt(e.getKey());
+            e.getValue().getBiomes().write(buffer);
         }
     }
 }

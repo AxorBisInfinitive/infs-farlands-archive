@@ -1,7 +1,5 @@
 package com.inf.farlands.mixin.axisY;
 
-import com.inf.farlands.WindowedChunk;
-
 import net.minecraft.CrashReport;
 import net.minecraft.CrashReportCategory;
 import net.minecraft.ReportedException;
@@ -118,7 +116,6 @@ public abstract class LevelChunkMixin {
         try {
             Map<Integer, LevelChunkSection> all = (Map<Integer, LevelChunkSection>) F_ALL_SECTIONS.get(this);
             int sectionCount = buffer.readVarInt();
-            int minY = Integer.MAX_VALUE, maxY = Integer.MIN_VALUE;
             for (int i = 0; i < sectionCount; i++) {
                 int sectionY = buffer.readVarInt();
                 LevelChunkSection s = all.get(sectionY);
@@ -127,14 +124,7 @@ public abstract class LevelChunkMixin {
                     all.put(sectionY, s);
                 }
                 s.read(buffer);
-                if (sectionY < minY) {
-                    minY = sectionY;
-                }
-                if (sectionY > maxY) {
-                    maxY = sectionY;
-                }
             }
-            ((WindowedChunk) ca).buildWindow(minY, maxY);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
