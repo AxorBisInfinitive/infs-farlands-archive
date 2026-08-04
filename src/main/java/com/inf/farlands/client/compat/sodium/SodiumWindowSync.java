@@ -136,6 +136,7 @@ public final class SodiumWindowSync {
                         }
                     }
                 } catch (Exception e) {
+                    InfFarlands.LOGGER.warn("SodiumWindowSync: window sync failed", e);
                     warnOnce();
                     disabled = true;
                     return;
@@ -205,15 +206,12 @@ public final class SodiumWindowSync {
 
     private static void sodiumOnSectionRemoved(LevelChunk chunk, int sy) {
         try {
-            if (mOnSectionRemoved == null) {
-                mOnSectionRemoved = Class.forName("net.caffeinemc.mods.sodium.client.render.chunk.RenderSectionManager")
-                        .getMethod("onSectionRemoved", int.class, int.class, int.class);
-            }
-            Object rsm = renderSectionManager();
+            Object rsm = renderSectionManager(); // 集中初始化含 mOnSectionRemoved
             if (rsm != null) {
                 mOnSectionRemoved.invoke(rsm, chunk.getPos().x, sy, chunk.getPos().z);
             }
         } catch (Exception e) {
+            InfFarlands.LOGGER.warn("SodiumWindowSync: section removal failed", e);
             warnOnce();
         }
     }
@@ -226,6 +224,8 @@ public final class SodiumWindowSync {
             fRenderSectionManager.setAccessible(true);
             mOnChunkAdded = Class.forName("net.caffeinemc.mods.sodium.client.render.chunk.RenderSectionManager")
                     .getMethod("onChunkAdded", int.class, int.class);
+            mOnSectionRemoved = Class.forName("net.caffeinemc.mods.sodium.client.render.chunk.RenderSectionManager")
+                    .getMethod("onSectionRemoved", int.class, int.class, int.class);
         }
         Object swr = mInstanceNullable.invoke(null);
         return swr == null ? null : fRenderSectionManager.get(swr);
