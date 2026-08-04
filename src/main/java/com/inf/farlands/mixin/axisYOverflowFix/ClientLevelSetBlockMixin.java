@@ -15,15 +15,24 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(net.minecraft.client.multiplayer.ClientLevel.class)
 public class ClientLevelSetBlockMixin {
 
-    // S2: the window is a fixed 34-section view. A block edit outside the
-    // window slides the window to that section instead of growing it.
-    @Inject(method = "setBlock", at = @At("HEAD"))
-    private void expandWindow(BlockPos pos, BlockState state, int flags, int recursionLeft,
+    // §7.5：窗口外 setBlock 拒绝（cir.setReturnValue(false)）。窗口外数据写入后
+    // 会被 §7.3 丢弃（写入-丢弃循环风险），源头拒绝更干净。正常交互位置必然在
+    // 窗口内（交互距离 ≤ 5 block << 窗口 272 block），拒绝只触发于物理连锁传播
+    // 出窗口——服务端权威最终修正（setServerVerifiedBlockState 绕过本注入）。
+    // expandWindowTo 已删除：渲染取数与窗口解耦（decef3e）+ Z 方案每帧拉回，
+    // 滑窗无意义。
+    @Inject(method = "setBlock", at = @At("HEAD"), cancellable = true)
+    private void rejectOutsideWindow(BlockPos pos, BlockState state, int flags, int recursionLeft,
             CallbackInfoReturnable<Boolean> cir) {
         net.minecraft.client.multiplayer.ClientLevel self = (net.minecraft.client.multiplayer.ClientLevel) (Object) this;
         LevelChunk chunk = self.getChunkSource().getChunk(pos.getX() >> 4, pos.getZ() >> 4, ChunkStatus.FULL, false);
-        if (chunk == null) return;
+        if (chunk == null) {
+            return;
+        }
         int sectionY = pos.getY() >> 4;
-        ((WindowedChunk) chunk).expandWindowTo(sectionY);
+        WindowedChunk wc = (WindowedChunk) chunk;
+        if (sectionY < wc.getWindowMinY() || sectionY > wc.getWindowMaxY()) {
+            cir.setReturnValue(false);
+        }
     }
 }
