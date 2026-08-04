@@ -5,7 +5,10 @@ import com.inf.farlands.WindowedChunk;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 
 import net.minecraft.client.Minecraft;
@@ -15,9 +18,11 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.EmptyLevelChunk;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.lighting.LevelLightEngine;
 
 import net.neoforged.fml.ModList;
@@ -25,19 +30,22 @@ import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
 /**
- * sodium 环境下的窗口跟随（Z 方案的 sodium 版）+ D 层集合同步。
+ * sodium 环境下的窗口跟随（§7.6 全视距）+ 集合一致性 + §7.3 滑出丢弃。
  *
  * vanilla 下 ViewAreaMixin 每帧 moveWindowTo(相机Y)；sodium @Overwrite setupRender
  * 后 ViewArea.repositionCamera 不再被调用——客户端窗口只在包/setblock 滑窗时更新，
  * sodium 的 RenderSection 集合（ChunkTracker XZ 驱动）也不跟随垂直移动——纯 Y tp 后
  * 放置方块无法渲染。
  *
- * 每帧（RenderFrameEvent.Pre，主线程）：
- *   1. 玩家 chunk moveWindowTo(玩家 sectionY)——buildWindow 早退，窗口不变零开销
- *   2. (chunkX, chunkZ, windowMinY) 变化时反射调 renderSectionManager.onChunkAdded(x, z)
- *      ——用当前窗口重建该 chunk 的集合（onSectionAdded 的 containsKey 幂等）
+ * 每帧（RenderFrameEvent.Pre，主线程）遍历视距内全部已加载 chunk：
+ *   1. moveWindowTo(相机 sectionY)——buildWindow 早退，窗口不变零开销
+ *   2. 窗口 vs 记录 Map<ChunkPos, Integer>：变化 → onChunkAdded（新窗口补齐，
+ *      sodium onSectionAdded 幂等）+ 滑出 sectionY 逐个 onSectionRemoved
+ *      （旧窗口 − 新窗口，防 sectionByPosition 无限累积——sodium 的树按 XZ
+ *      管理，Y 残留无自动清理，极端 Y 往返会累积 GB 级）
+ *   3. §7.3 丢弃检查（全视距，与 vanilla ViewArea 对称）
+ *   4. 记录 Map retainAll 清理（卸载 chunk 条目）
  *
- * 已知限制：旧窗口 section 残留（仅内存，远处不渲染）；纯 Y tp 后旧数据缺失（空气）。
  * 反射链全字符串（sodium 不在编译 classpath）；失败禁用（WARN 一次），功能退化不崩。
  */
 public final class SodiumWindowSync {
@@ -52,9 +60,7 @@ public final class SodiumWindowSync {
     private static Method mOnSectionRemoved;
 
     private static ClientLevel lastLevel;
-    private static long lastSyncX = Long.MIN_VALUE;
-    private static long lastSyncZ = Long.MIN_VALUE;
-    private static int lastSyncMinY = Integer.MIN_VALUE;
+    private static final Map<ChunkPos, Integer> lastWindowByChunk = new HashMap<>();
 
     private static boolean disabled;
     private static boolean warned;
@@ -89,45 +95,71 @@ public final class SodiumWindowSync {
             return;
         }
 
-        // 世界切换时重置检测状态
+        // 世界切换时重置
         if (level != lastLevel) {
             lastLevel = level;
-            lastSyncX = Long.MIN_VALUE;
-            lastSyncZ = Long.MIN_VALUE;
-            lastSyncMinY = Integer.MIN_VALUE;
+            lastWindowByChunk.clear();
         }
 
+        int camSecY = Mth.floorDiv(player.getBlockY(), 16);
         int chunkX = SectionPos.blockToSectionCoord(player.getBlockX());
         int chunkZ = SectionPos.blockToSectionCoord(player.getBlockZ());
-        int sectionY = Mth.floorDiv(player.getBlockY(), 16);
+        int radius = mc.options.getEffectiveRenderDistance();
 
-        LevelChunk chunk = level.getChunk(chunkX, chunkZ);
-        // 未加载/数据未到：交给 ChunkTracker（chunk ready 时按包窗口创建集合），跳过
-        if (chunk == null || chunk instanceof EmptyLevelChunk) {
-            return;
-        }
+        List<ChunkPos> visited = new ArrayList<>();
+        for (int cx = chunkX - radius; cx <= chunkX + radius; cx++) {
+            for (int cz = chunkZ - radius; cz <= chunkZ + radius; cz++) {
+                ChunkAccess ca = level.getChunk(cx, cz, ChunkStatus.FULL, false);
+                if (!(ca instanceof LevelChunk chunk) || chunk instanceof EmptyLevelChunk) {
+                    continue;
+                }
+                ChunkPos cpos = chunk.getPos();
+                visited.add(cpos);
 
-        ((WindowedChunk) chunk).moveWindowTo(sectionY);
+                WindowedChunk wc = (WindowedChunk) chunk;
+                wc.moveWindowTo(camSecY);
+                // §7.3 滑出丢弃（全视距）
+                discardOutsideHoldBoundary(chunk);
 
-        int minY = ((WindowedChunk) chunk).getWindowMinY();
-        if (chunkX == lastSyncX && chunkZ == lastSyncZ && minY == lastSyncMinY) {
-            return;
-        }
-        lastSyncX = chunkX;
-        lastSyncZ = chunkZ;
-        lastSyncMinY = minY;
-
-        // §7.3 滑出丢弃：持有边界 ±2 外移除 allSections + 清光照 + sodium 集合移除
-        discardOutsideHoldBoundary(chunk);
-
-        try {
-            Object rsm = renderSectionManager();
-            if (rsm != null) {
-                mOnChunkAdded.invoke(rsm, chunkX, chunkZ);
+                int minY = wc.getWindowMinY();
+                Integer lastMinY = lastWindowByChunk.get(cpos);
+                if (lastMinY != null && lastMinY == minY) {
+                    continue; // 窗口未变
+                }
+                // 窗口变化：补齐新窗口集合 + 清理滑出 section
+                try {
+                    Object rsm = renderSectionManager();
+                    if (rsm != null) {
+                        mOnChunkAdded.invoke(rsm, cx, cz);
+                        if (lastMinY != null) {
+                            removeSectionsOutsideWindow(rsm, cx, cz, lastMinY, minY);
+                        }
+                    }
+                } catch (Exception e) {
+                    warnOnce();
+                    disabled = true;
+                    return;
+                }
+                lastWindowByChunk.put(cpos, minY);
             }
-        } catch (Exception e) {
-            warnOnce();
-            disabled = true;
+        }
+
+        // 清理记录：不在本次视距的 chunk（已卸载）
+        lastWindowByChunk.keySet().retainAll(visited);
+    }
+
+    /** 旧窗口 [oldMin, oldMin+33] 中不在新窗口 [newMin, newMin+33] 的 sectionY → onSectionRemoved。 */
+    private static void removeSectionsOutsideWindow(Object rsm, int cx, int cz, int oldMin, int newMin)
+            throws Exception {
+        int oldMax = oldMin + WindowedChunk.WINDOW_HALF_BELOW + WindowedChunk.WINDOW_HALF_ABOVE;
+        int newMax = newMin + WindowedChunk.WINDOW_HALF_BELOW + WindowedChunk.WINDOW_HALF_ABOVE;
+        // 下边界滑出（玩家上移）
+        for (int sy = oldMin; sy < newMin && sy <= oldMax; sy++) {
+            mOnSectionRemoved.invoke(rsm, cx, sy, cz);
+        }
+        // 上边界滑出（玩家下移）
+        for (int sy = newMax + 1; sy <= oldMax; sy++) {
+            mOnSectionRemoved.invoke(rsm, cx, sy, cz);
         }
     }
 
