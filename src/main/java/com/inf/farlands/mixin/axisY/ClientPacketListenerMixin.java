@@ -1,5 +1,9 @@
 package com.inf.farlands.mixin.axisY;
 
+import com.inf.farlands.WindowedChunk;
+
+import java.util.Map;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.SectionPos;
@@ -31,9 +35,10 @@ public abstract class ClientPacketListenerMixin {
     private net.minecraft.client.multiplayer.ClientLevel level;
 
     /**
-     * Fix: iterate each chunk's actual window sections instead of
-     * level.getMinSection()..getMaxSection(). At ±2.14B the chunk's
-     * sections are at Y ~134M, not -4..19.
+     * Fix: mark sections that actually have data (allSections) instead of
+     * window array. The window is a view maintained by repositionCamera
+     * (render frame); a fresh chunk keeps its constructor window (1 section)
+     * until then, so window-based iteration misses most sections.
      */
     @SuppressWarnings("null")
     @Overwrite
@@ -56,9 +61,7 @@ public abstract class ClientPacketListenerMixin {
                     ChunkAccess ca = this.level.getChunkSource().getChunk(
                         data.pos().x + i, data.pos().z + j, ChunkStatus.FULL, false);
                     if (ca instanceof LevelChunk c) {
-                        LevelChunkSection[] secs = c.getSections();
-                        for (int k = 0; k < secs.length; k++) {
-                            int sectionY = c.getSectionYFromSectionIndex(k);
+                        for (Integer sectionY : ((WindowedChunk) c).windowedAllSections().keySet()) {
                             Minecraft.getInstance().levelRenderer.setSectionDirty(
                                 data.pos().x + i, sectionY, data.pos().z + j);
                         }
@@ -82,10 +85,11 @@ public abstract class ClientPacketListenerMixin {
         int[] sectionYs = null;
         ChunkAccess ca = this.level.getChunkSource().getChunk(cpos.x, cpos.z, ChunkStatus.FULL, false);
         if (ca instanceof LevelChunk c) {
-            LevelChunkSection[] secs = c.getSections();
-            sectionYs = new int[secs.length];
-            for (int i = 0; i < secs.length; i++) {
-                sectionYs[i] = c.getSectionYFromSectionIndex(i);
+            java.util.Set<Integer> keys = ((WindowedChunk) c).windowedAllSections().keySet();
+            sectionYs = new int[keys.size()];
+            int idx = 0;
+            for (Integer sy : keys) {
+                sectionYs[idx++] = sy;
             }
         }
         final int[] ys = sectionYs;
@@ -116,20 +120,22 @@ public abstract class ClientPacketListenerMixin {
     }
 
     /**
-     * Fix: use chunk.getSectionYFromSectionIndex(i) instead of
-     * level.getSectionYFromSectionIndex(i). The level method returns
-     * i + getMinSection() which ignores axisY window offset.
+     * Fix: mark sections that actually have data (allSections) instead of
+     * the window array. The window is a view maintained by repositionCamera
+     * (render frame); a fresh chunk keeps its constructor window (1 section)
+     * until then, so window-based iteration misses most sections.
      */
     @SuppressWarnings("null")
     @Overwrite
     private void enableChunkLight(LevelChunk chunk, int x, int z) {
         LevelLightEngine lightEngine = this.level.getChunkSource().getLightEngine();
-        LevelChunkSection[] sections = chunk.getSections();
         ChunkPos chunkPos = chunk.getPos();
-
-        for (int i = 0; i < sections.length; i++) {
-            LevelChunkSection section = sections[i];
-            int sectionY = chunk.getSectionYFromSectionIndex(i);
+        for (Map.Entry<Integer, LevelChunkSection> e : ((WindowedChunk) chunk).windowedAllSections().entrySet()) {
+            LevelChunkSection section = e.getValue();
+            if (section == null) {
+                continue;
+            }
+            int sectionY = e.getKey();
             lightEngine.updateSectionStatus(SectionPos.of(chunkPos, sectionY), section.hasOnlyAir());
             this.level.setSectionDirtyWithNeighbors(x, sectionY, z);
         }

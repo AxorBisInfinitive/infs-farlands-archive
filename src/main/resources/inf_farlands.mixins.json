@@ -20,6 +20,7 @@
     "noise.NoiseChunkMixin",
 
     "render.SectionOcclusionGraphMixin",
+    "render.RenderChunkMixin",
     "render.RenderSectionMixin",
     "render.ViewAreaMixin",
 
