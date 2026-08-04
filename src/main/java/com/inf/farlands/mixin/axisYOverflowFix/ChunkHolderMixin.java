@@ -1,5 +1,6 @@
 package com.inf.farlands.mixin.axisYOverflowFix;
 
+import com.inf.farlands.InfFarlands;
 import com.inf.farlands.WindowedChunk;
 import com.inf.farlands.network.FarLandsSectionBlocksUpdatePacket;
 
@@ -77,6 +78,12 @@ public class ChunkHolderMixin {
     public void blockChanged(BlockPos pos) {
         LevelChunk levelchunk = this.getTickingChunk();
         if (levelchunk != null) {
+            if (Math.abs(pos.getY()) > 100_000_000) {
+                InfFarlands.LOGGER.info("[S1] blockChanged x={} y={} z={} sy={} chunk=({},{})",
+                        pos.getX(), pos.getY(), pos.getZ(),
+                        SectionPos.blockToSectionCoord(pos.getY()),
+                        levelchunk.getPos().x, levelchunk.getPos().z);
+            }
             int sy = SectionPos.blockToSectionCoord(pos.getY());
             ShortSet set = this.changedSectionsMap.computeIfAbsent(sy, s -> new ShortOpenHashSet());
             set.add(SectionPos.sectionRelativePos(pos));

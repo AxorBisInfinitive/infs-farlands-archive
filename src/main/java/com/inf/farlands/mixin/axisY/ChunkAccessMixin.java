@@ -1,5 +1,6 @@
 package com.inf.farlands.mixin.axisY;
 
+import com.inf.farlands.InfFarlands;
 import com.inf.farlands.WindowedChunk;
 
 import java.util.Map;
@@ -231,6 +232,8 @@ public abstract class ChunkAccessMixin implements WindowedChunk {
     public void setLastPacketWindow(int minY, int maxY) {
         this.lastPacketMinY = minY;
         this.lastPacketMaxY = maxY;
+        ChunkPos cpos = ((ChunkAccess) (Object) this).getPos();
+        InfFarlands.LOGGER.info("[C5] setHold chunk=({},{}) window=[{},{}]", cpos.x, cpos.z, minY, maxY);
     }
 
     @Override
