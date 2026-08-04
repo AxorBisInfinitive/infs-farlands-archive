@@ -22,7 +22,6 @@ import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.lighting.LevelLightEngine;
 
 import com.inf.farlands.Config;
-import com.inf.farlands.InfFarlands;
 import com.inf.farlands.WindowedChunk;
 
 import org.spongepowered.asm.mixin.Mixin;
@@ -161,9 +160,6 @@ public abstract class ViewAreaMixin {
             LevelChunkSection s = e.getValue();
             if (s != null && !s.hasOnlyAir() && (sy < dropBelow || sy > dropAbove)) {
                 it.remove();
-                InfFarlands.LOGGER.info("[C4] drop chunk=({},{}) sy={} hold=[{},{}] view=[{},{}]",
-                        cpos.x, cpos.z, sy, holdMin, wc.lastPacketMaxY(),
-                        viewMin, viewMax);
                 SectionPos spos = SectionPos.of(cpos, sy);
                 le.queueSectionData(LightLayer.BLOCK, spos, null);
                 le.queueSectionData(LightLayer.SKY, spos, null);
