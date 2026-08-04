@@ -15,8 +15,20 @@ import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
+import com.inf.farlands.network.FarLandsChunkDataPacket;
 import com.inf.farlands.network.FarLandsSectionBlocksUpdatePacket;
 import com.inf.farlands.terrain.BetaTerrain;
+
+import io.netty.buffer.Unpooled;
+import net.minecraft.core.SectionPos;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.DataLayer;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.lighting.LevelLightEngine;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -67,6 +79,39 @@ public class InfFarlands {
                     ClientLevel level = Minecraft.getInstance().level;
                     if (level != null) {
                         payload.runUpdates((pos, state) -> level.setServerVerifiedBlockState(pos, state, 19));
+                    }
+                });
+
+        // §5 section 包（window.md）：写入 allSections + 光照 X2 分支 + 持有边界更新 + 标记重建。
+        // section 数据 byte[] 中转：解码需 biomeRegistry，在 handler 里 new LevelChunkSection + read。
+        registrar.playToClient(
+                FarLandsChunkDataPacket.TYPE,
+                FarLandsChunkDataPacket.STREAM_CODEC,
+                (payload, context) -> {
+                    ClientLevel level = Minecraft.getInstance().level;
+                    if (level == null) {
+                        return;
+                    }
+                    int minY = payload.windowMinY();
+                    LevelLightEngine le = level.getLightEngine();
+                    for (FarLandsChunkDataPacket.SectionEntry e : payload.sections()) {
+                        ChunkAccess chunk = level.getChunkSource()
+                                .getChunk(e.chunkX(), e.chunkZ(), ChunkStatus.FULL, false);
+                        if (!(chunk instanceof LevelChunk lc)) {
+                            continue;
+                        }
+                        ((WindowedChunk) lc).setLastPacketWindow(minY, minY + 33);
+                        LevelChunkSection s = lc.getSection(lc.getSectionIndexFromSectionY(e.sectionY()));
+                        s.read(new FriendlyByteBuf(Unpooled.wrappedBuffer(e.sectionData())));
+                        DataLayer bl = FarLandsChunkDataPacket.decodeLight(e.blockLight());
+                        if (bl != null) {
+                            le.queueSectionData(LightLayer.BLOCK, SectionPos.of(lc.getPos(), e.sectionY()), bl);
+                        }
+                        DataLayer sl = FarLandsChunkDataPacket.decodeLight(e.skyLight());
+                        if (sl != null) {
+                            le.queueSectionData(LightLayer.SKY, SectionPos.of(lc.getPos(), e.sectionY()), sl);
+                        }
+                        level.setSectionDirtyWithNeighbors(e.chunkX(), e.sectionY(), e.chunkZ());
                     }
                 });
     }
