@@ -12,15 +12,14 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
-import net.minecraft.util.RandomSource;
 import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.DifficultyInstance;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.animal.horse.SkeletonHorse;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.LightningRodBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -35,41 +34,14 @@ import org.spongepowered.asm.mixin.Shadow;
 @Mixin(ServerLevel.class)
 public abstract class ServerLevelMixin {
 
+    // @Shadow 只解析目标类自身声明的成员（note.md 11：继承成员不解析）。
+    // Level 的成员（random/isRaining/getProfiler/getBlockRandomPos 等）全部
+    // public，用 ((Level)(Object)this) cast 直接访问。
     @Shadow
     private List<ServerPlayer> players;
 
     @Shadow
     protected abstract BlockPos findLightningTargetAround(BlockPos pos);
-
-    @Shadow
-    public RandomSource random;
-
-    @Shadow
-    public abstract boolean isRaining();
-
-    @Shadow
-    public abstract boolean isThundering();
-
-    @Shadow
-    public abstract ProfilerFiller getProfiler();
-
-    @Shadow
-    public abstract BlockPos getBlockRandomPos(int x, int y, int z, int yMask);
-
-    @Shadow
-    public abstract boolean isRainingAt(BlockPos pos);
-
-    @Shadow
-    public abstract DifficultyInstance getCurrentDifficultyAt(BlockPos pos);
-
-    @Shadow
-    public abstract GameRules getGameRules();
-
-    @Shadow
-    public abstract BlockState getBlockState(BlockPos pos);
-
-    @Shadow
-    public abstract void addFreshEntity(Entity entity);
 
     @Shadow
     public abstract void tickPrecipitation(BlockPos blockPos);
@@ -86,19 +58,20 @@ public abstract class ServerLevelMixin {
      */
     @Overwrite
     public void tickChunk(LevelChunk chunk, int randomTickSpeed) {
+        Level level = (Level) (Object) this;
         ChunkPos chunkpos = chunk.getPos();
-        boolean flag = this.isRaining();
+        boolean flag = level.isRaining();
         int i = chunkpos.getMinBlockX();
         int j = chunkpos.getMinBlockZ();
-        ProfilerFiller profilerfiller = this.getProfiler();
+        ProfilerFiller profilerfiller = level.getProfiler();
         profilerfiller.push("thunder");
-        if (flag && this.isThundering() && this.random.nextInt(100000) == 0) {
-            BlockPos blockpos = this.findLightningTargetAround(this.getBlockRandomPos(i, 0, j, 15));
-            if (this.isRainingAt(blockpos)) {
-                DifficultyInstance difficultyinstance = this.getCurrentDifficultyAt(blockpos);
-                boolean flag1 = this.getGameRules().getBoolean(GameRules.RULE_DOMOBSPAWNING)
-                        && this.random.nextDouble() < (double) difficultyinstance.getEffectiveDifficulty() * 0.01
-                        && !(this.getBlockState(blockpos.below()).getBlock() instanceof LightningRodBlock);
+        if (flag && level.isThundering() && level.random.nextInt(100000) == 0) {
+            BlockPos blockpos = this.findLightningTargetAround(level.getBlockRandomPos(i, 0, j, 15));
+            if (level.isRainingAt(blockpos)) {
+                DifficultyInstance difficultyinstance = level.getCurrentDifficultyAt(blockpos);
+                boolean flag1 = level.getGameRules().getBoolean(GameRules.RULE_DOMOBSPAWNING)
+                        && level.random.nextDouble() < (double) difficultyinstance.getEffectiveDifficulty() * 0.01
+                        && !(level.getBlockState(blockpos.below()).getBlock() instanceof LightningRodBlock);
                 if (flag1) {
                     SkeletonHorse skeletonhorse = EntityType.SKELETON_HORSE
                             .create((ServerLevel) (Object) this);
@@ -107,7 +80,7 @@ public abstract class ServerLevelMixin {
                         skeletonhorse.setAge(0);
                         skeletonhorse.setPos((double) blockpos.getX(), (double) blockpos.getY(),
                                 (double) blockpos.getZ());
-                        this.addFreshEntity(skeletonhorse);
+                        level.addFreshEntity(skeletonhorse);
                     }
                 }
 
@@ -116,7 +89,7 @@ public abstract class ServerLevelMixin {
                 if (lightningbolt != null) {
                     lightningbolt.moveTo(Vec3.atBottomCenterOf(blockpos));
                     lightningbolt.setVisualOnly(flag1);
-                    this.addFreshEntity(lightningbolt);
+                    level.addFreshEntity(lightningbolt);
                 }
             }
         }
@@ -124,8 +97,8 @@ public abstract class ServerLevelMixin {
         profilerfiller.popPush("iceandsnow");
 
         for (int i1 = 0; i1 < randomTickSpeed; i1++) {
-            if (this.random.nextInt(48) == 0) {
-                this.tickPrecipitation(this.getBlockRandomPos(i, 0, j, 15));
+            if (level.random.nextInt(48) == 0) {
+                this.tickPrecipitation(level.getBlockRandomPos(i, 0, j, 15));
             }
         }
 
@@ -146,16 +119,16 @@ public abstract class ServerLevelMixin {
                 if (section != null && section.isRandomlyTicking()) {
                     int k = SectionPos.sectionToBlockCoord(sy);
                     for (int l = 0; l < randomTickSpeed; l++) {
-                        BlockPos blockpos1 = this.getBlockRandomPos(i, k, j, 15);
+                        BlockPos blockpos1 = level.getBlockRandomPos(i, k, j, 15);
                         profilerfiller.push("randomTick");
                         BlockState blockstate = section.getBlockState(
                                 blockpos1.getX() - i, blockpos1.getY() - k, blockpos1.getZ() - j);
                         if (blockstate.isRandomlyTicking()) {
-                            blockstate.randomTick((ServerLevel) (Object) this, blockpos1, this.random);
+                            blockstate.randomTick((ServerLevel) (Object) this, blockpos1, level.random);
                         }
                         FluidState fluidstate = blockstate.getFluidState();
                         if (fluidstate.isRandomlyTicking()) {
-                            fluidstate.randomTick((ServerLevel) (Object) this, blockpos1, this.random);
+                            fluidstate.randomTick((ServerLevel) (Object) this, blockpos1, level.random);
                         }
                         profilerfiller.pop();
                     }
