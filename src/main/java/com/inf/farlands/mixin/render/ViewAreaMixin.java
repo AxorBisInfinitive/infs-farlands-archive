@@ -11,6 +11,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.EmptyLevelChunk;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 
@@ -82,14 +83,20 @@ public abstract class ViewAreaMixin {
         }
 
         // Z: 客户端窗口跟随相机 Y（区块线/视图始终在玩家周围）。
-        // 每帧调用，buildWindow 早退保证窗口未变时零开销；
-        // 操作滑窗（expandWindowTo）后下一帧自动拉回相机位置。
+        // 覆盖全部已加载 chunk：RenderChunk 编译快照取 windowSections，
+        // 非玩家 chunk 的窗口无人维护会塌缩到构造默认（1 section）→ 不渲染。
+        // 每帧调用，buildWindow 早退保证窗口未变时零开销。
         if (camera != null) {
             int camSecY = Mth.floorDiv(Mth.floor(camera.getY()), 16);
             ChunkPos cpos = camera.chunkPosition();
-            LevelChunk chunk = (LevelChunk) this.level.getChunk(cpos.x, cpos.z, ChunkStatus.FULL, false);
-            if (chunk != null) {
-                ((WindowedChunk) chunk).moveWindowTo(camSecY);
+            int radius = this.sectionGridSizeX / 2;
+            for (int cx = cpos.x - radius; cx <= cpos.x + radius; cx++) {
+                for (int cz = cpos.z - radius; cz <= cpos.z + radius; cz++) {
+                    LevelChunk chunk = (LevelChunk) this.level.getChunk(cx, cz, ChunkStatus.FULL, false);
+                    if (chunk != null && !(chunk instanceof EmptyLevelChunk)) {
+                        ((WindowedChunk) chunk).moveWindowTo(camSecY);
+                    }
+                }
             }
         }
     }
