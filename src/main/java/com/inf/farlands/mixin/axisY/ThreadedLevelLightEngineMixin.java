@@ -142,15 +142,19 @@ public abstract class ThreadedLevelLightEngineMixin {
         // Capture section Ys on the calling thread, before addTask lambda.
         // This mirrors SkyLightEngineMixin.getChunkSource() pattern:
         // get Field fresh, setAccessible, get -> works on main thread.
+        // 采集源 = allSections（window.md §4.4 连锁修正）：服务端窗口死状态后
+        // getSections() 塌缩为构造默认 1 section，遍历它会漏掉其余 section 的
+        // 光照清理；allSections 才是数据仓库（含极端 Y）。
         int[] sectionYs = null;
         try {
             LightChunkGetter cs = getChunkSource();
             LightChunk lc = cs.getChunkForLighting(chunkPos.x, chunkPos.z);
             if (lc instanceof ChunkAccess chunk) {
-                LevelChunkSection[] secs = chunk.getSections();
-                sectionYs = new int[secs.length];
-                for (int i = 0; i < secs.length; i++) {
-                    sectionYs[i] = chunk.getSectionYFromSectionIndex(i);
+                Map<Integer, LevelChunkSection> all = ((WindowedChunk) chunk).windowedAllSections();
+                sectionYs = new int[all.size()];
+                int idx = 0;
+                for (Integer sy : all.keySet()) {
+                    sectionYs[idx++] = sy;
                 }
             }
         } catch (Exception ignored) {

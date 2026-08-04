@@ -20,9 +20,6 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ChunkMap.class)
 public abstract class ChunkMapMixin {
@@ -33,15 +30,8 @@ public abstract class ChunkMapMixin {
     @Shadow
     protected abstract List<ServerPlayer> getPlayers(ChunkPos chunkPos, boolean onlyPlayersWithChunkTracked);
 
-    // 34-section window centered on the player's section Y.
-    // floorDiv (not truncating /) so negative Y centers correctly:
-    //   -1 / 16 = 0 (wrong section), floorDiv(-1, 16) = -1 (right section).
-    @Inject(method = "markChunkPendingToSend(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/level/chunk/LevelChunk;)V",
-            at = @At("HEAD"))
-    private static void onMarkChunkPendingToSend(ServerPlayer player, LevelChunk chunk, CallbackInfo ci) {
-        int sectionY = Mth.floorDiv(player.getBlockY(), 16);
-        ((WindowedChunk) chunk).moveWindowTo(sectionY);
-    }
+    // 服务端窗口死状态（window.md §4.4）：不再在 mark 时 moveWindowTo，
+    // windowMinY 保持构造默认 -4——发送范围由 per-player ThreadLocal 决定。
 
     /**
      * per-player 发送：每个玩家设自己的窗口 ThreadLocal 后发包，
