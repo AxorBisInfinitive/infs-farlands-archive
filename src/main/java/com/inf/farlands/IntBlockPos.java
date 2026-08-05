@@ -26,7 +26,11 @@ public class IntBlockPos {
 
     public static IntBlockPos getBlockPos(long key) {
         IntBlockPos bp = HashUtil.getBlock(key);
-        return bp != null ? bp
-                : new IntBlockPos(BlockPos.getX(key), BlockPos.getY(key), BlockPos.getZ(key));
+        if (bp != null) {
+            return bp;
+        }
+        // #1 诊断：side-channel miss 计数（位解码 fallback 产生垃圾坐标）
+        HashUtil.diagBlockPosMiss++;
+        return new IntBlockPos(BlockPos.getX(key), BlockPos.getY(key), BlockPos.getZ(key));
     }
 }

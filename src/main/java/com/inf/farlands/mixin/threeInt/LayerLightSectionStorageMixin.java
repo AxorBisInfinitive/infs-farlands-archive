@@ -1,19 +1,21 @@
 package com.inf.farlands.mixin.threeInt;
 
-import net.minecraft.core.SectionPos;
-import net.minecraft.world.level.chunk.DataLayer;
-import net.minecraft.world.level.chunk.LightChunk;
-import net.minecraft.world.level.chunk.LightChunkGetter;
-import net.minecraft.world.level.lighting.LayerLightSectionStorage;
-import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Overwrite;
-import org.spongepowered.asm.mixin.Shadow;
-
+import com.inf.farlands.HashUtil;
 import com.inf.farlands.IntBlockPos;
 import com.inf.farlands.IntSectionPos;
 
 import it.unimi.dsi.fastutil.longs.Long2ByteMap;
 import it.unimi.dsi.fastutil.longs.LongSet;
+
+import net.minecraft.core.SectionPos;
+import net.minecraft.world.level.chunk.DataLayer;
+import net.minecraft.world.level.chunk.LightChunk;
+import net.minecraft.world.level.chunk.LightChunkGetter;
+import net.minecraft.world.level.lighting.LayerLightSectionStorage;
+
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Overwrite;
+import org.spongepowered.asm.mixin.Shadow;
 
 @Mixin(LayerLightSectionStorage.class)
 public abstract class LayerLightSectionStorageMixin {
@@ -84,6 +86,8 @@ public abstract class LayerLightSectionStorageMixin {
         if (dl == null) {
             dl = new DataLayer();
             updatingSectionData.setLayer(secKey, dl);
+            // #1 诊断：创建分支触发计数（updating 无条目时直接 setLayer）
+            HashUtil.diagSetStoredLevelCreate++;
         }
         dl.set(SectionPos.sectionRelative(pos.x), SectionPos.sectionRelative(pos.y), SectionPos.sectionRelative(pos.z),
                 lightLevel);

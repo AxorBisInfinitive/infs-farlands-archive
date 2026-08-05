@@ -12,6 +12,7 @@ import java.util.Collection;
 import java.util.Map;
 
 import net.minecraft.core.SectionPos;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.lighting.DataLayerStorageMap;
 import net.minecraft.world.level.lighting.LayerLightSectionStorage;
 import net.minecraft.world.level.lighting.LightEngine;
@@ -66,6 +67,7 @@ public abstract class LightEngineMixin {
     private static final Field F_SECTION_STATES;
     private static final Field F_CHANGED;
     private static final Field F_QUEUED;
+    private static final Field F_LAYER;
     private static final Method M_GET_STORED_LEVEL;
     private static final Method M_SET_STORED_LEVEL;
     private static final Method M_MARK_INCONSISTENCIES;
@@ -85,6 +87,8 @@ public abstract class LightEngineMixin {
             F_CHANGED.setAccessible(true);
             F_QUEUED = LayerLightSectionStorage.class.getDeclaredField("queuedSections");
             F_QUEUED.setAccessible(true);
+            F_LAYER = LayerLightSectionStorage.class.getDeclaredField("layer");
+            F_LAYER.setAccessible(true);
             M_GET_STORED_LEVEL = LayerLightSectionStorage.class.getDeclaredMethod("getStoredLevel", long.class);
             M_GET_STORED_LEVEL.setAccessible(true);
             M_SET_STORED_LEVEL = LayerLightSectionStorage.class.getDeclaredMethod("setStoredLevel", long.class, int.class);
@@ -161,13 +165,16 @@ public abstract class LightEngineMixin {
             int statesSize = ((Map<?, ?>) F_SECTION_STATES.get(storage)).size();
             int changedSize = ((Collection<?>) F_CHANGED.get(storage)).size();
             int queuedSize = ((Map<?, ?>) F_QUEUED.get(storage)).size();
-            InfFarlands.LOGGER.info("LIGHTSTAT t={} run={}s block={} inc={} dec={} updating={} states={} changed={} queued={}",
+            InfFarlands.LOGGER.info("LIGHTSTAT layer={} t={} run={}s block={} inc={} dec={} updating={} states={} changed={} queued={} create={} miss={}",
+                    ((LightLayer) F_LAYER.get(storage)).name(),
                     now / 1000,
                     (System.nanoTime() - this.lightRunStartNanos) / 1_000_000_000L,
                     this.blockNodesToCheck.size(),
                     this.increaseQueue.size(),
                     this.decreaseQueue.size(),
-                    updatingSize, statesSize, changedSize, queuedSize);
+                    updatingSize, statesSize, changedSize, queuedSize,
+                    com.inf.farlands.HashUtil.diagSetStoredLevelCreate,
+                    com.inf.farlands.HashUtil.diagBlockPosMiss);
         } catch (Exception e) {
             InfFarlands.LOGGER.error("LIGHTSTAT error", e);
         }
