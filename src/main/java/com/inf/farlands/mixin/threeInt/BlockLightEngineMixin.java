@@ -218,14 +218,14 @@ public abstract class BlockLightEngineMixin {
             }
 
             long key = HashUtil.hashPos((long) nx, (long) ny, (long) nz);
+            // #1 修复：putBlock 必须在任何 key 解码之前（shapeOccludes 内部
+            // mutablePos.set(key) → getBlockPos miss → 位解码垃圾；setStoredLevel
+            // 内部 miss → 垃圾 secKey → 创建分支泄漏）
+            HashUtil.putBlock(key, new IntBlockPos(nx, ny, nz));
             if (callShapeOccludes(packedPos, blockstate, key, bs1, dir)) {
                 continue;
             }
 
-            // #1 修复：先 putBlock 再 setStoredLevel——key 必在 side-channel，
-            // setStoredLevel 内部不 miss（26/12/26 位解码无法还原哈希坐标，
-            // 垃圾 secKey → 创建分支 → 无 state 条目无限泄漏 → swap copy OOM）
-            HashUtil.putBlock(key, new IntBlockPos(nx, ny, nz));
             storageSetStoredLevel(key, LightLoss);
             if (LightLoss > 1) {
                 callEnqueueInc(key, LightEngine.QueueEntry.increaseSkipOneDirection(LightLoss,

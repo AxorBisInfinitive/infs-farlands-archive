@@ -527,6 +527,9 @@ public abstract class SkyLightEngineMixin {
                 }
 
                 long nKey = HashUtil.hashPos((long) nx, (long) ny, (long) nz);
+                // #1 修复：putBlock 必须在任何 key 解码之前（shapeOccludes 内部
+                // mutablePos.set(nKey) → getBlockPos miss → 位解码垃圾）
+                HashUtil.putBlock(nKey, new IntBlockPos(nx, ny, nz));
                 if (lazyBlockState == null) {
                     lazyBlockState = LightEngine.QueueEntry.isFromEmptyShape(queueEntry)
                             ? Blocks.AIR.defaultBlockState()
@@ -541,7 +544,6 @@ public abstract class SkyLightEngineMixin {
                         direction)) {
                     dataLayer.set(rx, ry, rz, lightLoss);
                     if (lightLoss > 1) {
-                        HashUtil.putBlock(nKey, new IntBlockPos(nx, ny, nz));
                         callEnqueueInc(
                                 nKey,
                                 LightEngine.QueueEntry.increaseSkipOneDirection(lightLoss,
