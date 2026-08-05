@@ -55,7 +55,7 @@ public abstract class LevelChunkMixin {
     @Unique
     private boolean farlandsSectionsTransferred;
 
-    @Inject(method = "<init>(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/chunk/ProtoChunk;Lnet/minecraft/world/level/chunk/LevelChunk$PostLoadProcessor;)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/chunk/LevelChunk;setBlockEntity(Lnet/minecraft/world/level/block/entity/BlockEntity;)V"))
+    @Inject(method = "<init>(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/chunk/ProtoChunk;Lnet/minecraft/world/level/chunk/LevelChunk$PostLoadProcessor;)V", at = @At(value = "NEW", target = "Lit/unimi/dsi/fastutil/ints/Int2ObjectOpenHashMap;"))
     @SuppressWarnings("unchecked")
     private void transferAllSections(
             net.minecraft.server.level.ServerLevel level,
