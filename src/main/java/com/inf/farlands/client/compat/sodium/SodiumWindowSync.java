@@ -65,6 +65,11 @@ public final class SodiumWindowSync {
     /** 每帧视距内已加载 chunk 的 28-8-28 编码集合（原始类型，零对象分配）。 */
     private static final LongOpenHashSet visited = new LongOpenHashSet(8192);
 
+    /** §7.3 丢弃触发：view 变化帧立即清 + 每 20 帧兜底（包到达使 hold 收缩时，区间外数据最长残留 1 秒）。 */
+    private static int lastDiscardViewMin = Integer.MIN_VALUE;
+    private static int lastDiscardViewMax = Integer.MIN_VALUE;
+    private static int frameCount;
+
     private static boolean disabled;
     private static boolean warned;
 
@@ -102,12 +107,23 @@ public final class SodiumWindowSync {
         if (level != lastLevel) {
             lastLevel = level;
             lastWindowByChunk.clear();
+            lastDiscardViewMin = Integer.MIN_VALUE;
+            lastDiscardViewMax = Integer.MIN_VALUE;
         }
 
         int camSecY = Mth.floorDiv(player.getBlockY(), 16);
         int chunkX = SectionPos.blockToSectionCoord(player.getBlockX());
         int chunkZ = SectionPos.blockToSectionCoord(player.getBlockZ());
         int radius = mc.options.getEffectiveRenderDistance();
+
+        int viewMin = camSecY - WindowedChunk.WINDOW_HALF_BELOW;
+        int viewMax = camSecY + WindowedChunk.WINDOW_HALF_ABOVE;
+        boolean viewChanged = viewMin != lastDiscardViewMin || viewMax != lastDiscardViewMax;
+        boolean discardNeeded = viewChanged || (++frameCount % 20 == 0);
+        if (viewChanged) {
+            lastDiscardViewMin = viewMin;
+            lastDiscardViewMax = viewMax;
+        }
 
         visited.clear();
         for (int cx = chunkX - radius; cx <= chunkX + radius; cx++) {
@@ -121,8 +137,10 @@ public final class SodiumWindowSync {
 
                 WindowedChunk wc = (WindowedChunk) chunk;
                 wc.moveWindowTo(camSecY);
-                // §7.3 滑出丢弃（全视距）
-                discardOutsideHoldBoundary(chunk);
+                // §7.3 滑出丢弃（view 变化帧 + 每 20 帧兜底）
+                if (discardNeeded) {
+                    discardOutsideHoldBoundary(chunk);
+                }
 
                 int minY = wc.getWindowMinY();
                 Integer lastMinY = lastWindowByChunk.get(cpos);
