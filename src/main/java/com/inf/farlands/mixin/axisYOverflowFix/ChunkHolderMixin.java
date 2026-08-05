@@ -1,5 +1,6 @@
 package com.inf.farlands.mixin.axisYOverflowFix;
 
+import com.inf.farlands.InfFarlands;
 import com.inf.farlands.WindowedChunk;
 import com.inf.farlands.network.FarLandsSectionBlocksUpdatePacket;
 
@@ -101,6 +102,11 @@ public class ChunkHolderMixin {
 
             if (this.hasChangedSections) {
                 List<ServerPlayer> list1 = this.playerProvider.getPlayers(chunk.getPos(), false);
+                // S6 诊断（#22 追踪）：广播入口——chunk pos / 玩家列表 / 变更 section 集合
+                if (Math.abs(chunk.getPos().x) > 100_000_000 || Math.abs(chunk.getPos().z) > 100_000_000) {
+                    InfFarlands.LOGGER.info("S6 chunk={},{} players={} sections={}",
+                            chunk.getPos().x, chunk.getPos().z, list1.size(), this.changedSectionsMap.keySet());
+                }
                 for (Map.Entry<Integer, ShortSet> entry : this.changedSectionsMap.entrySet()) {
                     ShortSet shortset = entry.getValue();
                     if (shortset.isEmpty()) {
@@ -112,6 +118,12 @@ public class ChunkHolderMixin {
                         if (shortset.size() == 1) {
                             BlockPos blockpos = sectionpos.relativeToBlockPos(shortset.iterator().nextShort());
                             BlockState blockstate = level.getBlockState(blockpos);
+                            // S7 诊断（#22 追踪）：单方块广播——pos 解码值 / 状态 / 玩家数量
+                            if (Math.abs(blockpos.getX()) > 100_000_000 || Math.abs(blockpos.getZ()) > 100_000_000
+                                    || Math.abs(blockpos.getY()) > 100_000_000) {
+                                InfFarlands.LOGGER.info("S7 pos={},{},{} state={} players={}",
+                                        blockpos.getX(), blockpos.getY(), blockpos.getZ(), blockstate, list1.size());
+                            }
                             this.broadcast(list1, new ClientboundBlockUpdatePacket(blockpos, blockstate));
                             this.broadcastBlockEntityIfNeeded(list1, level, blockpos, blockstate);
                         } else {

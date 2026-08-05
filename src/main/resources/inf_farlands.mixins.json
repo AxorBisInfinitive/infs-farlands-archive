@@ -76,6 +76,7 @@
     "worldOverflowFix.AABBMixin",
     "worldOverflowFix.BoundingBoxMixin",
     "worldOverflowFix.BeaconBlockEntityMixin",
+    "worldOverflowFix.BlockStatePredictionHandlerMixin",
     "worldOverflowFix.BlockItemMixin",
     "worldOverflowFix.BrushableBlockMixin",
     "worldOverflowFix.ChunkGeneratorMixin",

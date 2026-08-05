@@ -1,6 +1,7 @@
 package com.inf.farlands.mixin.worldOverflowFix;
 
 import com.inf.farlands.Constants;
+import com.inf.farlands.InfFarlands;
 import com.inf.farlands.WindowedChunk;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.BlockPos;
@@ -31,6 +32,8 @@ public class ClientPacketListenerMixin {
         int z = pos.getZ();
         if (x >= Constants.MAX_BLOCK || x <= ~Constants.MAX_BLOCK ||
             z >= Constants.MAX_BLOCK || z <= ~Constants.MAX_BLOCK) {
+            // C1 诊断（#22 追踪）：XZ 超界拦截
+            InfFarlands.LOGGER.info("C1 pos={},{},{} xzCancel=true", x, pos.getY(), z);
             ci.cancel();
             return;
         }
@@ -43,8 +46,13 @@ public class ClientPacketListenerMixin {
         if (chunk instanceof LevelChunk lc) {
             WindowedChunk wc = (WindowedChunk) lc;
             if (sy < wc.getWindowMinY() || sy > wc.getWindowMaxY()) {
+                // C1 诊断（#22 追踪）：Y 窗口拦截
+                InfFarlands.LOGGER.info("C1 pos={},{},{} sy={} win=[{},{}] yCancel=true",
+                        x, pos.getY(), z, sy, wc.getWindowMinY(), wc.getWindowMaxY());
                 ci.cancel();
             }
         }
+        // C1 诊断（#22 追踪）：放行
+        InfFarlands.LOGGER.info("C1 pos={},{},{} pass=true", x, pos.getY(), z);
     }
 }
