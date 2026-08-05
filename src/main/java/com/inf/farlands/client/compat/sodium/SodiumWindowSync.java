@@ -182,8 +182,9 @@ public final class SodiumWindowSync {
         for (int sy = oldMin; sy < newMin && sy <= oldMax; sy++) {
             mOnSectionRemoved.invoke(rsm, cx, sy, cz);
         }
-        // 上边界滑出（玩家下移）
-        for (int sy = newMax + 1; sy <= oldMax; sy++) {
+        // 上边界滑出（玩家下移）：起点限制在旧窗口内——tp 向下大跳时 newMax+1 远低于
+        // oldMin，无下限会遍历 [newMax+1, oldMax]（-2.14B 场景 1.34 亿次反射调用）冻结
+        for (int sy = Math.max(newMax + 1, oldMin); sy <= oldMax; sy++) {
             mOnSectionRemoved.invoke(rsm, cx, sy, cz);
         }
     }
