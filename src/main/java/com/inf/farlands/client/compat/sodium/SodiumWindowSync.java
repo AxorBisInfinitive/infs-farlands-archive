@@ -65,10 +65,10 @@ public final class SodiumWindowSync {
     /** 每帧视距内已加载 chunk 的 28-8-28 编码集合（原始类型，零对象分配）。 */
     private static final LongOpenHashSet visited = new LongOpenHashSet(8192);
 
-    /** §7.3 丢弃触发：view 变化帧立即清 + 每 20 帧兜底（包到达使 hold 收缩时，区间外数据最长残留 1 秒）。 */
+    /** §7.3 丢弃触发：view 变化帧立即清 + 每 1 秒兜底（包到达使 hold 收缩时，区间外数据最长残留 1 秒）。 */
     private static int lastDiscardViewMin = Integer.MIN_VALUE;
     private static int lastDiscardViewMax = Integer.MIN_VALUE;
-    private static int frameCount;
+    private static long lastDiscardTime;
 
     private static boolean disabled;
     private static boolean warned;
@@ -109,6 +109,7 @@ public final class SodiumWindowSync {
             lastWindowByChunk.clear();
             lastDiscardViewMin = Integer.MIN_VALUE;
             lastDiscardViewMax = Integer.MIN_VALUE;
+            lastDiscardTime = 0;
         }
 
         int camSecY = Mth.floorDiv(player.getBlockY(), 16);
@@ -119,10 +120,12 @@ public final class SodiumWindowSync {
         int viewMin = camSecY - WindowedChunk.WINDOW_HALF_BELOW;
         int viewMax = camSecY + WindowedChunk.WINDOW_HALF_ABOVE;
         boolean viewChanged = viewMin != lastDiscardViewMin || viewMax != lastDiscardViewMax;
-        boolean discardNeeded = viewChanged || (++frameCount % 20 == 0);
-        if (viewChanged) {
+        long now = System.nanoTime();
+        boolean discardNeeded = viewChanged || (now - lastDiscardTime >= 1_000_000_000L);
+        if (discardNeeded) {
             lastDiscardViewMin = viewMin;
             lastDiscardViewMax = viewMax;
+            lastDiscardTime = now;
         }
 
         visited.clear();
