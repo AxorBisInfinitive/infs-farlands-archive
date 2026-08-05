@@ -19,6 +19,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.SectionPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.resources.ResourceKey;
@@ -254,8 +255,14 @@ public class InfFarlands {
                             continue;
                         }
                         ((WindowedChunk) lc).setLastPacketWindow(minY, minY + 33);
-                        LevelChunkSection s = lc.getSection(lc.getSectionIndexFromSectionY(e.sectionY()));
-                        s.read(new FriendlyByteBuf(Unpooled.wrappedBuffer(e.sectionData())));
+                        // 不可变切换：新建 section 整体替换（PalettedContainer.read 的 createOrReuseData
+                        // 会复用现有 Data 原地改 palette——与渲染编译线程并发读时读到 palette 中间状态
+                        // → MissingPaletteEntryException CTD（重生窗口跳变场景）。新建对象无并发读者。
+                        LevelChunkSection ns = new LevelChunkSection(
+                                level.registryAccess().registryOrThrow(Registries.BIOME));
+                        ns.read(new FriendlyByteBuf(Unpooled.wrappedBuffer(e.sectionData())));
+                        ((WindowedChunk) lc).windowedAllSections().put(e.sectionY(), ns);
+                        lc.getSection(lc.getSectionIndexFromSectionY(e.sectionY())); // 数组同步（get 内部 arr[idx]=s）
                         DataLayer bl = FarLandsChunkDataPacket.decodeLight(e.blockLight());
                         if (bl != null) {
                             le.queueSectionData(LightLayer.BLOCK, SectionPos.of(lc.getPos(), e.sectionY()), bl);

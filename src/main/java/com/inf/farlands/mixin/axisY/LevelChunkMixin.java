@@ -122,12 +122,13 @@ public abstract class LevelChunkMixin {
             int sectionCount = buffer.readVarInt();
             for (int i = 0; i < sectionCount; i++) {
                 int sectionY = buffer.readVarInt();
-                LevelChunkSection s = all.get(sectionY);
-                if (s == null) {
-                    s = new LevelChunkSection(getBiomeRegistry(ca));
-                    all.put(sectionY, s);
-                }
+                // 不可变切换：新建 section 整体替换——PalettedContainer.read 的 createOrReuseData
+                // 会复用现有 Data 原地改 palette，与渲染编译线程并发读时读到 palette 中间状态
+                // → MissingPaletteEntryException CTD。新建对象无并发读者。
+                LevelChunkSection s = new LevelChunkSection(getBiomeRegistry(ca));
                 s.read(buffer);
+                all.put(sectionY, s);
+                ca.getSection(ca.getSectionIndexFromSectionY(sectionY)); // 数组同步（get 内部 arr[idx]=s）
             }
         } catch (Exception e) {
             throw new RuntimeException(e);
