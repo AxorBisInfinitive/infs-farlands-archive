@@ -81,6 +81,7 @@
     "worldOverflowFix.BrushableBlockMixin",
     "worldOverflowFix.ChunkGeneratorMixin",
     "worldOverflowFix.ChunkBorderRendererMixin",
+    "worldOverflowFix.ClientChunkCacheMixin",
     "worldOverflowFix.ClientPacketListenerMixin",
     "worldOverflowFix.FallingBlockMixin",
     "worldOverflowFix.GoalUtilsMixin",

@@ -50,6 +50,7 @@ public class ClientPacketListenerMixin {
                 InfFarlands.LOGGER.info("C1 pos={},{},{} sy={} win=[{},{}] yCancel=true",
                         x, pos.getY(), z, sy, wc.getWindowMinY(), wc.getWindowMaxY());
                 ci.cancel();
+                return;
             }
         }
         // C1 诊断（#22 追踪）：放行
