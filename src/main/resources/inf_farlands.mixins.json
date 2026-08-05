@@ -80,7 +80,6 @@
     "worldOverflowFix.LevelMixin",
     "worldOverflowFix.LocalPlayerMixin",
     "worldOverflowFix.MineshaftPieces$MineShaftPieceMixin",
-    "worldOverflowFix.MineshaftPieces$MineShaftCorridorMixin",
     "worldOverflowFix.MineshaftPiecesMixin",
     "worldOverflowFix.MineshaftStructureMixin",
     "worldOverflowFix.NaturalSpawnerMixin",
