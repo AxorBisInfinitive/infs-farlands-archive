@@ -9,6 +9,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.phys.Vec3;
 
 import org.spongepowered.asm.mixin.Mixin;
@@ -51,7 +52,10 @@ public class ServerGamePacketListenerImplMixin {
               at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerLevel;mayInteract(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/core/BlockPos;)Z"))
     private boolean ws2S1b(ServerLevel level, Player player, BlockPos pos) {
         boolean r = level.mayInteract(player, pos);
-        InfFarlands.LOGGER.info("WS2-S1b mayInteract={}", r);
+        WorldBorder wb = level.getWorldBorder();
+        InfFarlands.LOGGER.info("WS2-S1b mayInteract={} inBounds={} minX={} maxX={} minZ={} maxZ={} size={} centerX={} centerZ={}",
+                r, wb.isWithinBounds(pos), wb.getMinX(), wb.getMaxX(), wb.getMinZ(), wb.getMaxZ(),
+                wb.getSize(), wb.getCenterX(), wb.getCenterZ());
         return r;
     }
 }
