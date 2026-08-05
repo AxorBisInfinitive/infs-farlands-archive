@@ -25,6 +25,7 @@
     "render.ViewAreaMixin",
 
     "axisY.ClientPacketListenerMixin",
+    "axisY.CropBlockMixin",
     "axisY.ChunkAccessMixin",
     "axisY.ChunkGeneratorMixin",
     "axisY.ChunkMapMixin",
