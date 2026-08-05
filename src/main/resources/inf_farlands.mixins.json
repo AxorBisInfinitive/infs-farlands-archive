@@ -75,6 +75,7 @@
     "worldOverflowFix.AABBMixin",
     "worldOverflowFix.BoundingBoxMixin",
     "worldOverflowFix.BeaconBlockEntityMixin",
+    "worldOverflowFix.BlockItemMixin",
     "worldOverflowFix.BrushableBlockMixin",
     "worldOverflowFix.ChunkGeneratorMixin",
     "worldOverflowFix.ChunkBorderRendererMixin",
@@ -114,6 +115,7 @@
     "axisYOverflowFix.EntityVoidDamageMixin",
     "axisYOverflowFix.HeightmapMixin",
     "axisYOverflowFix.ServerGamePacketListenerImplMixin",
+    "axisYOverflowFix.ServerPlayerGameModeMixin",
     "axisYOverflowFix.TheEndGatewayBlockEntityMixin",
 
     "server.PlayerChunkSenderMixin",
