@@ -88,11 +88,13 @@
     "worldOverflowFix.MineshaftStructureMixin",
     "worldOverflowFix.NaturalSpawnerMixin",
     "worldOverflowFix.NoiseBasedChunkGeneratorMixin",
+    "worldOverflowFix.PathNavigationHeightMixin",
     "worldOverflowFix.PathNavigationMixin",
     "worldOverflowFix.PathNavigationRegionMixin",
     "worldOverflowFix.PlacedFeatureMixin",
     "worldOverflowFix.RenderChunkRegionMixin",
     "worldOverflowFix.VoxelShapeMixin",
+    "worldOverflowFix.WalkNodeEvaluatorStartMixin",
     "worldOverflowFix.WorldGenRegionMixin",
 
     "FlowingFluidMixin",
