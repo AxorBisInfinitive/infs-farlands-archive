@@ -14,7 +14,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
@@ -29,7 +28,7 @@ public class ServerPlayerGameModeMixin {
 
     @Inject(method = "useItemOn", at = @At("HEAD"))
     private void ws2S2Head(ServerPlayer player, Level level, ItemStack stack, InteractionHand hand,
-            BlockHitResult hitResult, CallbackInfo ci) {
+            BlockHitResult hitResult, CallbackInfoReturnable<InteractionResult> cir) {
         InfFarlands.LOGGER.info("WS2-S2 head gameType={} pos={} item={}",
                 gameModeForPlayer, hitResult.getBlockPos(), stack.getItem());
     }
