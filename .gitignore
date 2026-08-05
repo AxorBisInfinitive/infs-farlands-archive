@@ -28,6 +28,9 @@ logs/
 # Dev
 src/generated/
 doc/
+
+# Analysis output (jstack/spark dumps)
+*.txt
 repos/
 libs/
 CubicChunks2/
