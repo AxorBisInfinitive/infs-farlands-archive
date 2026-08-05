@@ -1,5 +1,7 @@
 package com.inf.farlands.mixin.axisY;
 
+import com.inf.farlands.WindowedChunk;
+
 import net.minecraft.CrashReport;
 import net.minecraft.CrashReportCategory;
 import net.minecraft.ReportedException;
@@ -24,9 +26,9 @@ import net.minecraft.world.level.biome.Biome;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.lang.reflect.Field;
@@ -52,27 +54,24 @@ public abstract class LevelChunkMixin {
         }
     }
 
-    @Unique
-    private boolean farlandsSectionsTransferred;
-
-    @Inject(method = "<init>(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/chunk/ProtoChunk;Lnet/minecraft/world/level/chunk/LevelChunk$PostLoadProcessor;)V", at = @At(value = "NEW", target = "Lit/unimi/dsi/fastutil/ints/Int2ObjectOpenHashMap;"))
-    @SuppressWarnings("unchecked")
-    private void transferAllSections(
-            net.minecraft.server.level.ServerLevel level,
-            ProtoChunk protoChunk,
-            LevelChunk.PostLoadProcessor postLoad,
-            CallbackInfo ci) {
-        if (farlandsSectionsTransferred) {
-            return;
+    /**
+     * LevelChunk 构造 this() 参数里的 chunk.getSections()（ProtoChunk 窗口视图，
+     * 死状态 1 section）→ 改为从 allSections 按维度范围（ServerLevel 的
+     * getMinSection/getMaxSection = -4/20）构造完整数组。initAllSections 全量
+     * 转移 → BE 转移（构造器主体 L129）时 allSections 已完整（无 BE 的 chunk
+     * 同样完整——不依赖 BE 循环）。
+     */
+    @Redirect(method = "<init>(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/chunk/ProtoChunk;Lnet/minecraft/world/level/chunk/LevelChunk$PostLoadProcessor;)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/chunk/ProtoChunk;getSections()[Lnet/minecraft/world/level/chunk/LevelChunkSection;"))
+    private static LevelChunkSection[] redirectGetSections(ProtoChunk chunk) {
+        LevelHeightAccessor lha = ((WindowedChunk) chunk).levelHeightAccessor();
+        Map<Integer, LevelChunkSection> all = ((WindowedChunk) chunk).windowedAllSections();
+        int min = lha.getMinSection();
+        int max = lha.getMaxSection();
+        LevelChunkSection[] arr = new LevelChunkSection[max - min];
+        for (int i = min; i < max; i++) {
+            arr[i - min] = all.get(i);
         }
-        farlandsSectionsTransferred = true;
-        try {
-            Map<Integer, LevelChunkSection> protoAll = (Map<Integer, LevelChunkSection>) F_ALL_SECTIONS.get(protoChunk);
-            Map<Integer, LevelChunkSection> selfAll = (Map<Integer, LevelChunkSection>) F_ALL_SECTIONS.get(this);
-            selfAll.putAll(protoAll);
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to transfer allSections from ProtoChunk", e);
-        }
+        return arr;
     }
 
     @Overwrite

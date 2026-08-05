@@ -163,8 +163,7 @@ public abstract class ChunkAccessMixin implements WindowedChunk {
             CallbackInfo ci) {
         this.biomeRegistry = biomes;
         if (sectionsParam != null) {
-            int fullCount = lha.getSectionsCount();
-            for (int i = 0; i < sectionsParam.length && i < fullCount; i++) {
+            for (int i = 0; i < sectionsParam.length; i++) {
                 if (sectionsParam[i] != null) {
                     this.allSections.put(lha.getSectionYFromSectionIndex(i), sectionsParam[i]);
                 }
