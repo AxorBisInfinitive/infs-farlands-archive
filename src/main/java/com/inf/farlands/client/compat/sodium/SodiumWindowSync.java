@@ -5,11 +5,11 @@ import com.inf.farlands.WindowedChunk;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
-import java.util.List;
 import java.util.Map;
+
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -62,6 +62,9 @@ public final class SodiumWindowSync {
     private static ClientLevel lastLevel;
     private static final Map<ChunkPos, Integer> lastWindowByChunk = new HashMap<>();
 
+    /** 每帧视距内已加载 chunk 的 28-8-28 编码集合（原始类型，零对象分配）。 */
+    private static final LongOpenHashSet visited = new LongOpenHashSet(8192);
+
     private static boolean disabled;
     private static boolean warned;
 
@@ -106,7 +109,7 @@ public final class SodiumWindowSync {
         int chunkZ = SectionPos.blockToSectionCoord(player.getBlockZ());
         int radius = mc.options.getEffectiveRenderDistance();
 
-        List<ChunkPos> visited = new ArrayList<>();
+        visited.clear();
         for (int cx = chunkX - radius; cx <= chunkX + radius; cx++) {
             for (int cz = chunkZ - radius; cz <= chunkZ + radius; cz++) {
                 ChunkAccess ca = level.getChunk(cx, cz, ChunkStatus.FULL, false);
@@ -114,7 +117,7 @@ public final class SodiumWindowSync {
                     continue;
                 }
                 ChunkPos cpos = chunk.getPos();
-                visited.add(cpos);
+                visited.add(encode(cpos));
 
                 WindowedChunk wc = (WindowedChunk) chunk;
                 wc.moveWindowTo(camSecY);
@@ -146,7 +149,7 @@ public final class SodiumWindowSync {
         }
 
         // 清理记录：不在本次视距的 chunk（已卸载）
-        lastWindowByChunk.keySet().retainAll(visited);
+        lastWindowByChunk.keySet().removeIf(p -> !visited.contains(encode(p)));
     }
 
     /** 旧窗口 [oldMin, oldMin+33] 中不在新窗口 [newMin, newMin+33] 的 sectionY → onSectionRemoved。 */
@@ -236,5 +239,10 @@ public final class SodiumWindowSync {
             warned = true;
             InfFarlands.LOGGER.warn("SodiumWindowSync: sodium reflection failed, window sync disabled");
         }
+    }
+
+    /** 28-8-28 编码（与 axisY/ChunkPosMixin.asLong 逐位一致；手写以绕开其 side-channel）。 */
+    private static long encode(ChunkPos p) {
+        return ((long) p.x << 36) | (p.z & 0xFFFFFFFL);
     }
 }
