@@ -77,6 +77,7 @@
     "worldOverflowFix.ChunkGeneratorMixin",
     "worldOverflowFix.ChunkBorderRendererMixin",
     "worldOverflowFix.ClientPacketListenerMixin",
+    "worldOverflowFix.GoalUtilsMixin",
     "worldOverflowFix.GroundPathNavigationCreatePathMixin",
     "worldOverflowFix.JigsawPlacementMixin",
     "worldOverflowFix.LevelMixin",
