@@ -53,6 +53,7 @@
     "threeInt.LightDebugRendererMixin",
     "threeInt.LightEngineMixin",
     "threeInt.MutableBlockPosMixin",
+    "threeInt.NoiseChunk$Cache2DMixin",
     "threeInt.PersistentEntitySectionManagerMixin",
     "threeInt.SectionPosMixin",
     "threeInt.SectionStorageMixin",
