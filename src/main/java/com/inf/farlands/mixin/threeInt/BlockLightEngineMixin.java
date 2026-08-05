@@ -222,9 +222,12 @@ public abstract class BlockLightEngineMixin {
                 continue;
             }
 
+            // #1 修复：先 putBlock 再 setStoredLevel——key 必在 side-channel，
+            // setStoredLevel 内部不 miss（26/12/26 位解码无法还原哈希坐标，
+            // 垃圾 secKey → 创建分支 → 无 state 条目无限泄漏 → swap copy OOM）
+            HashUtil.putBlock(key, new IntBlockPos(nx, ny, nz));
             storageSetStoredLevel(key, LightLoss);
             if (LightLoss > 1) {
-                HashUtil.putBlock(key, new IntBlockPos(nx, ny, nz));
                 callEnqueueInc(key, LightEngine.QueueEntry.increaseSkipOneDirection(LightLoss,
                         callIsEmptyShape(bs1), dir.getOpposite()));
             }

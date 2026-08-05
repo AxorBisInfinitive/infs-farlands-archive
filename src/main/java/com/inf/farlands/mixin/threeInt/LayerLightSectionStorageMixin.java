@@ -84,10 +84,10 @@ public abstract class LayerLightSectionStorageMixin {
         long secKey = SectionPos.blockToSection(levelPos);
         DataLayer dl = this.getDataLayerToWrite(secKey);
         if (dl == null) {
-            dl = new DataLayer();
-            updatingSectionData.setLayer(secKey, dl);
-            // #1 诊断：创建分支触发计数（updating 无条目时直接 setLayer）
+            // #1 修复：updating 无条目 = side-channel miss 的垃圾 secKey（位解码无法还原哈希坐标）
+            // → 跳过写入，不创建条目（无 state 的条目永不被清理链清除 → 无限泄漏 → swap copy OOM）
             HashUtil.diagSetStoredLevelCreate++;
+            return;
         }
         dl.set(SectionPos.sectionRelative(pos.x), SectionPos.sectionRelative(pos.y), SectionPos.sectionRelative(pos.z),
                 lightLevel);
