@@ -24,6 +24,7 @@ import net.minecraft.world.level.biome.Biome;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -51,13 +52,20 @@ public abstract class LevelChunkMixin {
         }
     }
 
-    @Inject(method = "<init>(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/chunk/ProtoChunk;Lnet/minecraft/world/level/chunk/LevelChunk$PostLoadProcessor;)V", at = @At("TAIL"))
+    @Unique
+    private boolean farlandsSectionsTransferred;
+
+    @Inject(method = "<init>(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/chunk/ProtoChunk;Lnet/minecraft/world/level/chunk/LevelChunk$PostLoadProcessor;)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/chunk/LevelChunk;setBlockEntity(Lnet/minecraft/world/level/block/entity/BlockEntity;)V"))
     @SuppressWarnings("unchecked")
     private void transferAllSections(
             net.minecraft.server.level.ServerLevel level,
             ProtoChunk protoChunk,
             LevelChunk.PostLoadProcessor postLoad,
             CallbackInfo ci) {
+        if (farlandsSectionsTransferred) {
+            return;
+        }
+        farlandsSectionsTransferred = true;
         try {
             Map<Integer, LevelChunkSection> protoAll = (Map<Integer, LevelChunkSection>) F_ALL_SECTIONS.get(protoChunk);
             Map<Integer, LevelChunkSection> selfAll = (Map<Integer, LevelChunkSection>) F_ALL_SECTIONS.get(this);

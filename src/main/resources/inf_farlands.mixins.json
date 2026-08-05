@@ -35,6 +35,7 @@
     "axisY.ClientboundLevelChunkPacketDataMixin",
     "axisY.FriendlyByteBufMixin",
     "axisY.LevelChunkMixin",
+    "axisY.LevelChunk$BoundTickingBlockEntityMixin",
     "axisY.LevelHeightAccessorMixin",
     "axisY.NoiseBasedChunkGeneratorFillMixin",
     "axisY.ProtoChunkMixin",
