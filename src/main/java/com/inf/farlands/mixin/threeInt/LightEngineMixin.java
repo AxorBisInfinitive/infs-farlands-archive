@@ -1,106 +1,229 @@
 package com.inf.farlands.mixin.threeInt;
 
+import com.inf.farlands.InfFarlands;
+
+import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
+import it.unimi.dsi.fastutil.longs.LongIterator;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.Collection;
+import java.util.Map;
+
 import net.minecraft.core.SectionPos;
+import net.minecraft.world.level.lighting.DataLayerStorageMap;
+import net.minecraft.world.level.lighting.LayerLightSectionStorage;
 import net.minecraft.world.level.lighting.LightEngine;
+
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Overwrite;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-
 @Mixin(LightEngine.class)
 public abstract class LightEngineMixin {
-    // @Override
-    // public void updateSectionStatus(SectionPos pos, boolean isQueueEmpty) {
-    // this.storage.updateSectionStatus(pos.asLong(), isQueueEmpty);
-    // }
+
     @Inject(method = "updateSectionStatus", at = @At("HEAD"))
     private void refreshSectionLastAccess(SectionPos pos, boolean isQueueEmpty, CallbackInfo ci) {
         // 在方法开头刷新 TTL
         SectionPos.x(pos.asLong());
     }
 
-    // @Shadow
-    // private LongOpenHashSet blockNodesToCheck;
+    // ---------------- #1 光照 OOM 诊断（updating map 规模追踪）----------------
 
-    // @Override
-    // public void checkBlock(BlockPos pos) {
-    // this.blockNodesToCheck.add(pos.asLong());
-    // }
-    // @Overwrite
-    // public void checkBlock(BlockPos pos) {
-    //     IntBlockPos ibp = new IntBlockPos(pos);
-    //     long key = HashUtil.hashPos((long) ibp.x, (long) ibp.y, (long) ibp.z);
-    //     HashUtil.putBlock(key, ibp);
-    //     this.blockNodesToCheck.add(key);
-    // }
+    @Shadow
+    private LongOpenHashSet blockNodesToCheck;
 
-    // @Override
-    // public int runLightUpdates() {
-    // LongIterator longiterator = this.blockNodesToCheck.iterator();
+    @Shadow
+    private LongArrayFIFOQueue decreaseQueue;
 
-    // while (longiterator.hasNext()) {
-    // this.checkNode(longiterator.nextLong());
-    // }
+    @Shadow
+    private LongArrayFIFOQueue increaseQueue;
 
-    // this.blockNodesToCheck.clear();
-    // this.blockNodesToCheck.trim(512);
-    // int i = 0;
-    // i += this.propagateDecreases();
-    // i += this.propagateIncreases();
-    // this.clearChunkCache();
-    // this.storage.markNewInconsistencies(this);
-    // this.storage.swapSectionMap();
-    // return i;
-    // }
-    // @Shadow
-    // protected abstract void clearChunkCache();
+    @Shadow
+    protected abstract void checkNode(long packedPos);
 
-    // @Shadow
-    // protected abstract int propagateIncreases();
+    @Shadow
+    protected abstract void propagateIncrease(long packedPos, long queueEntry, int lightLevel);
 
-    // @Shadow
-    // protected abstract int propagateDecreases();
+    @Shadow
+    protected abstract void propagateDecrease(long packedPos, long lightLevel);
 
-    // @Shadow
-    // protected abstract void checkNode(long packedPos);
+    @Shadow
+    private void clearChunkCache() {
+    }
 
-    // @Shadow
-    // private LayerLightSectionStorage<?> storage;
+    @Unique
+    private long lightRunStartNanos;
 
-    // @SuppressWarnings("unchecked")
-    // @Overwrite
-    // public int runLightUpdates() {
-    //     LongIterator it = this.blockNodesToCheck.iterator();
-    //     while (it.hasNext())
-    //         this.checkNode(it.nextLong());
-    //     this.blockNodesToCheck.clear();
-    //     this.blockNodesToCheck.trim(512);
-    //     int i = this.propagateDecreases() + this.propagateIncreases();
-    //     this.clearChunkCache();
+    private static final Field F_STORAGE;
+    private static final Field F_UPDATING_DATA;
+    private static final Field F_MAP;
+    private static final Field F_SECTION_STATES;
+    private static final Field F_CHANGED;
+    private static final Field F_QUEUED;
+    private static final Method M_GET_STORED_LEVEL;
+    private static final Method M_SET_STORED_LEVEL;
+    private static final Method M_MARK_INCONSISTENCIES;
+    private static final Method M_SWAP_SECTION_MAP;
 
-    //     LayerLightSectionStorageAccessor<M> accessor = (LayerLightSectionStorageAccessor<M>) this.storage;
-    //     accessor.invokeMarkNewInconsistencies((LightEngine<M, ?>) (Object) this);
-    //     accessor.invokeSwapSectionMap();
+    static {
+        try {
+            F_STORAGE = LightEngine.class.getDeclaredField("storage");
+            F_STORAGE.setAccessible(true);
+            F_UPDATING_DATA = LayerLightSectionStorage.class.getDeclaredField("updatingSectionData");
+            F_UPDATING_DATA.setAccessible(true);
+            F_MAP = DataLayerStorageMap.class.getDeclaredField("map");
+            F_MAP.setAccessible(true);
+            F_SECTION_STATES = LayerLightSectionStorage.class.getDeclaredField("sectionStates");
+            F_SECTION_STATES.setAccessible(true);
+            F_CHANGED = LayerLightSectionStorage.class.getDeclaredField("changedSections");
+            F_CHANGED.setAccessible(true);
+            F_QUEUED = LayerLightSectionStorage.class.getDeclaredField("queuedSections");
+            F_QUEUED.setAccessible(true);
+            M_GET_STORED_LEVEL = LayerLightSectionStorage.class.getDeclaredMethod("getStoredLevel", long.class);
+            M_GET_STORED_LEVEL.setAccessible(true);
+            M_SET_STORED_LEVEL = LayerLightSectionStorage.class.getDeclaredMethod("setStoredLevel", long.class, int.class);
+            M_SET_STORED_LEVEL.setAccessible(true);
+            M_MARK_INCONSISTENCIES = LayerLightSectionStorage.class.getDeclaredMethod("markNewInconsistencies", LightEngine.class);
+            M_MARK_INCONSISTENCIES.setAccessible(true);
+            M_SWAP_SECTION_MAP = LayerLightSectionStorage.class.getDeclaredMethod("swapSectionMap");
+            M_SWAP_SECTION_MAP.setAccessible(true);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
 
-    //     return i;
-    // }
+    @Unique
+    private LayerLightSectionStorage refStorage() {
+        try {
+            return (LayerLightSectionStorage) F_STORAGE.get(this);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
 
-    // @Overwrite
-    // public int getLightValue(BlockPos levelPos) {
-    //     IntBlockPos ibp = new IntBlockPos(levelPos);
-    //     long key = HashUtil.hashPos((long) ibp.x, (long) ibp.y, (long) ibp.z);
-    //     HashUtil.putBlock(key, ibp);
-    //     long secKey = SectionPos.asLong(
-    //             SectionPos.blockToSectionCoord(ibp.x),
-    //             SectionPos.blockToSectionCoord(ibp.y),
-    //             SectionPos.blockToSectionCoord(ibp.z));
-    //     DataLayer dl = HashUtil.callGetDataLayer(this.storage, secKey, false);
-    //     if (dl == null)
-    //         return 15;
-    //     return dl.get(
-    //             SectionPos.sectionRelative(ibp.x),
-    //             SectionPos.sectionRelative(ibp.y),
-    //             SectionPos.sectionRelative(ibp.z));
-    // }
+    @Unique
+    private int storageGetStoredLevel(long pos) {
+        try {
+            return (int) M_GET_STORED_LEVEL.invoke(refStorage(), pos);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    @Unique
+    private void storageSetStoredLevel(long pos, int level) {
+        try {
+            M_SET_STORED_LEVEL.invoke(refStorage(), pos, level);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    @Unique
+    private void storageMarkNewInconsistencies() {
+        try {
+            M_MARK_INCONSISTENCIES.invoke(refStorage(), this);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    @Unique
+    private void storageSwapSectionMap() {
+        try {
+            M_SWAP_SECTION_MAP.invoke(refStorage());
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    @Unique
+    private static volatile long lastLightStatPrint = 0;
+
+    @Unique
+    private void logLightState() {
+        long now = System.currentTimeMillis();
+        long last = lastLightStatPrint;
+        if (now - last < 1000) {
+            return;
+        }
+        lastLightStatPrint = now;
+        try {
+            LayerLightSectionStorage storage = refStorage();
+            Object updating = F_UPDATING_DATA.get(storage);
+            int updatingSize = ((Map<?, ?>) F_MAP.get(updating)).size();
+            int statesSize = ((Map<?, ?>) F_SECTION_STATES.get(storage)).size();
+            int changedSize = ((Collection<?>) F_CHANGED.get(storage)).size();
+            int queuedSize = ((Map<?, ?>) F_QUEUED.get(storage)).size();
+            InfFarlands.LOGGER.info("LIGHTSTAT t={} run={}s block={} inc={} dec={} updating={} states={} changed={} queued={}",
+                    now / 1000,
+                    (System.nanoTime() - this.lightRunStartNanos) / 1_000_000_000L,
+                    this.blockNodesToCheck.size(),
+                    this.increaseQueue.size(),
+                    this.decreaseQueue.size(),
+                    updatingSize, statesSize, changedSize, queuedSize);
+        } catch (Exception e) {
+            InfFarlands.LOGGER.error("LIGHTSTAT error", e);
+        }
+    }
+
+    /** vanilla 逻辑逐行复制（LightEngine.java L146-162）+ 每秒状态打印 */
+    @Overwrite
+    public int runLightUpdates() {
+        this.lightRunStartNanos = System.nanoTime();
+        LongIterator longiterator = this.blockNodesToCheck.iterator();
+        while (longiterator.hasNext()) {
+            this.checkNode(longiterator.nextLong());
+            this.logLightState();
+        }
+        this.blockNodesToCheck.clear();
+        this.blockNodesToCheck.trim(512);
+        int i = 0;
+        i += this.propagateDecreases();
+        i += this.propagateIncreases();
+        this.clearChunkCache();
+        this.storageMarkNewInconsistencies();
+        this.storageSwapSectionMap();
+        return i;
+    }
+
+    /** vanilla 逻辑逐行复制（LightEngine.java L184-193）+ 每秒状态打印（死循环时仍输出） */
+    @Overwrite
+    private int propagateDecreases() {
+        int i;
+        for (i = 0; !this.decreaseQueue.isEmpty(); i++) {
+            this.logLightState();
+            long j = this.decreaseQueue.dequeueLong();
+            long k = this.decreaseQueue.dequeueLong();
+            this.propagateDecrease(j, k);
+        }
+        return i;
+    }
+
+    /** vanilla 逻辑逐行复制（LightEngine.java L164-182）+ 每秒状态打印（死循环时仍输出） */
+    @Overwrite
+    private int propagateIncreases() {
+        int i;
+        for (i = 0; !this.increaseQueue.isEmpty(); i++) {
+            this.logLightState();
+            long j = this.increaseQueue.dequeueLong();
+            long k = this.increaseQueue.dequeueLong();
+            int l = this.storageGetStoredLevel(j);
+            int i1 = LightEngine.QueueEntry.getFromLevel(k);
+            if (LightEngine.QueueEntry.isIncreaseFromEmission(k) && l < i1) {
+                this.storageSetStoredLevel(j, i1);
+                l = i1;
+            }
+            if (l == i1) {
+                this.propagateIncrease(j, k, l);
+            }
+        }
+        return i;
+    }
 }
