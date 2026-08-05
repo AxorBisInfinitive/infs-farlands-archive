@@ -43,7 +43,7 @@ public class BlockItemMixin {
 
     @Redirect(method = "place",
               at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/BlockItem;getPlacementState(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;"))
-    private BlockState ws2S3PlacementState(BlockPlaceContext context) {
+    private BlockState ws2S3PlacementState(BlockItem instance, BlockPlaceContext context) {
         BlockState s = this.getPlacementState(context);
         InfFarlands.LOGGER.info("WS2-S3 placementState={}", s);
         return s;
@@ -51,7 +51,7 @@ public class BlockItemMixin {
 
     @Redirect(method = "place",
               at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/BlockItem;placeBlock(Lnet/minecraft/world/item/context/BlockPlaceContext;Lnet/minecraft/world/level/block/state/BlockState;)Z"))
-    private boolean ws2S3PlaceBlock(BlockPlaceContext context, BlockState state) {
+    private boolean ws2S3PlaceBlock(BlockItem instance, BlockPlaceContext context, BlockState state) {
         boolean r = this.placeBlock(context, state);
         InfFarlands.LOGGER.info("WS2-S3 placeBlock={}", r);
         return r;
