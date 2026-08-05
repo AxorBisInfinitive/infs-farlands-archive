@@ -66,23 +66,25 @@ public abstract class ViewAreaMixin {
         int spanY = this.sectionGridSizeY * 16;
         int spanZ = this.sectionGridSizeZ * 16;
 
-        int baseX = ix - 8 - spanX / 2;
-        int baseY = iy - 8 - spanY / 2;
-        int baseZ = iz - 8 - spanZ / 2;
+        // long 运算防极端坐标溢出：baseY 在 -2.14B 时 int 溢出（-2147483632-288 < MIN）→
+        // origin 垃圾 → 编译用 origin 推导错误 section → 放置方块不可见（dev/vanilla 路径）
+        long baseX = (long) ix - 8 - spanX / 2;
+        long baseY = (long) iy - 8 - spanY / 2;
+        long baseZ = (long) iz - 8 - spanZ / 2;
 
         for (int kx = 0; kx < this.sectionGridSizeX; kx++) {
-            int originX = baseX + Math.floorMod(kx * 16 - baseX, spanX);
+            long originX = baseX + Math.floorMod((long) kx * 16 - baseX, spanX);
 
             for (int kz = 0; kz < this.sectionGridSizeZ; kz++) {
-                int originZ = baseZ + Math.floorMod(kz * 16 - baseZ, spanZ);
+                long originZ = baseZ + Math.floorMod((long) kz * 16 - baseZ, spanZ);
 
                 for (int ky = 0; ky < this.sectionGridSizeY; ky++) {
-                    int originY = baseY + Math.floorMod(ky * 16 - baseY, spanY);
+                    long originY = baseY + Math.floorMod((long) ky * 16 - baseY, spanY);
 
                     SectionRenderDispatcher.RenderSection section = this.sections[gridIndex(kx, ky, kz)];
                     BlockPos origin = section.getOrigin();
-                    if (originX != origin.getX() || originY != origin.getY() || originZ != origin.getZ()) {
-                        section.setOrigin(originX, originY, originZ);
+                    if ((int) originX != origin.getX() || (int) originY != origin.getY() || (int) originZ != origin.getZ()) {
+                        section.setOrigin((int) originX, (int) originY, (int) originZ);
                     }
                 }
             }
