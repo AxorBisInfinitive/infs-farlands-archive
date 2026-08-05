@@ -5,7 +5,6 @@ import com.inf.farlands.InfFarlands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -31,8 +30,8 @@ public abstract class CropBlockMixin {
                 level.isAreaLoaded(pos, 1));
     }
 
-    @Redirect(method = "randomTick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;setBlock(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;I)Z"), require = 1)
-    private boolean debugSetBlock(Level level, BlockPos pos, BlockState state, int flags) {
+    @Redirect(method = "randomTick", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerLevel;setBlock(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;I)Z"), require = 1)
+    private boolean debugSetBlock(ServerLevel level, BlockPos pos, BlockState state, int flags) {
         boolean result = level.setBlock(pos, state, flags);
         InfFarlands.LOGGER.info("[CROP-DEBUG] setBlock pos=({},{},{}) state={} result={}",
                 pos.getX(), pos.getY(), pos.getZ(), state, result);
