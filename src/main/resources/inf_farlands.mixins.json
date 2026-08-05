@@ -62,6 +62,7 @@
     "threeInt.SkyLightSectionStorageMixin",
 
     "worldBorder.DimensionTypeMixin",
+    "worldBorder.DedicatedServerMixin",
     "worldBorder.EntityMixin",
     "worldBorder.LevelMixin",
     "worldBorder.LevelReaderMixin",
