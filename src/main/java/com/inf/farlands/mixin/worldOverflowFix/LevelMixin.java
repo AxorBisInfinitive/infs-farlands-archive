@@ -13,7 +13,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyConstant;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Level.class)
@@ -61,7 +60,8 @@ public class LevelMixin {
     private long diagGetHeightStart;
 
     @Inject(method = "getHeight(Lnet/minecraft/world/level/levelgen/Heightmap$Types;II)I", at = @At("HEAD"))
-    private void diagGetHeightHead(Heightmap.Types type, int x, int z, CallbackInfo ci) {
+    private void diagGetHeightHead(Heightmap.Types type, int x, int z,
+            CallbackInfoReturnable<Integer> cir) {
         this.diagGetHeightStart = System.nanoTime();
     }
 
