@@ -1,5 +1,6 @@
 package com.inf.farlands.mixin.worldOverflowFix;
 
+import com.inf.farlands.Constants;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
@@ -184,6 +185,43 @@ public class ChunkBorderRendererMixin {
             for (int dy = 0; dy <= 1; dy++) {
                 float y = fY0 + dy * 16.0F;
                 addLine(white, matrix4f, x, y, f3, x, y, f3 + 16.0F, 1.0F, 1.0F, 1.0F);
+            }
+        }
+
+        // ---- 世界盒（绿，pi 线宽）：位置比例盒，边长 256，最后画 ----
+        // 8 顶点 = 盒中心 ± 128，盒中心 = cam − p×128（p = cam/MAX_BLOCK 归一化位置）
+        // → 玩家在盒内位置 = 世界位置的比例映射，任何位置相对几何真实。
+        // 顶点相对相机 = 128×(±1 − p)，只依赖 p（与 cam 无关），值域 [−256, 256] float 精确。
+        VertexConsumer world = bufferSource.getBuffer(RenderType.debugLineStrip(3.1415926));
+        double pX = Mth.clamp(camX / Constants.MAX_BLOCK, -1.0, 1.0);
+        double pY = Mth.clamp(camY / Constants.MAX_BLOCK, -1.0, 1.0);
+        double pZ = Mth.clamp(camZ / Constants.MAX_BLOCK, -1.0, 1.0);
+        float h = 128.0F;
+        for (int sy = -1; sy <= 1; sy += 2) {
+            for (int sz = -1; sz <= 1; sz += 2) {
+                float y = h * ((float) sy - (float) pY);
+                float z = h * ((float) sz - (float) pZ);
+                float x1 = h * (-1.0F - (float) pX);
+                float x2 = h * (1.0F - (float) pX);
+                addLine(world, matrix4f, x1, y, z, x2, y, z, 0.0F, 1.0F, 0.0F);
+            }
+        }
+        for (int sx = -1; sx <= 1; sx += 2) {
+            for (int sz = -1; sz <= 1; sz += 2) {
+                float x = h * ((float) sx - (float) pX);
+                float z = h * ((float) sz - (float) pZ);
+                float y1 = h * (-1.0F - (float) pY);
+                float y2 = h * (1.0F - (float) pY);
+                addLine(world, matrix4f, x, y1, z, x, y2, z, 0.0F, 1.0F, 0.0F);
+            }
+        }
+        for (int sx = -1; sx <= 1; sx += 2) {
+            for (int sy = -1; sy <= 1; sy += 2) {
+                float x = h * ((float) sx - (float) pX);
+                float y = h * ((float) sy - (float) pY);
+                float z1 = h * (-1.0F - (float) pZ);
+                float z2 = h * (1.0F - (float) pZ);
+                addLine(world, matrix4f, x, y, z1, x, y, z2, 0.0F, 1.0F, 0.0F);
             }
         }
     }
