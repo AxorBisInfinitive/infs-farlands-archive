@@ -34,6 +34,9 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ChunkHolder.class)
 public class ChunkHolderMixin {
@@ -104,6 +107,22 @@ public class ChunkHolderMixin {
         }
         InfFarlands.LOGGER.info("LIGHTPKT chunk={},{} blockSecs={} samples[{}]",
                 cpos.x, cpos.z, blockMask.cardinality(), sb);
+    }
+
+    /**
+     * 诊断（SLC）：filter 设置链 F3/F4——HEAD 打 secY 与 light 范围，
+     * RETURN 打 filter 最终状态（getChunkIfPresent null 或 range 失败 → filter 不变）。
+     */
+    @Inject(method = "sectionLightChanged", at = @At("HEAD"))
+    private void diagSectionLightChangedHead(LightLayer type, int sectionY, CallbackInfo ci) {
+        InfFarlands.LOGGER.info("SLC head type={} secY={} range=[{},{}]",
+                type.name(), sectionY, this.lightEngine.getMinLightSection(), this.lightEngine.getMaxLightSection());
+    }
+
+    @Inject(method = "sectionLightChanged", at = @At("RETURN"))
+    private void diagSectionLightChangedTail(LightLayer type, int sectionY, CallbackInfo ci) {
+        InfFarlands.LOGGER.info("SLC tail filterB={} filterS={}",
+                this.blockChangedLightSectionFilter.cardinality(), this.skyChangedLightSectionFilter.cardinality());
     }
 
     @Overwrite

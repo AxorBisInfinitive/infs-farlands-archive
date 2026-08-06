@@ -6,6 +6,7 @@ import com.inf.farlands.IntBlockPos;
 import com.inf.farlands.IntSectionPos;
 
 import it.unimi.dsi.fastutil.longs.Long2ByteMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.LongSet;
 
 import net.minecraft.core.SectionPos;
@@ -13,11 +14,15 @@ import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.chunk.LightChunk;
 import net.minecraft.world.level.chunk.LightChunkGetter;
 import net.minecraft.world.level.lighting.LayerLightSectionStorage;
+import net.minecraft.world.level.lighting.LightEngine;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(LayerLightSectionStorage.class)
 public abstract class LayerLightSectionStorageMixin {
@@ -142,6 +147,73 @@ public abstract class LayerLightSectionStorageMixin {
 
     @Shadow
     private LongSet sectionsAffectedByLightUpdates;
+
+    @Shadow
+    protected LongSet changedSections;
+
+    @Shadow
+    protected Long2ObjectMap<DataLayer> queuedSections;
+
+    @Shadow
+    protected volatile boolean hasInconsistencies;
+
+    /** 诊断（SWAP）：光照更新交换——affected 非空才打（F1：写入路径是否标脏） */
+    @Unique
+    private static volatile long lastSwapLog = 0;
+
+    @Unique
+    private void logSwap(int affected, int changed) {
+        if (affected <= 0) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        long last = lastSwapLog;
+        if (now - last < 1000) {
+            return;
+        }
+        lastSwapLog = now;
+        InfFarlands.LOGGER.info("SWAP affected={} changed={}", affected, changed);
+    }
+
+    @Inject(method = "swapSectionMap", at = @At("HEAD"))
+    private void diagSwap(CallbackInfo ci) {
+        this.logSwap(this.sectionsAffectedByLightUpdates.size(), this.changedSections.size());
+    }
+
+    /** 诊断（QUEUE）：queued 消费状态——只打 HEAD，连续采样差分 = 每 tick 消费量（Q2） */
+    @Unique
+    private static volatile long lastQueueLog = 0;
+
+    @Unique
+    private void logQueue() {
+        long now = System.currentTimeMillis();
+        long last = lastQueueLog;
+        if (now - last < 1000) {
+            return;
+        }
+        lastQueueLog = now;
+        String layerName = (Object) this instanceof net.minecraft.world.level.lighting.SkyLightSectionStorage ? "SKY" : "BLOCK";
+        InfFarlands.LOGGER.info("QUEUE head layer={} queued={} hasInc={}",
+                layerName, this.queuedSections.size(), this.hasInconsistencies);
+    }
+
+    @Inject(method = "markNewInconsistencies", at = @At("HEAD"))
+    private void diagQueueHead(LightEngine lightEngine, CallbackInfo ci) {
+        this.logQueue();
+    }
+
+    /** 诊断（QSEC）：queued 写入的 section（Q1：queued 的 section Y 分布） */
+    @Unique
+    private void logQueueSec(long sectionPos, boolean hasData) {
+        String layerName = (Object) this instanceof net.minecraft.world.level.lighting.SkyLightSectionStorage ? "SKY" : "BLOCK";
+        InfFarlands.LOGGER.info("QSEC layer={} secY={} hasData={}",
+                layerName, SectionPos.y(sectionPos), hasData);
+    }
+
+    @Inject(method = "queueSectionData", at = @At("RETURN"))
+    private void diagQueueSec(long sectionPos, DataLayer data, CallbackInfo ci) {
+        this.logQueueSec(sectionPos, data != null);
+    }
 
     @Overwrite
     protected void markSectionAndNeighborsAsAffected(long sectionPos) {

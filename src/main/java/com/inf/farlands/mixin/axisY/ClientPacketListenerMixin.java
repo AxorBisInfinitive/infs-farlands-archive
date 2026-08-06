@@ -129,18 +129,32 @@ public abstract class ClientPacketListenerMixin {
     @SuppressWarnings("null")
     @Overwrite
     private void enableChunkLight(LevelChunk chunk, int x, int z) {
-        InfFarlands.LOGGER.info("ECL chunk={},{} sections={}", chunk.getPos().x, chunk.getPos().z,
-                ((WindowedChunk) chunk).windowedAllSections().size());
         LevelLightEngine lightEngine = this.level.getChunkSource().getLightEngine();
         ChunkPos chunkPos = chunk.getPos();
+        int minSy = Integer.MAX_VALUE;
+        int maxSy = Integer.MIN_VALUE;
+        int sectionCount = 0;
         for (Map.Entry<Integer, LevelChunkSection> e : ((WindowedChunk) chunk).windowedAllSections().entrySet()) {
             LevelChunkSection section = e.getValue();
             if (section == null) {
                 continue;
             }
             int sectionY = e.getKey();
+            sectionCount++;
+            if (sectionY < minSy) {
+                minSy = sectionY;
+            }
+            if (sectionY > maxSy) {
+                maxSy = sectionY;
+            }
             lightEngine.updateSectionStatus(SectionPos.of(chunkPos, sectionY), section.hasOnlyAir());
             this.level.setSectionDirtyWithNeighbors(x, sectionY, z);
+        }
+        if (sectionCount > 0) {
+            InfFarlands.LOGGER.info("ECL chunk={},{} sections={} minSy={} maxSy={}",
+                    chunk.getPos().x, chunk.getPos().z, sectionCount, minSy, maxSy);
+        } else {
+            InfFarlands.LOGGER.info("ECL chunk={},{} sections=0", chunk.getPos().x, chunk.getPos().z);
         }
     }
 }
