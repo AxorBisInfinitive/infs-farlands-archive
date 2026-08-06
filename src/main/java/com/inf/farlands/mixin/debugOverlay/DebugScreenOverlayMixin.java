@@ -49,8 +49,35 @@ public abstract class DebugScreenOverlayMixin {
             int block = this.minecraft.level.getBrightness(LightLayer.BLOCK, blockpos);
             int skyDirect = this.minecraft.level.getLightEngine()
                     .getLayerListener(LightLayer.SKY).getLightValue(blockpos);
-            InfFarlands.LOGGER.info("F3L pos={},{},{} sky={} block={} skyDirect={}",
-                    blockpos.getX(), blockpos.getY(), blockpos.getZ(), sky, block, skyDirect);
+            // visible 纯层 vs queued 优先层（反射两跳：skyEngine.storage.getDataLayer）
+            int vis = -1;
+            int queued = -1;
+            try {
+                net.minecraft.world.level.lighting.LevelLightEngine le = this.minecraft.level.getLightEngine();
+                Object skyEngine = le.getLayerListener(LightLayer.SKY);
+                java.lang.reflect.Field fStorage = net.minecraft.world.level.lighting.LightEngine.class
+                        .getDeclaredField("storage");
+                fStorage.setAccessible(true);
+                Object storage = fStorage.get(skyEngine);
+                java.lang.reflect.Method mGetDL = net.minecraft.world.level.lighting.LayerLightSectionStorage.class
+                        .getDeclaredMethod("getDataLayer", long.class, boolean.class);
+                mGetDL.setAccessible(true);
+                net.minecraft.core.SectionPos sec = net.minecraft.core.SectionPos.of(blockpos);
+                net.minecraft.world.level.chunk.DataLayer v = (net.minecraft.world.level.chunk.DataLayer) mGetDL
+                        .invoke(storage, sec.asLong(), false);
+                if (v != null) {
+                    vis = v.get(blockpos.getX() & 15, blockpos.getY() & 15, blockpos.getZ() & 15) & 0xFF;
+                }
+                net.minecraft.world.level.chunk.DataLayer q = le.getLayerListener(LightLayer.SKY)
+                        .getDataLayerData(sec);
+                if (q != null) {
+                    queued = q.get(blockpos.getX() & 15, blockpos.getY() & 15, blockpos.getZ() & 15) & 0xFF;
+                }
+            } catch (Exception e) {
+                InfFarlands.LOGGER.error("F3L reflect err", e);
+            }
+            InfFarlands.LOGGER.info("F3L pos={},{},{} sky={} block={} skyDirect={} vis={} queued={}",
+                    blockpos.getX(), blockpos.getY(), blockpos.getZ(), sky, block, skyDirect, vis, queued);
         } catch (Exception e) {
             InfFarlands.LOGGER.error("F3L err", e);
         }
