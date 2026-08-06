@@ -50,7 +50,10 @@ public abstract class LayerLightSectionStorageMixin {
     protected int getStoredLevel(long levelPos) {
         IntBlockPos pos = IntBlockPos.getBlockPos(levelPos);
         long secKey = SectionPos.blockToSection(levelPos);
-        DataLayer dl = this.getDataLayer(secKey, false);
+        // cached=true → updatingSectionData（vanilla 语义，LayerLightSectionStorage.java L87-95）：
+        // 传播期间读本轮已写入的工作副本——否则 propagateIncreases 的 l==i1 判断
+        // 基于上轮 visible 旧值 → 非 emission 节点全部 SKIP → 传播断链（方块光全 0）
+        DataLayer dl = this.getDataLayer(secKey, true);
         if (dl != null) {
             return dl.get(
                     SectionPos.sectionRelative(pos.x),
