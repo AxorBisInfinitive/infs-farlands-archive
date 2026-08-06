@@ -54,6 +54,17 @@ public class ChunkBorderRendererMixin {
         consumer.addVertex(m, x2, y2, z2).setColor(r, g, b, 0.0F);
     }
 
+    /** 渐变线：两端颜色不同，实际线段（v1→v2）颜色插值。 */
+    @Unique
+    private static void addLineGradient(VertexConsumer consumer, Matrix4f m,
+            float x1, float y1, float z1, float x2, float y2, float z2,
+            float r1, float g1, float b1, float r2, float g2, float b2) {
+        consumer.addVertex(m, x1, y1, z1).setColor(r1, g1, b1, 0.0F);
+        consumer.addVertex(m, x1, y1, z1).setColor(r1, g1, b1, 1.0F);
+        consumer.addVertex(m, x2, y2, z2).setColor(r2, g2, b2, 1.0F);
+        consumer.addVertex(m, x2, y2, z2).setColor(r2, g2, b2, 0.0F);
+    }
+
     /**
      * 面内刻度网格：固定轴 axis（min 或 max 侧），另两轴以 step 步进画线。
      * 不含面边界（0/16 位置由粗粒度层负责）；细粒度层（step < 4）跳过
@@ -188,8 +199,9 @@ public class ChunkBorderRendererMixin {
             }
         }
 
-        // ---- 世界盒（RGB，pi 线宽）：位置比例盒，边长 256，最后画 ----
-        // 轴向着色：X 向棱红、Y 向棱绿、Z 向棱蓝（坐标轴语义）。
+        // ---- 世界盒（RGB 渐变，pi 线宽）：位置比例盒，边长 256，最后画 ----
+        // 顶点颜色 = 世界方向（R=(sx+1)/2, G=(sy+1)/2, B=(sz+1)/2）→ RGB 立方体，
+        // 棱上两端颜色插值渐变；颜色贴世界坐标（玩家移动不变色）。
         // 8 顶点 = 盒中心 ± 128，盒中心 = cam − p×128（p = cam/MAX_BLOCK 归一化位置）
         // → 玩家在盒内位置 = 世界位置的比例映射，任何位置相对几何真实。
         // 顶点相对相机 = 128×(±1 − p)，只依赖 p（与 cam 无关），值域 [−256, 256] float 精确。
@@ -204,7 +216,9 @@ public class ChunkBorderRendererMixin {
                 float z = h * ((float) sz - (float) pZ);
                 float x1 = h * (-1.0F - (float) pX);
                 float x2 = h * (1.0F - (float) pX);
-                addLine(world, matrix4f, x1, y, z, x2, y, z, 1.0F, 0.0F, 0.0F);
+                float gy = (sy + 1) * 0.5F;
+                float gz = (sz + 1) * 0.5F;
+                addLineGradient(world, matrix4f, x1, y, z, x2, y, z, 0.0F, gy, gz, 1.0F, gy, gz);
             }
         }
         for (int sx = -1; sx <= 1; sx += 2) {
@@ -213,7 +227,9 @@ public class ChunkBorderRendererMixin {
                 float z = h * ((float) sz - (float) pZ);
                 float y1 = h * (-1.0F - (float) pY);
                 float y2 = h * (1.0F - (float) pY);
-                addLine(world, matrix4f, x, y1, z, x, y2, z, 0.0F, 1.0F, 0.0F);
+                float gx = (sx + 1) * 0.5F;
+                float gz = (sz + 1) * 0.5F;
+                addLineGradient(world, matrix4f, x, y1, z, x, y2, z, gx, 0.0F, gz, gx, 1.0F, gz);
             }
         }
         for (int sx = -1; sx <= 1; sx += 2) {
@@ -222,7 +238,9 @@ public class ChunkBorderRendererMixin {
                 float y = h * ((float) sy - (float) pY);
                 float z1 = h * (-1.0F - (float) pZ);
                 float z2 = h * (1.0F - (float) pZ);
-                addLine(world, matrix4f, x, y, z1, x, y, z2, 0.0F, 0.0F, 1.0F);
+                float gx = (sx + 1) * 0.5F;
+                float gy = (sy + 1) * 0.5F;
+                addLineGradient(world, matrix4f, x, y, z1, x, y, z2, gx, gy, 0.0F, gx, gy, 1.0F);
             }
         }
     }
