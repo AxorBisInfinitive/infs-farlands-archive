@@ -62,7 +62,7 @@ public final class SodiumWindowSync {
     private static ClientLevel lastLevel;
     private static final Map<ChunkPos, Integer> lastWindowByChunk = new HashMap<>();
 
-    /** 每帧视距内已加载 chunk 的 28-8-28 编码集合（原始类型，零对象分配）。 */
+    /** 每帧视距内已加载 chunk 的 vanilla 32-32 编码集合（原始类型，零对象分配）。 */
     private static final LongOpenHashSet visited = new LongOpenHashSet(8192);
 
     /** §7.3 丢弃触发：view 变化帧立即清 + 每 1 秒兜底（包到达使 hold 收缩时，区间外数据最长残留 1 秒）。 */
@@ -263,8 +263,8 @@ public final class SodiumWindowSync {
         }
     }
 
-    /** 28-8-28 编码（与 axisY/ChunkPosMixin.asLong 逐位一致；手写以绕开其 side-channel）。 */
+    /** vanilla 32-32 无损编码（与 ChunkPos.asLong 同布局；手写以绕开其 side-channel）。 */
     private static long encode(ChunkPos p) {
-        return ((long) p.x << 36) | (p.z & 0xFFFFFFFL);
+        return (long) p.x & 4294967295L | ((long) p.z & 4294967295L) << 32;
     }
 }

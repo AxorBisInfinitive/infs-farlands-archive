@@ -29,7 +29,6 @@
     "axisY.ChunkAccessMixin",
     "axisY.ChunkGeneratorMixin",
     "axisY.ChunkMapMixin",
-    "axisY.ChunkPosMixin",
     "axisY.ChunkSerializerMixin",
     "axisY.ChunkSkyLightSourcesMixin",
     "axisY.ClientboundChunksBiomesPacket$ChunkBiomeDataMixin",
@@ -54,7 +53,6 @@
     "threeInt.LightDebugRendererMixin",
     "threeInt.LightEngineMixin",
     "threeInt.MutableBlockPosMixin",
-    "threeInt.NoiseChunk$Cache2DMixin",
     "threeInt.PersistentEntitySectionManagerMixin",
     "threeInt.SectionPosMixin",
     "threeInt.SectionStorageMixin",
@@ -123,7 +121,6 @@
     "axisYOverflowFix.TheEndGatewayBlockEntityMixin",
 
     "server.PlayerChunkSenderMixin",
-    "server.ChunkGenerationTaskMixin",
 
     "compat.sodium.SodiumClonedChunkSectionCacheMixin",
     "compat.sodium.SodiumLevelSliceMixin",
