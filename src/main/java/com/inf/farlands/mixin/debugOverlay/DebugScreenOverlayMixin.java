@@ -55,6 +55,7 @@ public abstract class DebugScreenOverlayMixin {
             // visible 纯层 vs queued 优先层（反射两跳：skyEngine.storage.getDataLayer）
             int vis = -1;
             int queued = -1;
+            int storageDirect = -1;
             try {
                 net.minecraft.world.level.lighting.LevelLightEngine le = this.minecraft.level.getLightEngine();
                 Object skyEngine = le.getLayerListener(LightLayer.SKY);
@@ -76,11 +77,17 @@ public abstract class DebugScreenOverlayMixin {
                 if (q != null) {
                     queued = q.get(blockpos.getX() & 15, blockpos.getY() & 15, blockpos.getZ() & 15) & 0xFF;
                 }
+                // storageDirect：反射 L22 链（storage.getLightValue(long)）——必进覆写
+                java.lang.reflect.Method mGlv = net.minecraft.world.level.lighting.LayerLightSectionStorage.class
+                        .getDeclaredMethod("getLightValue", long.class);
+                mGlv.setAccessible(true);
+                storageDirect = (int) mGlv.invoke(storage, blockpos.asLong());
             } catch (Exception e) {
                 InfFarlands.LOGGER.error("F3L reflect err", e);
             }
-            InfFarlands.LOGGER.info("F3L pos={},{},{} sky={} block={} skyDirect={} vis={} queued={}",
-                    blockpos.getX(), blockpos.getY(), blockpos.getZ(), sky, block, skyDirect, vis, queued);
+            InfFarlands.LOGGER.info("F3L pos={},{},{} sky={} block={} skyDirect={} storageDirect={} vis={} queued={}",
+                    blockpos.getX(), blockpos.getY(), blockpos.getZ(), sky, block, skyDirect, storageDirect, vis,
+                    queued);
         } catch (Exception e) {
             InfFarlands.LOGGER.error("F3L err", e);
         }
