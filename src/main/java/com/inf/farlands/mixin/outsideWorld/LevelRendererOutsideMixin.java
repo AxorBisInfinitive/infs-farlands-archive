@@ -117,7 +117,13 @@ public abstract class LevelRendererOutsideMixin {
         float f5 = f4 + (float) d4;
         BufferBuilder bufferbuilder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
 
-        // ---- XZ 四面板（Y 顶点 = [minY, maxY] 相对相机，固定世界 Y 边界）----
+        // XZ 四面板竖直范围 = 视锥（±depthFar）∩ 世界 Y 边界：
+        // 玩家在 Y 中间时墙高 = 原版（1280 格，纹理密度正常）；靠近地板/天花板时
+        // 墙在边界截断（六面体闭合，不穿透）。V 保持原版 f4/f5 跨度（不拉伸）。
+        double yLo = Mth.clamp(camY - d4, minY, maxY);
+        double yHi = Mth.clamp(camY + d4, minY, maxY);
+
+        // ---- XZ 四面板（Y 顶点 = [yLo, yHi] 相对相机）----
         double d5 = Math.max((double) floorSafe(camZ - d0), worldborder.getMinZ());
         double d6 = Math.min((double) ceilSafe(camZ + d0), worldborder.getMaxZ());
         float f6 = (float) (floorSafe(d5) & 1) * 0.5F;
@@ -127,10 +133,10 @@ public abstract class LevelRendererOutsideMixin {
             for (double d7 = d5; d7 < d6; f7 += 0.5F) {
                 double d8 = Math.min(1.0, d6 - d7);
                 float f8 = (float) d8 * 0.5F;
-                bufferbuilder.addVertex((float) (worldborder.getMaxX() - camX), (float) (minY - camY), (float) (d7 - camZ)).setUv(f3 - f7, f3 + f5);
-                bufferbuilder.addVertex((float) (worldborder.getMaxX() - camX), (float) (minY - camY), (float) (d7 + d8 - camZ)).setUv(f3 - (f8 + f7), f3 + f5);
-                bufferbuilder.addVertex((float) (worldborder.getMaxX() - camX), (float) (maxY - camY), (float) (d7 + d8 - camZ)).setUv(f3 - (f8 + f7), f3 + f4);
-                bufferbuilder.addVertex((float) (worldborder.getMaxX() - camX), (float) (maxY - camY), (float) (d7 - camZ)).setUv(f3 - f7, f3 + f4);
+                bufferbuilder.addVertex((float) (worldborder.getMaxX() - camX), (float) (yLo - camY), (float) (d7 - camZ)).setUv(f3 - f7, f3 + f5);
+                bufferbuilder.addVertex((float) (worldborder.getMaxX() - camX), (float) (yLo - camY), (float) (d7 + d8 - camZ)).setUv(f3 - (f8 + f7), f3 + f5);
+                bufferbuilder.addVertex((float) (worldborder.getMaxX() - camX), (float) (yHi - camY), (float) (d7 + d8 - camZ)).setUv(f3 - (f8 + f7), f3 + f4);
+                bufferbuilder.addVertex((float) (worldborder.getMaxX() - camX), (float) (yHi - camY), (float) (d7 - camZ)).setUv(f3 - f7, f3 + f4);
                 d7++;
             }
         }
@@ -140,10 +146,10 @@ public abstract class LevelRendererOutsideMixin {
             for (double d9 = d5; d9 < d6; f9 += 0.5F) {
                 double d12 = Math.min(1.0, d6 - d9);
                 float f12 = (float) d12 * 0.5F;
-                bufferbuilder.addVertex((float) (worldborder.getMinX() - camX), (float) (minY - camY), (float) (d9 - camZ)).setUv(f3 + f9, f3 + f5);
-                bufferbuilder.addVertex((float) (worldborder.getMinX() - camX), (float) (minY - camY), (float) (d9 + d12 - camZ)).setUv(f3 + f12 + f9, f3 + f5);
-                bufferbuilder.addVertex((float) (worldborder.getMinX() - camX), (float) (maxY - camY), (float) (d9 + d12 - camZ)).setUv(f3 + f12 + f9, f3 + f4);
-                bufferbuilder.addVertex((float) (worldborder.getMinX() - camX), (float) (maxY - camY), (float) (d9 - camZ)).setUv(f3 + f9, f3 + f4);
+                bufferbuilder.addVertex((float) (worldborder.getMinX() - camX), (float) (yLo - camY), (float) (d9 - camZ)).setUv(f3 + f9, f3 + f5);
+                bufferbuilder.addVertex((float) (worldborder.getMinX() - camX), (float) (yLo - camY), (float) (d9 + d12 - camZ)).setUv(f3 + f12 + f9, f3 + f5);
+                bufferbuilder.addVertex((float) (worldborder.getMinX() - camX), (float) (yHi - camY), (float) (d9 + d12 - camZ)).setUv(f3 + f12 + f9, f3 + f4);
+                bufferbuilder.addVertex((float) (worldborder.getMinX() - camX), (float) (yHi - camY), (float) (d9 - camZ)).setUv(f3 + f9, f3 + f4);
                 d9++;
             }
         }
@@ -156,10 +162,10 @@ public abstract class LevelRendererOutsideMixin {
             for (double d10 = d5; d10 < d6; f10 += 0.5F) {
                 double d13 = Math.min(1.0, d6 - d10);
                 float f13 = (float) d13 * 0.5F;
-                bufferbuilder.addVertex((float) (d10 - camX), (float) (minY - camY), (float) (worldborder.getMaxZ() - camZ)).setUv(f3 + f10, f3 + f5);
-                bufferbuilder.addVertex((float) (d10 + d13 - camX), (float) (minY - camY), (float) (worldborder.getMaxZ() - camZ)).setUv(f3 + f13 + f10, f3 + f5);
-                bufferbuilder.addVertex((float) (d10 + d13 - camX), (float) (maxY - camY), (float) (worldborder.getMaxZ() - camZ)).setUv(f3 + f13 + f10, f3 + f4);
-                bufferbuilder.addVertex((float) (d10 - camX), (float) (maxY - camY), (float) (worldborder.getMaxZ() - camZ)).setUv(f3 + f10, f3 + f4);
+                bufferbuilder.addVertex((float) (d10 - camX), (float) (yLo - camY), (float) (worldborder.getMaxZ() - camZ)).setUv(f3 + f10, f3 + f5);
+                bufferbuilder.addVertex((float) (d10 + d13 - camX), (float) (yLo - camY), (float) (worldborder.getMaxZ() - camZ)).setUv(f3 + f13 + f10, f3 + f5);
+                bufferbuilder.addVertex((float) (d10 + d13 - camX), (float) (yHi - camY), (float) (worldborder.getMaxZ() - camZ)).setUv(f3 + f13 + f10, f3 + f4);
+                bufferbuilder.addVertex((float) (d10 - camX), (float) (yHi - camY), (float) (worldborder.getMaxZ() - camZ)).setUv(f3 + f10, f3 + f4);
                 d10++;
             }
         }
@@ -169,10 +175,10 @@ public abstract class LevelRendererOutsideMixin {
             for (double d11 = d5; d11 < d6; f11 += 0.5F) {
                 double d14 = Math.min(1.0, d6 - d11);
                 float f14 = (float) d14 * 0.5F;
-                bufferbuilder.addVertex((float) (d11 - camX), (float) (minY - camY), (float) (worldborder.getMinZ() - camZ)).setUv(f3 - f11, f3 + f5);
-                bufferbuilder.addVertex((float) (d11 + d14 - camX), (float) (minY - camY), (float) (worldborder.getMinZ() - camZ)).setUv(f3 - (f14 + f11), f3 + f5);
-                bufferbuilder.addVertex((float) (d11 + d14 - camX), (float) (maxY - camY), (float) (worldborder.getMinZ() - camZ)).setUv(f3 - (f14 + f11), f3 + f4);
-                bufferbuilder.addVertex((float) (d11 - camX), (float) (maxY - camY), (float) (worldborder.getMinZ() - camZ)).setUv(f3 - f11, f3 + f4);
+                bufferbuilder.addVertex((float) (d11 - camX), (float) (yLo - camY), (float) (worldborder.getMinZ() - camZ)).setUv(f3 - f11, f3 + f5);
+                bufferbuilder.addVertex((float) (d11 + d14 - camX), (float) (yLo - camY), (float) (worldborder.getMinZ() - camZ)).setUv(f3 - (f14 + f11), f3 + f5);
+                bufferbuilder.addVertex((float) (d11 + d14 - camX), (float) (yHi - camY), (float) (worldborder.getMinZ() - camZ)).setUv(f3 - (f14 + f11), f3 + f4);
+                bufferbuilder.addVertex((float) (d11 - camX), (float) (yHi - camY), (float) (worldborder.getMinZ() - camZ)).setUv(f3 - f11, f3 + f4);
                 d11++;
             }
         }
