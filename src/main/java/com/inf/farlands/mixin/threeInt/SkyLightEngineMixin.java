@@ -561,7 +561,9 @@ public abstract class SkyLightEngineMixin {
                         nKey,
                         blockState,
                         direction)) {
-                    dataLayer.set(rx, ry, rz, lightLoss);
+                    // A2 修复：写入走 setStoredLevel（copy-on-write + sectionsAffectedByLightUpdates
+                    // 标脏）——直写 dataLayer 绕过标脏 → visible 不更新 + 客户端收不到 sky 增量
+                    storageSetStoredLevel(nKey, lightLoss);
                     if (lightLoss > 1) {
                         callEnqueueInc(
                                 nKey,
@@ -621,7 +623,7 @@ public abstract class SkyLightEngineMixin {
                 long nKey = HashUtil.hashPos((long) nx, (long) ny, (long) nz);
                 HashUtil.putBlock(nKey, new IntBlockPos(nx, ny, nz));
                 if (data < entry) {
-                    dataLayer.set(rx, ry, rz, 0);
+                    storageSetStoredLevel(nKey, 0);
                     callEnqueueDec(
                             nKey,
                             LightEngine.QueueEntry.decreaseSkipOneDirection(data, direction.getOpposite()));
@@ -675,11 +677,13 @@ public abstract class SkyLightEngineMixin {
             for (int y = Math.min(coordIndexLarger, keyY); y >= coordIndex; y--) {
                 int ry = SectionPos.sectionRelative(y);
                 int level = dataLayer.get(rx, ry, rz);
-                if (callIsSourceLevel(level)) {
+                // A2 修复：条件对齐 vanilla（SkyLightEngine.java L95-99）——非源级停止、源级清 0；
+                // 原条件反了 → 旧 15 残留不清 + 非源级梯度被错误清 0
+                if (!callIsSourceLevel(level)) {
                     return;
                 }
-                dataLayer.set(rx, ry, rz, 0);
                 long pos = BlockPos.asLong(x, y, z);
+                storageSetStoredLevel(pos, 0);
                 callEnqueueDec(pos, y == minY - 1 ? REMOVE_TOP_SKY_SOURCE_ENTRY : REMOVE_SKY_SOURCE_ENTRY);
             }
         }
