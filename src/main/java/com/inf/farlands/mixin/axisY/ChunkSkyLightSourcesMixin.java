@@ -1,7 +1,10 @@
 package com.inf.farlands.mixin.axisY;
 
+import com.inf.farlands.InfFarlands;
+
 import net.minecraft.util.BitStorage;
 import net.minecraft.world.level.LevelHeightAccessor;
+import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.lighting.ChunkSkyLightSources;
 
@@ -42,6 +45,19 @@ public class ChunkSkyLightSourcesMixin {
     private int fixBits(int overflowedBits) {
         long span = (long)capturedLevel.getMaxBuildHeight() - (long)capturedLevel.getMinBuildHeight() + 2L;
         return 64 - Long.numberOfLeadingZeros(span - 1L);
+    }
+
+    /** 诊断（FILLFROM）：fillFrom 后的 heightmap 采样——露天列 getLowestSourceY 判成什么 */
+    @Inject(method = "fillFrom", at = @At("RETURN"))
+    private void diagFillFrom(ChunkAccess chunk, CallbackInfo ci) {
+        try {
+            ChunkSkyLightSources self = (ChunkSkyLightSources) (Object) this;
+            InfFarlands.LOGGER.info("FILLFROM highestIdx={} y00={} yFF={}",
+                    chunk.getHighestFilledSectionIndex(),
+                    self.getLowestSourceY(0, 0),
+                    self.getLowestSourceY(15, 15));
+        } catch (Exception ignored) {
+        }
     }
 
     @Overwrite

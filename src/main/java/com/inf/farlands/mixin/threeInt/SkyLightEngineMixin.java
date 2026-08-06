@@ -10,8 +10,10 @@ import net.minecraft.world.level.lighting.SkyLightSectionStorage;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 
 import com.inf.farlands.HashUtil;
+import com.inf.farlands.InfFarlands;
 import com.inf.farlands.IntBlockPos;
 
 import net.minecraft.world.level.block.state.BlockState;
@@ -316,6 +318,22 @@ public abstract class SkyLightEngineMixin {
      * 134M range is pure waste.  Capping the start rather than the end
      * prevents the loop body from running 134M times per chunk.
      */
+    /** 诊断（FILL）：fill 循环范围——i1 异常时 fill 0 次（露天 sky 0 候选 H2） */
+    @Unique
+    private static volatile long lastFillLog = 0;
+
+    @Unique
+    private void logFill(ChunkPos chunkPos, int rawL, int i1, int cappedL, int srcHigh) {
+        long now = System.currentTimeMillis();
+        long last = lastFillLog;
+        if (now - last < 1000) {
+            return;
+        }
+        lastFillLog = now;
+        InfFarlands.LOGGER.info("FILL chunk={},{} rawL={} i1={} cappedL={} srcHigh={}",
+                chunkPos.x, chunkPos.z, rawL, i1, cappedL, srcHigh);
+    }
+
     @Overwrite
     public void setLightEnabled(ChunkPos chunkPos, boolean lightEnabled) {
         storageSetLightEnabled(
@@ -329,6 +347,7 @@ public abstract class SkyLightEngineMixin {
             int j = SectionPos.blockToSectionCoord(i) + 1;
             int i1 = Math.max(storageGetBottomSectionY(), j);
             int cappedL = Math.min(rawL, i1 + 512 + 1);
+            this.logFill(chunkPos, rawL, i1, cappedL, sources.getHighestLowestSourceY());
             for (int j1 = cappedL - 1; j1 >= i1; j1--) {
                 long secKey = HashUtil.hashSection(chunkPos.x, j1, chunkPos.z);
                 DataLayer datalayer = getLayerFast(secKey);
@@ -708,6 +727,21 @@ public abstract class SkyLightEngineMixin {
         return chunk != null ? chunk.getSkyLightSources() : emptyChunkSources;
     }
 
+    /** 诊断（PSEC）：propagateLightSources 无层 section 跳过（层创建晚于传播，候选 H3） */
+    @Unique
+    private static volatile long lastPsecLog = 0;
+
+    @Unique
+    private void logPsec(ChunkPos chunkPos, int secY) {
+        long now = System.currentTimeMillis();
+        long last = lastPsecLog;
+        if (now - last < 1000) {
+            return;
+        }
+        lastPsecLog = now;
+        InfFarlands.LOGGER.info("PSEC chunk={},{} secY={} skipNull", chunkPos.x, chunkPos.z, secY);
+    }
+
     @Overwrite
     public void propagateLightSources(ChunkPos chunkPos) {
         long zeroNode = SectionPos.getZeroNode(chunkPos.x, chunkPos.z);
@@ -729,6 +763,7 @@ public abstract class SkyLightEngineMixin {
             long sec = HashUtil.hashSection(chunkPos.x, i, chunkPos.z);
             DataLayer dataLayer = callGetDLToWrite(sec);
             if (dataLayer == null) {
+                this.logPsec(chunkPos, i);
                 continue;
             }
 
