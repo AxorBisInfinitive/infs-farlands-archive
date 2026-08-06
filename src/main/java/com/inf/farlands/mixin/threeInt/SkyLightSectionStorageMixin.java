@@ -177,6 +177,10 @@ public abstract class SkyLightSectionStorageMixin {
 
     // ---------------- 诊断（CRDL）：createDataLayer 分支聚合计数，限频 1s ----------------
 
+    /** GLVPROBE 无条件打印限频（100ms） */
+    @Unique
+    private static volatile long lastGlvLog = 0;
+
     @Unique
     private static volatile long crdlZero = 0;
     @Unique
@@ -206,13 +210,13 @@ public abstract class SkyLightSectionStorageMixin {
 
     @Overwrite
     protected int getLightValue(long packedPos, boolean updateAll) {
-        // GLVPROBE：目标格无条件探测（零限频）——确认调用是否到达覆写入口
+        // GLVPROBE：无条件打印（限频 100ms）——显示每次调用的 probe 反查结果与存储状态
         IntBlockPos probe = IntBlockPos.getBlockPos(packedPos);
-        if (probe.x == com.inf.farlands.LightDiag.probeX
-                && probe.y == com.inf.farlands.LightDiag.probeY
-                && probe.z == com.inf.farlands.LightDiag.probeZ) {
+        long nowMs = System.currentTimeMillis();
+        if (nowMs - lastGlvLog > 100) {
+            lastGlvLog = nowMs;
             long psec = SectionPos.blockToSection(packedPos);
-            InfFarlands.LOGGER.info("GLVPROBE pos={},{},{} updateAll={} secY={} k={} curLow={} storing={}",
+            InfFarlands.LOGGER.info("GLVPROBE probe={},{},{} updateAll={} secY={} k={} curLow={} storing={}",
                     probe.x, probe.y, probe.z, updateAll, SectionPos.y(psec),
                     topSections(updateAll ? refUpdating() : refVisible())
                             .get(SectionPos.getZeroNode(psec)),
