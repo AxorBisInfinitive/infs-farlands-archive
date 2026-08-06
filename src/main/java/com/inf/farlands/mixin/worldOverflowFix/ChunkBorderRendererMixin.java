@@ -21,7 +21,7 @@ import org.spongepowered.asm.mixin.Unique;
  *   蓝 3.0：玩家 3x3x3 section 的 16 格线框网格（48 条贯穿线，48x48x48 范围）
  *   （跳过玩家 section 的 12 条棱——白层负责，避免同位置重叠 z-fighting 闪烁）
  *   红 4.0：玩家 section 所有面的 2 格刻度（2/6/10/14）
- *   黄 1.5：玩家 section + 前后左右上下 6 邻居（十字，7 个）每个面的 8 格刻度（仅 8 处）
+ *   黄 1.5：十字 7 section——中心 4 格步进（4/8/12），邻居 8 格步进（仅 8 处）
  *   白 5.5：玩家 section 的 12 条棱（立方体线框）
  * 粒度错开（蓝 16 / 红 2,6,10,14 / 黄 4,8,12）天然无重叠；
  * 共享面/共享边 = 同一平面同一位置，重复画视觉重合，无需去重标志。
@@ -139,15 +139,16 @@ public class ChunkBorderRendererMixin {
             drawFaceGrid(red, matrix4f, f2, fY0, f3, axis, true, 2, 1.0F, 0.0F, 0.0F);
         }
 
-        // ---- 黄层（1.5）：十字 7 section，每面 8 格步进（仅 8 处）----
+        // ---- 黄层（1.5）：十字 7 section——中心 4 格步进（4/8/12），邻居 8 格步进（仅 8 处）----
         VertexConsumer yellow = bufferSource.getBuffer(RenderType.debugLineStrip(1.5));
         for (int[] off : RED_OFFSETS) {
+            int step = (off[0] == 0 && off[1] == 0 && off[2] == 0) ? 4 : 8;
             float ox = f2 + off[0] * 16.0F;
             float oy = fY0 + off[1] * 16.0F;
             float oz = f3 + off[2] * 16.0F;
             for (int axis = 0; axis < 3; axis++) {
-                drawFaceGrid(yellow, matrix4f, ox, oy, oz, axis, false, 8, 1.0F, 1.0F, 0.0F);
-                drawFaceGrid(yellow, matrix4f, ox, oy, oz, axis, true, 8, 1.0F, 1.0F, 0.0F);
+                drawFaceGrid(yellow, matrix4f, ox, oy, oz, axis, false, step, 1.0F, 1.0F, 0.0F);
+                drawFaceGrid(yellow, matrix4f, ox, oy, oz, axis, true, step, 1.0F, 1.0F, 0.0F);
             }
         }
 
