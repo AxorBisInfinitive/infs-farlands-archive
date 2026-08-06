@@ -16,6 +16,8 @@
     "audioOverflowFix.SnifferSoundInstanceMixin",
     "audioOverflowFix.SoundEngineMixin",
 
+    "debugOverlay.DebugScreenOverlayMixin",
+
     "noise.NoiseBasedChunkGeneratorMixin",
     "noise.NoiseChunkMixin",
 
