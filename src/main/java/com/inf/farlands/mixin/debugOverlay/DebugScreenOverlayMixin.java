@@ -47,8 +47,10 @@ public abstract class DebugScreenOverlayMixin {
             BlockPos blockpos = this.minecraft.getCameraEntity().blockPosition();
             int sky = this.minecraft.level.getBrightness(LightLayer.SKY, blockpos);
             int block = this.minecraft.level.getBrightness(LightLayer.BLOCK, blockpos);
-            InfFarlands.LOGGER.info("F3L pos={},{},{} sky={} block={}",
-                    blockpos.getX(), blockpos.getY(), blockpos.getZ(), sky, block);
+            int skyDirect = this.minecraft.level.getLightEngine()
+                    .getLayerListener(LightLayer.SKY).getLightValue(blockpos);
+            InfFarlands.LOGGER.info("F3L pos={},{},{} sky={} block={} skyDirect={}",
+                    blockpos.getX(), blockpos.getY(), blockpos.getZ(), sky, block, skyDirect);
         } catch (Exception e) {
             InfFarlands.LOGGER.error("F3L err", e);
         }
