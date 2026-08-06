@@ -188,7 +188,8 @@ public class ChunkBorderRendererMixin {
             }
         }
 
-        // ---- 世界盒（绿，pi 线宽）：位置比例盒，边长 256，最后画 ----
+        // ---- 世界盒（RGB，pi 线宽）：位置比例盒，边长 256，最后画 ----
+        // 轴向着色：X 向棱红、Y 向棱绿、Z 向棱蓝（坐标轴语义）。
         // 8 顶点 = 盒中心 ± 128，盒中心 = cam − p×128（p = cam/MAX_BLOCK 归一化位置）
         // → 玩家在盒内位置 = 世界位置的比例映射，任何位置相对几何真实。
         // 顶点相对相机 = 128×(±1 − p)，只依赖 p（与 cam 无关），值域 [−256, 256] float 精确。
@@ -203,7 +204,7 @@ public class ChunkBorderRendererMixin {
                 float z = h * ((float) sz - (float) pZ);
                 float x1 = h * (-1.0F - (float) pX);
                 float x2 = h * (1.0F - (float) pX);
-                addLine(world, matrix4f, x1, y, z, x2, y, z, 0.0F, 1.0F, 0.0F);
+                addLine(world, matrix4f, x1, y, z, x2, y, z, 1.0F, 0.0F, 0.0F);
             }
         }
         for (int sx = -1; sx <= 1; sx += 2) {
@@ -221,7 +222,7 @@ public class ChunkBorderRendererMixin {
                 float y = h * ((float) sy - (float) pY);
                 float z1 = h * (-1.0F - (float) pZ);
                 float z2 = h * (1.0F - (float) pZ);
-                addLine(world, matrix4f, x, y, z1, x, y, z2, 0.0F, 1.0F, 0.0F);
+                addLine(world, matrix4f, x, y, z1, x, y, z2, 0.0F, 0.0F, 1.0F);
             }
         }
     }
