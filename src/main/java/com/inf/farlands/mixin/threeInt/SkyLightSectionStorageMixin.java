@@ -217,6 +217,10 @@ public abstract class SkyLightSectionStorageMixin {
             int skip = 0;
             while (dataLayer == null) {
                 if (++y >= k || y - startY > 512) {
+                    if (!updateAll) {
+                        IntBlockPos p = IntBlockPos.getBlockPos(packedPos);
+                        this.logSkyRead(p, 15, k, SectionPos.y(sec), skip, this.airAt(p), -1);
+                    }
                     return 15;
                 }
                 sec = SectionPos.offset(sec, Direction.UP);
@@ -234,6 +238,12 @@ public abstract class SkyLightSectionStorageMixin {
                 this.logSkyRead(pos, value, k, SectionPos.y(sec), skip, this.airAt(pos), dld);
             }
             return value;
+        }
+        // L160 分支：非读层路径（含 updateAll=true 的 0）——渲染读（updateAll=false）也记录
+        if (!updateAll) {
+            IntBlockPos p = IntBlockPos.getBlockPos(packedPos);
+            boolean lightOn = callLightOnInSection(sec);
+            this.logSkyRead(p, 15, k, SectionPos.y(sec), 0, this.airAt(p), lightOn ? 1 : 0);
         }
         return updateAll && !callLightOnInSection(sec) ? 0 : 15;
     }
