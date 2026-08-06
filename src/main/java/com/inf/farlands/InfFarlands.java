@@ -9,10 +9,14 @@ import it.unimi.dsi.fastutil.ints.IntArraySet;
 import it.unimi.dsi.fastutil.ints.IntIterator;
 import it.unimi.dsi.fastutil.ints.IntSet;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -24,6 +28,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
@@ -35,6 +40,7 @@ import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.entity.PersistentEntitySectionManager;
 import net.minecraft.world.level.lighting.LevelLightEngine;
 
 import net.neoforged.bus.api.IEventBus;
@@ -110,26 +116,41 @@ public class InfFarlands {
 
         // §4.2 管线：窗口变化检测 → difference → 入队 → 限量发送
         MinecraftServer server = event.getServer();
-        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            updatePlayerWindow(player);
+        List<ServerPlayer> players = server.getPlayerList().getPlayers();
+        boolean windowChanged = false;
+        Set<UUID> roster = new HashSet<>();
+        for (ServerPlayer player : players) {
+            roster.add(player.getUUID());
+            if (updatePlayerWindow(player)) {
+                windowChanged = true;
+            }
         }
-        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+        if (!roster.equals(lastPlayerRoster)) {
+            lastPlayerRoster = roster;
+            windowChanged = true;
+        }
+        // 方案 D：实体 section 窗口并集更新（先于补触发，刷新用新窗口）
+        EntitySectionWindow.update(players);
+        if (windowChanged) {
+            refreshEntitySectionStatus(server);
+        }
+        for (ServerPlayer player : players) {
             flushPendingSections(player);
         }
     }
 
-    /** 窗口变化检测 + difference：新窗口 34 个 sectionY 中不在旧窗口区间内的 = 新进入，入队。 */
-    private static void updatePlayerWindow(ServerPlayer player) {
+    /** 窗口变化检测 + difference：新窗口 34 个 sectionY 中不在旧窗口区间内的 = 新进入，入队。返回 true = 窗口变化（含首次记录）。 */
+    private static boolean updatePlayerWindow(ServerPlayer player) {
         ResourceKey<Level> dim = player.level().dimension();
         UUID id = player.getUUID();
         int centerY = Mth.floorDiv(player.getBlockY(), 16);
         PlayerWindowState state = windowStates.get(id);
         if (state == null || state.dimension != dim) {
             windowStates.put(id, new PlayerWindowState(centerY, dim));
-            return;
+            return true;
         }
         if (state.centerY == centerY) {
-            return;
+            return false;
         }
         int oldMin = state.centerY - WindowedChunk.WINDOW_HALF_BELOW;
         int oldMax = state.centerY + WindowedChunk.WINDOW_HALF_ABOVE;
@@ -146,6 +167,48 @@ public class InfFarlands {
                     .add(s));
         }
         state.centerY = centerY;
+        return true;
+    }
+
+    private static Set<UUID> lastPlayerRoster = new HashSet<>();
+
+    private static final Field F_ENTITY_MANAGER;
+    private static final Method M_UPDATE_CHUNK_STATUS;
+    private static final Method M_GET_CHUNKS;
+    static {
+        try {
+            F_ENTITY_MANAGER = ServerLevel.class.getDeclaredField("entityManager");
+            F_ENTITY_MANAGER.setAccessible(true);
+            M_UPDATE_CHUNK_STATUS = PersistentEntitySectionManager.class.getDeclaredMethod(
+                    "updateChunkStatus", ChunkPos.class, net.minecraft.server.level.FullChunkStatus.class);
+            M_UPDATE_CHUNK_STATUS.setAccessible(true);
+            M_GET_CHUNKS = net.minecraft.server.level.ChunkMap.class.getDeclaredMethod("getChunks");
+            M_GET_CHUNKS.setAccessible(true);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    /**
+     * 方案 D 补触发：窗口滑动/玩家 roster 变化 → 对所有 TICKING chunk 重新调
+     * updateChunkStatus（PersistentEntitySectionManagerMixin 内按新窗口过滤）——
+     * 滑出 section 的实体 stopTicking、滑入的 startTicking。
+     */
+    @SuppressWarnings("unchecked")
+    private static void refreshEntitySectionStatus(MinecraftServer server) {
+        for (ServerLevel level : server.getAllLevels()) {
+            try {
+                for (ChunkHolder holder : (Iterable<ChunkHolder>) M_GET_CHUNKS.invoke(level.getChunkSource().chunkMap)) {
+                    LevelChunk chunk = holder.getTickingChunk();
+                    if (chunk != null) {
+                        M_UPDATE_CHUNK_STATUS.invoke(
+                                F_ENTITY_MANAGER.get(level), chunk.getPos(), chunk.getFullStatus());
+                    }
+                }
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        }
     }
 
     /** 限量发送：按距离排序出队，累计 ≤ Config.sectionSendBytesPerTick，打包为一个 §5 section 包。 */
