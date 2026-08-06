@@ -98,37 +98,48 @@ public class ChunkBorderRendererMixin {
         float fY0 = (float) ((double) secY * 16.0 - camY);
         Matrix4f matrix4f = poseStack.last().pose();
 
-        // ---- 蓝层（3.0）：3x3x3 section 线框网格，48 条贯穿线 ----
-        // 跳过玩家 section 的 12 条棱（白层 5.5 负责）——同位置重叠会 z-fighting 闪烁
+        // ---- 蓝层（3.0）：3x3x3 section 线框，每段 16 格（132 段）----
+        // 只跳过中央 section 的 12 条棱段（白层 5.5 负责）——同位置重叠会 z-fighting 闪烁。
+        // 贯穿线按段拆分：格点 (dy,dz) 的 X 向线属于 3 个 section（sx ∈ {-1,0,1}），
+        // 跳过整条会误删邻居 section 的同格点棱（缺 8/12 的 bug），只跳过 sx==0 段。
         VertexConsumer blue = bufferSource.getBuffer(RenderType.debugLineStrip(3.0));
         for (int dy = -1; dy <= 2; dy++) {
-            float y = fY0 + dy * 16.0F;
             for (int dz = -1; dz <= 2; dz++) {
-                if (dy >= 0 && dy <= 1 && dz >= 0 && dz <= 1) {
-                    continue;
+                for (int sx = -1; sx <= 1; sx++) {
+                    if (sx == 0 && dy >= 0 && dy <= 1 && dz >= 0 && dz <= 1) {
+                        continue;
+                    }
+                    float y = fY0 + dy * 16.0F;
+                    float z = f3 + dz * 16.0F;
+                    float x1 = f2 + sx * 16.0F;
+                    addLine(blue, matrix4f, x1, y, z, x1 + 16.0F, y, z, 0.0F, 0.0F, 1.0F);
                 }
-                float z = f3 + dz * 16.0F;
-                addLine(blue, matrix4f, f2 - 16.0F, y, z, f2 + 32.0F, y, z, 0.0F, 0.0F, 1.0F);
             }
         }
         for (int dx = -1; dx <= 2; dx++) {
-            float x = f2 + dx * 16.0F;
             for (int dz = -1; dz <= 2; dz++) {
-                if (dx >= 0 && dx <= 1 && dz >= 0 && dz <= 1) {
-                    continue;
+                for (int sy = -1; sy <= 1; sy++) {
+                    if (sy == 0 && dx >= 0 && dx <= 1 && dz >= 0 && dz <= 1) {
+                        continue;
+                    }
+                    float x = f2 + dx * 16.0F;
+                    float z = f3 + dz * 16.0F;
+                    float y1 = fY0 + sy * 16.0F;
+                    addLine(blue, matrix4f, x, y1, z, x, y1 + 16.0F, z, 0.0F, 0.0F, 1.0F);
                 }
-                float z = f3 + dz * 16.0F;
-                addLine(blue, matrix4f, x, fY0 - 16.0F, z, x, fY0 + 32.0F, z, 0.0F, 0.0F, 1.0F);
             }
         }
         for (int dx = -1; dx <= 2; dx++) {
-            float x = f2 + dx * 16.0F;
             for (int dy = -1; dy <= 2; dy++) {
-                if (dx >= 0 && dx <= 1 && dy >= 0 && dy <= 1) {
-                    continue;
+                for (int sz = -1; sz <= 1; sz++) {
+                    if (sz == 0 && dx >= 0 && dx <= 1 && dy >= 0 && dy <= 1) {
+                        continue;
+                    }
+                    float x = f2 + dx * 16.0F;
+                    float y = fY0 + dy * 16.0F;
+                    float z1 = f3 + sz * 16.0F;
+                    addLine(blue, matrix4f, x, y, z1, x, y, z1 + 16.0F, 0.0F, 0.0F, 1.0F);
                 }
-                float y = fY0 + dy * 16.0F;
-                addLine(blue, matrix4f, x, y, f3 - 16.0F, x, y, f3 + 32.0F, 0.0F, 0.0F, 1.0F);
             }
         }
 
