@@ -13,6 +13,7 @@ import com.inf.farlands.IntBlockPos;
 import com.inf.farlands.IntSectionPos;
 
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongSet;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Map;
@@ -24,6 +25,7 @@ public abstract class SkyLightSectionStorageMixin {
     private static final Field F_UPDATING;
     private static final Field F_VISIBLE;
     private static final Field F_QUEUED;
+    private static final Field F_COLUMNS_WITH_SOURCES;
     private static final Method M_GET_DATA_LAYER;
     private static final Method M_LIGHT_ON_IN_SECTION;
     private static final Method M_STORING;
@@ -45,6 +47,8 @@ public abstract class SkyLightSectionStorageMixin {
             F_VISIBLE.setAccessible(true);
             F_QUEUED = lls.getDeclaredField("queuedSections");
             F_QUEUED.setAccessible(true);
+            F_COLUMNS_WITH_SOURCES = LayerLightSectionStorage.class.getDeclaredField("columnsWithSources");
+            F_COLUMNS_WITH_SOURCES.setAccessible(true);
             M_GET_DATA_LAYER = lls.getDeclaredMethod("getDataLayer", DataLayerStorageMap.class, Long.TYPE);
             M_GET_DATA_LAYER.setAccessible(true);
             M_LIGHT_ON_IN_SECTION = lls.getDeclaredMethod("lightOnInSection", Long.TYPE);
@@ -103,6 +107,11 @@ public abstract class SkyLightSectionStorageMixin {
 
     private DataLayer callGetDLBool(long s, boolean b) {
         try { return (DataLayer) M_GET_DL_BOOL.invoke(this, s, b); } catch (Exception e) { throw new RuntimeException(e); }
+    }
+
+    /** 列启用集合（vanilla 语义，LayerLightSectionStorage L196-199 lightOnInSection 的直接数据源） */
+    private LongSet columnsWithSources() {
+        try { return (LongSet) F_COLUMNS_WITH_SOURCES.get(this); } catch (Exception e) { throw new RuntimeException(e); }
     }
 
     @Overwrite
@@ -191,7 +200,11 @@ public abstract class SkyLightSectionStorageMixin {
             }
             return repeatFirstLayer(resDataLayer);
         }
-        return callLightOnInSection(sectionPos) ? new DataLayer(15) : new DataLayer(15);
+        // 列未启用（vanilla 语义）：0 层——服务端 PRE_UPDATE 建层后由 setLightEnabled
+        // 的 fill 循环填顶部 15，propagateLightSources 写遮挡面上 15，传播从 0 起梯度展开；
+        // 若沿用两分支 15，传播判断 lightLevel <= data+1 全部跳过 → 天空光全 15。
+        return this.columnsWithSources().contains(SectionPos.getZeroNode(sectionPos))
+                ? new DataLayer(15) : new DataLayer();
     }
 
     private static DataLayer repeatFirstLayer(DataLayer DataLayer) {
