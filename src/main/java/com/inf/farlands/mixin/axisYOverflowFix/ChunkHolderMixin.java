@@ -20,8 +20,11 @@ import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
 import net.minecraft.network.protocol.game.ClientboundLightUpdatePacket;
 import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.lighting.LevelLightEngine;
@@ -85,6 +88,24 @@ public class ChunkHolderMixin {
         }
     }
 
+    /**
+     * 诊断（LIGHTPKT）：光照包发送内容采样——与 ClientboundLightUpdatePacketData.prepareSectionData
+     * 同一表达式（getLayerListener(layer).getDataLayerData(SectionPos.of(chunkPos, minLightSection+i)）），
+     * 采样值 = 包内实际数据。sample 编码：-1 = 无数据层，-2 = 空层，≥0 = (0,0,0) 格值。
+     */
+    @Unique
+    private void logLightPkt(ChunkPos cpos, LevelLightEngine le, BitSet blockMask) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = blockMask.nextSetBit(0); i >= 0; i = blockMask.nextSetBit(i + 1)) {
+            SectionPos spos = SectionPos.of(cpos, le.getMinLightSection() + i);
+            DataLayer dl = le.getLayerListener(LightLayer.BLOCK).getDataLayerData(spos);
+            int sample = dl == null ? -1 : (dl.isEmpty() ? -2 : (dl.get(0, 0, 0) & 0xFF));
+            sb.append(i).append('=').append(sample).append(' ');
+        }
+        InfFarlands.LOGGER.info("LIGHTPKT chunk={},{} blockSecs={} samples[{}]",
+                cpos.x, cpos.z, blockMask.cardinality(), sb);
+    }
+
     @Overwrite
     public void broadcastChanges(LevelChunk chunk) {
         if (this.hasChangedSections || !this.skyChangedLightSectionFilter.isEmpty() || !this.blockChangedLightSectionFilter.isEmpty()) {
@@ -92,6 +113,7 @@ public class ChunkHolderMixin {
             if (!this.skyChangedLightSectionFilter.isEmpty() || !this.blockChangedLightSectionFilter.isEmpty()) {
                 List<ServerPlayer> list = this.playerProvider.getPlayers(chunk.getPos(), true);
                 if (!list.isEmpty()) {
+                    this.logLightPkt(chunk.getPos(), this.lightEngine, this.blockChangedLightSectionFilter);
                     this.broadcast(list, new ClientboundLightUpdatePacket(
                             chunk.getPos(), this.lightEngine,
                             this.skyChangedLightSectionFilter, this.blockChangedLightSectionFilter));

@@ -1,6 +1,7 @@
 package com.inf.farlands.mixin.threeInt;
 
 import com.inf.farlands.InfFarlands;
+import com.inf.farlands.IntBlockPos;
 
 import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
 import it.unimi.dsi.fastutil.longs.LongIterator;
@@ -213,6 +214,19 @@ public abstract class LightEngineMixin {
         return i;
     }
 
+    /** 诊断（PINC）：emission 写入事件（EMIT）/ 传播断链事件（SKIP，l != i1 不 propagate） */
+    @Unique
+    private void logPinc(String tag, long packedPos, int l, int i1) {
+        IntBlockPos p = IntBlockPos.getBlockPos(packedPos);
+        String layerName = "?";
+        try {
+            layerName = ((LightLayer) F_LAYER.get(refStorage())).name();
+        } catch (Exception ignored) {
+        }
+        InfFarlands.LOGGER.info("PINC {} layer={} pos={},{},{} l={} i1={}",
+                tag, layerName, p.x, p.y, p.z, l, i1);
+    }
+
     /** vanilla 逻辑逐行复制（LightEngine.java L164-182）+ 每秒状态打印（死循环时仍输出） */
     @Overwrite
     private int propagateIncreases() {
@@ -223,12 +237,16 @@ public abstract class LightEngineMixin {
             long k = this.increaseQueue.dequeueLong();
             int l = this.storageGetStoredLevel(j);
             int i1 = LightEngine.QueueEntry.getFromLevel(k);
-            if (LightEngine.QueueEntry.isIncreaseFromEmission(k) && l < i1) {
+            boolean emission = LightEngine.QueueEntry.isIncreaseFromEmission(k);
+            if (emission && l < i1) {
                 this.storageSetStoredLevel(j, i1);
                 l = i1;
+                this.logPinc("EMIT", j, l, i1);
             }
             if (l == i1) {
                 this.propagateIncrease(j, k, l);
+            } else {
+                this.logPinc("SKIP", j, l, i1);
             }
         }
         return i;

@@ -1,5 +1,6 @@
 package com.inf.farlands.mixin.axisY;
 
+import com.inf.farlands.InfFarlands;
 import com.inf.farlands.WindowedChunk;
 
 import java.util.Map;
@@ -128,6 +129,8 @@ public abstract class ClientPacketListenerMixin {
     @SuppressWarnings("null")
     @Overwrite
     private void enableChunkLight(LevelChunk chunk, int x, int z) {
+        InfFarlands.LOGGER.info("ECL chunk={},{} sections={}", chunk.getPos().x, chunk.getPos().z,
+                ((WindowedChunk) chunk).windowedAllSections().size());
         LevelLightEngine lightEngine = this.level.getChunkSource().getLightEngine();
         ChunkPos chunkPos = chunk.getPos();
         for (Map.Entry<Integer, LevelChunkSection> e : ((WindowedChunk) chunk).windowedAllSections().entrySet()) {

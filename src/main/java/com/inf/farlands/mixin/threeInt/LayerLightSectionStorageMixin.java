@@ -1,6 +1,7 @@
 package com.inf.farlands.mixin.threeInt;
 
 import com.inf.farlands.HashUtil;
+import com.inf.farlands.InfFarlands;
 import com.inf.farlands.IntBlockPos;
 import com.inf.farlands.IntSectionPos;
 
@@ -16,6 +17,7 @@ import net.minecraft.world.level.lighting.LayerLightSectionStorage;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 
 @Mixin(LayerLightSectionStorage.class)
 public abstract class LayerLightSectionStorageMixin {
@@ -78,6 +80,23 @@ public abstract class LayerLightSectionStorageMixin {
     @SuppressWarnings("rawtypes")
     private net.minecraft.world.level.lighting.DataLayerStorageMap updatingSectionData;
 
+    /** 诊断（WROTE）：光照写入事件（level > 0；NULL = getDataLayerToWrite 无层跳写） */
+    @Unique
+    private static volatile long lastLightWrite = 0;
+
+    @Unique
+    private void logWrote(String tag, IntBlockPos pos, int level) {
+        long now = System.currentTimeMillis();
+        long last = lastLightWrite;
+        if (now - last < 200) {
+            return;
+        }
+        lastLightWrite = now;
+        String layerName = (Object) this instanceof net.minecraft.world.level.lighting.SkyLightSectionStorage ? "SKY" : "BLOCK";
+        InfFarlands.LOGGER.info("WROTE {} layer={} pos={},{},{} level={}",
+                tag, layerName, pos.x, pos.y, pos.z, level);
+    }
+
     @Overwrite
     protected void setStoredLevel(long levelPos, int lightLevel) {
         IntBlockPos pos = IntBlockPos.getBlockPos(levelPos);
@@ -87,11 +106,15 @@ public abstract class LayerLightSectionStorageMixin {
             // #1 修复：updating 无条目 = side-channel miss 的垃圾 secKey（位解码无法还原哈希坐标）
             // → 跳过写入，不创建条目（无 state 的条目永不被清理链清除 → 无限泄漏 → swap copy OOM）
             HashUtil.diagSetStoredLevelCreate++;
+            this.logWrote("NULL", pos, lightLevel);
             return;
         }
         dl.set(SectionPos.sectionRelative(pos.x), SectionPos.sectionRelative(pos.y), SectionPos.sectionRelative(pos.z),
                 lightLevel);
         SectionPos.aroundAndAtBlockPos(levelPos, this.sectionsAffectedByLightUpdates::add);
+        if (lightLevel > 0) {
+            this.logWrote("OK", pos, lightLevel);
+        }
     }
 
     @Shadow
