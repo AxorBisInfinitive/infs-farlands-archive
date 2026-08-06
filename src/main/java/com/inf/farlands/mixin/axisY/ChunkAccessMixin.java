@@ -309,9 +309,9 @@ public abstract class ChunkAccessMixin implements WindowedChunk {
                                 .registryOrThrow(Registries.BIOME)
                                 .getHolderOrThrow(Biomes.PLAINS);
             }
-            // T1 诊断（冻结追踪）：getNoiseBiome 耗时（超 100ms 才打）
+            // T1 诊断（冻结追踪）：getNoiseBiome 耗时（超 5ms 才打）
             long t = System.nanoTime() - t0;
-            if (t > 100_000_000L) {
+            if (t > 5_000_000L) {
                 InfFarlands.LOGGER.info("T1 getNoiseBiome x={} y={} z={} t={}ms",
                         x, y, z, t / 1_000_000L);
             }

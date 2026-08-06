@@ -54,7 +54,7 @@ public class LevelMixin {
         }
     }
 
-    // T2 诊断（冻结追踪）：getHeight 耗时（超 100ms 才打）——renderSnowAndRain
+    // T2 诊断（冻结追踪）：getHeight 耗时（超 5ms 才打）——renderSnowAndRain
     // 441 次迭代中 getHeight 链（hasChunk 恒 true → primeHeightmaps 懒初始化）的慢路径定位。
     @Unique
     private long diagGetHeightStart;
@@ -69,7 +69,7 @@ public class LevelMixin {
     private void diagGetHeightReturn(Heightmap.Types type, int x, int z,
             CallbackInfoReturnable<Integer> cir) {
         long t = System.nanoTime() - this.diagGetHeightStart;
-        if (t > 100_000_000L) {
+        if (t > 5_000_000L) {
             InfFarlands.LOGGER.info("T2 getHeight x={} z={} t={}ms", x, z, t / 1_000_000L);
         }
     }

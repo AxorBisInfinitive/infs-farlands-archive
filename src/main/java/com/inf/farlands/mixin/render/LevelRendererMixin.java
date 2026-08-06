@@ -2,12 +2,14 @@ package com.inf.farlands.mixin.render;
 
 import com.inf.farlands.InfFarlands;
 import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockAndTintGetter;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
@@ -34,9 +36,30 @@ public class LevelRendererMixin {
     private static void diagGetLightColorReturn(BlockAndTintGetter level, BlockPos pos,
             CallbackInfoReturnable<Integer> cir) {
         long t = System.nanoTime() - diagGetLightColorStart;
-        if (t > 100_000_000L) {
+        if (t > 5_000_000L) {
             InfFarlands.LOGGER.info("T3 getLightColor x={} y={} z={} t={}ms",
                     pos.getX(), pos.getY(), pos.getZ(), t / 1_000_000L);
+        }
+    }
+
+    // T4 诊断（冻结追踪）：renderSnowAndRain 整体耗时（超 500ms 才打）——
+    // 确认每帧 441 次迭代的累积耗时；配合 T1/T2/T3 细分定位慢调用。
+    @Unique
+    private long diagSnowRainStart;
+
+    @Inject(method = "renderSnowAndRain(Lnet/minecraft/client/renderer/LightTexture;FDDD)V", at = @At("HEAD"))
+    private void diagSnowRainHead(LightTexture lightTexture, float partialTick,
+            double camX, double camY, double camZ, CallbackInfo ci) {
+        this.diagSnowRainStart = System.nanoTime();
+    }
+
+    @Inject(method = "renderSnowAndRain(Lnet/minecraft/client/renderer/LightTexture;FDDD)V", at = @At("RETURN"))
+    private void diagSnowRainReturn(LightTexture lightTexture, float partialTick,
+            double camX, double camY, double camZ, CallbackInfo ci) {
+        long t = System.nanoTime() - this.diagSnowRainStart;
+        if (t > 500_000_000L) {
+            InfFarlands.LOGGER.info("T4 renderSnowAndRain camX={} camY={} camZ={} t={}ms",
+                    camX, camY, camZ, t / 1_000_000L);
         }
     }
 }
