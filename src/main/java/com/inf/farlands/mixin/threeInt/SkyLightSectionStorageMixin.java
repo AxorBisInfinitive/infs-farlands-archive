@@ -177,6 +177,20 @@ public abstract class SkyLightSectionStorageMixin {
 
     // ---------------- 诊断（CRDL）：createDataLayer 分支聚合计数，限频 1s ----------------
 
+    /** GLVPROBE 动态目标（F3L 每次刷新更新为玩家格；MIN_VALUE = 关闭） */
+    @Unique
+    private static volatile int glvProbeX = Integer.MIN_VALUE;
+    @Unique
+    private static volatile int glvProbeY = Integer.MIN_VALUE;
+    @Unique
+    private static volatile int glvProbeZ = Integer.MIN_VALUE;
+
+    public static void setGlvProbe(int x, int y, int z) {
+        glvProbeX = x;
+        glvProbeY = y;
+        glvProbeZ = z;
+    }
+
     @Unique
     private static volatile long crdlZero = 0;
     @Unique
@@ -208,10 +222,10 @@ public abstract class SkyLightSectionStorageMixin {
     protected int getLightValue(long packedPos, boolean updateAll) {
         // GLVPROBE：目标格无条件探测（零限频）——确认调用是否到达覆写入口
         IntBlockPos probe = IntBlockPos.getBlockPos(packedPos);
-        if (probe.x == 743 && probe.y == 76 && probe.z == -17) {
+        if (probe.x == glvProbeX && probe.y == glvProbeY && probe.z == glvProbeZ) {
             long psec = SectionPos.blockToSection(packedPos);
-            InfFarlands.LOGGER.info("GLVPROBE pos=743,76,-17 updateAll={} secY={} k={} curLow={} storing={}",
-                    updateAll, SectionPos.y(psec),
+            InfFarlands.LOGGER.info("GLVPROBE pos={},{},{} updateAll={} secY={} k={} curLow={} storing={}",
+                    probe.x, probe.y, probe.z, updateAll, SectionPos.y(psec),
                     topSections(updateAll ? refUpdating() : refVisible())
                             .get(SectionPos.getZeroNode(psec)),
                     currentLowestY(updateAll ? refUpdating() : refVisible()),
@@ -242,10 +256,11 @@ public abstract class SkyLightSectionStorageMixin {
             IntBlockPos pos = IntBlockPos.getBlockPos(packedPos);
             int value = dataLayer.get(SectionPos.sectionRelative(pos.x), SectionPos.sectionRelative(pos.y),
                     SectionPos.sectionRelative(pos.z));
-            if (probe.x == 743 && probe.y == 76 && probe.z == -17) {
-                InfFarlands.LOGGER.info("GLVPROBE2 pos=743,76,-17 value={} rx={} ry={} rz={} secY={} skip={}",
-                        value, SectionPos.sectionRelative(pos.x), SectionPos.sectionRelative(pos.y),
-                        SectionPos.sectionRelative(pos.z), SectionPos.y(sec), skip);
+            if (probe.x == glvProbeX && probe.y == glvProbeY && probe.z == glvProbeZ) {
+                InfFarlands.LOGGER.info("GLVPROBE2 pos={},{},{} value={} rx={} ry={} rz={} secY={} skip={}",
+                        probe.x, probe.y, probe.z, value, SectionPos.sectionRelative(pos.x),
+                        SectionPos.sectionRelative(pos.y), SectionPos.sectionRelative(pos.z),
+                        SectionPos.y(sec), skip);
             }
             if (!updateAll) {
                 // SLV 全量：所有渲染读都记录——dld = getDataLayerData（queued 优先）同格值，
