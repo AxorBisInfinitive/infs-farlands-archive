@@ -82,6 +82,7 @@
     "worldOverflowFix.ChunkBorderRendererMixin",
     "worldOverflowFix.ClientChunkCacheMixin",
     "worldOverflowFix.ClientPacketListenerMixin",
+    "worldOverflowFix.DebugRendererMixin",
     "worldOverflowFix.FallingBlockMixin",
     "worldOverflowFix.GoalUtilsMixin",
     "worldOverflowFix.GroundPathNavigationCreatePathMixin",

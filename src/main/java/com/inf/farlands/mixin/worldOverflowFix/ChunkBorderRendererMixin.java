@@ -1,6 +1,7 @@
 package com.inf.farlands.mixin.worldOverflowFix;
 
 import com.inf.farlands.Constants;
+import com.inf.farlands.WorldBoxRenderer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
@@ -31,7 +32,7 @@ import org.spongepowered.asm.mixin.Unique;
  * （首尾重合 = GL_LINE_STRIP 退化线段断线，必须）。
  */
 @Mixin(ChunkBorderRenderer.class)
-public class ChunkBorderRendererMixin {
+public class ChunkBorderRendererMixin implements WorldBoxRenderer {
 
     @Shadow
     @Final
@@ -198,13 +199,20 @@ public class ChunkBorderRendererMixin {
                 addLine(white, matrix4f, x, y, f3, x, y, f3 + 16.0F, 1.0F, 1.0F, 1.0F);
             }
         }
+    }
 
-        // ---- 世界盒（RGB 渐变，pi 线宽）：位置比例盒，边长 256，最后画 ----
-        // 顶点颜色 = 世界方向（R=(sx+1)/2, G=(sy+1)/2, B=(sz+1)/2）→ RGB 立方体，
-        // 棱上两端颜色插值渐变；颜色贴世界坐标（玩家移动不变色）。
-        // 8 顶点 = 盒中心 ± 128，盒中心 = cam − p×128（p = cam/MAX_BLOCK 归一化位置）
-        // → 玩家在盒内位置 = 世界位置的比例映射，任何位置相对几何真实。
-        // 顶点相对相机 = 128×(±1 − p)，只依赖 p（与 cam 无关），值域 [−256, 256] float 精确。
+    /**
+     * 世界盒（RGB 渐变，pi 线宽）：位置比例盒，边长 256。
+     * 独立于区块线渲染（DebugRenderer 三态：state 1 只画世界盒、state 2 全画）。
+     * 顶点颜色 = 世界方向（R=(sx+1)/2, G=(sy+1)/2, B=(sz+1)/2）→ RGB 立方体，
+     * 棱上两端颜色插值渐变；颜色贴世界坐标（玩家移动不变色）。
+     * 8 顶点 = 盒中心 ± 128，盒中心 = cam − p×128（p = cam/MAX_BLOCK 归一化位置）
+     * → 玩家在盒内位置 = 世界位置的比例映射，任何位置相对几何真实。
+     * 顶点相对相机 = 128×(±1 − p)，只依赖 p（与 cam 无关），值域 [−256, 256] float 精确。
+     */
+    @Override
+    public void renderWorldBox(PoseStack poseStack, MultiBufferSource bufferSource, double camX, double camY, double camZ) {
+        Matrix4f matrix4f = poseStack.last().pose();
         VertexConsumer world = bufferSource.getBuffer(RenderType.debugLineStrip(3.1415926));
         double pX = Mth.clamp(camX / Constants.MAX_BLOCK, -1.0, 1.0);
         double pY = Mth.clamp(camY / Constants.MAX_BLOCK, -1.0, 1.0);
