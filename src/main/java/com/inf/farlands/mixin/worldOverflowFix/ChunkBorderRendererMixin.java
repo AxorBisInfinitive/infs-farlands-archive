@@ -213,7 +213,7 @@ public class ChunkBorderRendererMixin implements WorldBoxRenderer {
     @Override
     public void renderWorldBox(PoseStack poseStack, MultiBufferSource bufferSource, double camX, double camY, double camZ) {
         Matrix4f matrix4f = poseStack.last().pose();
-        VertexConsumer world = bufferSource.getBuffer(RenderType.debugLineStrip(3.1415926));
+        VertexConsumer world = bufferSource.getBuffer(RenderType.debugLineStrip(2.7182818 + 3.1415926));
         double pX = Mth.clamp(camX / Constants.MAX_BLOCK, -1.0, 1.0);
         double pY = Mth.clamp(camY / Constants.MAX_BLOCK, -1.0, 1.0);
         double pZ = Mth.clamp(camZ / Constants.MAX_BLOCK, -1.0, 1.0);
