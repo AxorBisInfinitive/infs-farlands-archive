@@ -208,9 +208,9 @@ public abstract class SkyLightSectionStorageMixin {
     protected int getLightValue(long packedPos, boolean updateAll) {
         // GLVPROBE：目标格无条件探测（零限频）——确认调用是否到达覆写入口
         IntBlockPos probe = IntBlockPos.getBlockPos(packedPos);
-        if (probe.x == 673 && probe.y == 76 && probe.z == -17) {
+        if (probe.x == 743 && probe.y == 76 && probe.z == -17) {
             long psec = SectionPos.blockToSection(packedPos);
-            InfFarlands.LOGGER.info("GLVPROBE pos=673,76,-17 updateAll={} secY={} k={} curLow={} storing={}",
+            InfFarlands.LOGGER.info("GLVPROBE pos=743,76,-17 updateAll={} secY={} k={} curLow={} storing={}",
                     updateAll, SectionPos.y(psec),
                     topSections(updateAll ? refUpdating() : refVisible())
                             .get(SectionPos.getZeroNode(psec)),
@@ -242,6 +242,11 @@ public abstract class SkyLightSectionStorageMixin {
             IntBlockPos pos = IntBlockPos.getBlockPos(packedPos);
             int value = dataLayer.get(SectionPos.sectionRelative(pos.x), SectionPos.sectionRelative(pos.y),
                     SectionPos.sectionRelative(pos.z));
+            if (probe.x == 743 && probe.y == 76 && probe.z == -17) {
+                InfFarlands.LOGGER.info("GLVPROBE2 pos=743,76,-17 value={} rx={} ry={} rz={} secY={} skip={}",
+                        value, SectionPos.sectionRelative(pos.x), SectionPos.sectionRelative(pos.y),
+                        SectionPos.sectionRelative(pos.z), SectionPos.y(sec), skip);
+            }
             if (!updateAll) {
                 // SLV 全量：所有渲染读都记录——dld = getDataLayerData（queued 优先）同格值，
                 // 与 value（visible）对照——分歧 = queued 未换入 visible
