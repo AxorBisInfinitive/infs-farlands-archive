@@ -1,7 +1,6 @@
 {
   "required": true,
   "package": "com.inf.farlands.mixin",
-  "plugin": "com.inf.farlands.mixin.InfFarlandsMixinConfigPlugin",
   "compatibilityLevel": "JAVA_21",
   "refmap": "inf_farlands.refmap.json",
   "mixins": [

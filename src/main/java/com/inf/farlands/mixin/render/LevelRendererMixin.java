@@ -40,8 +40,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  *
  * 原版玩家坐标 ±3000 万不会触及该边界——本 mod 的 ±2.14B 坐标暴露了 vanilla
  * 边界 bug。
+ *
+ * priority = 5000（后应用）：sodium 的 features.options.weather.LevelRendererMixin
+ * （priority 1000）在 renderSnowAndRain 内 @Redirect useFancyGraphics（天气质量
+ * 选项）——@Overwrite 的方法带 merged 标记，若我们先应用则 sodium 注入器拒绝
+ * 注入 → sodium 应用失败 → 启动 CTD。priority 更大让我们后应用：sodium 先注入
+ * 成功（vanilla 方法体），我们再 @Overwrite 覆盖（sodium 天气选项失效，功能
+ * 损失可接受；#24/#25 修复完整保留）。
  */
-@Mixin(LevelRenderer.class)
+@Mixin(value = LevelRenderer.class, priority = 5000)
 public class LevelRendererMixin {
 
     @Shadow
