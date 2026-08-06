@@ -22,6 +22,7 @@ import net.minecraft.world.level.lighting.LayerLightSectionStorage;
 import net.minecraft.world.level.lighting.SkyLightSectionStorage;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 
 @Mixin(SkyLightSectionStorage.class)
@@ -118,6 +119,11 @@ public abstract class SkyLightSectionStorageMixin {
         try { return (DataLayer) M_GET_DL_BOOL.invoke(this, s, b); } catch (Exception e) { throw new RuntimeException(e); }
     }
 
+    @Shadow
+    public DataLayer getDataLayerData(long sectionPos) {
+        return null;
+    }
+
     /** 列启用集合（vanilla 语义，LayerLightSectionStorage L196-199 lightOnInSection 的直接数据源） */
     private LongSet columnsWithSources() {
         try { return (LongSet) F_COLUMNS_WITH_SOURCES.get(this); } catch (Exception e) { throw new RuntimeException(e); }
@@ -140,21 +146,21 @@ public abstract class SkyLightSectionStorageMixin {
         }
     }
 
-    /** 诊断（SLV）：客户端 sky 渲染读值——value < 14 才打（暗值），限频 500ms */
+    /** 诊断（SLV）：客户端 sky 渲染读值——所有渲染读都打（限频 100ms），dld = getDataLayerData（queued 优先）同格值 */
     @Unique
     private static volatile long lastSkyRead = 0;
 
     @Unique
-    private void logSkyRead(IntBlockPos bp, int value, int topY, int readSecY, int skip, Boolean air) {
+    private void logSkyRead(IntBlockPos bp, int value, int topY, int readSecY, int skip, Boolean air, int dld) {
         long now = System.currentTimeMillis();
         long last = lastSkyRead;
-        if (now - last < 500) {
+        if (now - last < 100) {
             return;
         }
         lastSkyRead = now;
         String airS = air == null ? "?" : (air ? "true" : "false");
-        InfFarlands.LOGGER.info("SLV pos={},{},{} value={} topY={} readSecY={} skip={} air={}",
-                bp.x, bp.y, bp.z, value, topY, readSecY, skip, airS);
+        InfFarlands.LOGGER.info("SLV pos={},{},{} value={} topY={} readSecY={} skip={} air={} dld={}",
+                bp.x, bp.y, bp.z, value, topY, readSecY, skip, airS, dld);
     }
 
     // ---------------- 诊断（CRDL）：createDataLayer 分支聚合计数，限频 1s ----------------
@@ -210,9 +216,18 @@ public abstract class SkyLightSectionStorageMixin {
             int value = dataLayer.get(SectionPos.sectionRelative(pos.x), SectionPos.sectionRelative(pos.y),
                     SectionPos.sectionRelative(pos.z));
             if (!updateAll) {
-                // SLV 全量：所有渲染读都记录（限频 500ms）——F3 读数（getBrightness）与
-                // 渲染取光都走这里，对照 FLDUMP 的 getDataLayerData（queued 优先）区分层分歧
-                this.logSkyRead(pos, value, k, SectionPos.y(sec), skip, this.airAt(pos));
+                // SLV 全量：所有渲染读都记录——dld = getDataLayerData（queued 优先）同格值，
+                // 与 value（visible）对照——分歧 = queued 未换入 visible
+                int dld = -1;
+                try {
+                    DataLayer dl2 = this.getDataLayerData(sec);
+                    if (dl2 != null) {
+                        dld = dl2.get(SectionPos.sectionRelative(pos.x), SectionPos.sectionRelative(pos.y),
+                                SectionPos.sectionRelative(pos.z)) & 0xFF;
+                    }
+                } catch (Exception ignored) {
+                }
+                this.logSkyRead(pos, value, k, SectionPos.y(sec), skip, this.airAt(pos), dld);
             }
             return value;
         }
