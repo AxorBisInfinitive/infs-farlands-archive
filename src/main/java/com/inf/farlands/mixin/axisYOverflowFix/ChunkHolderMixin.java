@@ -97,16 +97,23 @@ public class ChunkHolderMixin {
      * 采样值 = 包内实际数据。sample 编码：-1 = 无数据层，-2 = 空层，≥0 = (0,0,0) 格值。
      */
     @Unique
-    private void logLightPkt(ChunkPos cpos, LevelLightEngine le, BitSet blockMask) {
-        StringBuilder sb = new StringBuilder();
+    private void logLightPkt(ChunkPos cpos, LevelLightEngine le, BitSet blockMask, BitSet skyMask) {
+        StringBuilder blockSb = new StringBuilder();
         for (int i = blockMask.nextSetBit(0); i >= 0; i = blockMask.nextSetBit(i + 1)) {
             SectionPos spos = SectionPos.of(cpos, le.getMinLightSection() + i);
             DataLayer dl = le.getLayerListener(LightLayer.BLOCK).getDataLayerData(spos);
             int sample = dl == null ? -1 : (dl.isEmpty() ? -2 : (dl.get(0, 0, 0) & 0xFF));
-            sb.append(i).append('=').append(sample).append(' ');
+            blockSb.append(i).append('=').append(sample).append(' ');
         }
-        InfFarlands.LOGGER.info("LIGHTPKT chunk={},{} blockSecs={} samples[{}]",
-                cpos.x, cpos.z, blockMask.cardinality(), sb);
+        StringBuilder skySb = new StringBuilder();
+        for (int i = skyMask.nextSetBit(0); i >= 0; i = skyMask.nextSetBit(i + 1)) {
+            SectionPos spos = SectionPos.of(cpos, le.getMinLightSection() + i);
+            DataLayer dl = le.getLayerListener(LightLayer.SKY).getDataLayerData(spos);
+            int sample = dl == null ? -1 : (dl.isEmpty() ? -2 : (dl.get(0, 0, 0) & 0xFF));
+            skySb.append(i).append('=').append(sample).append(' ');
+        }
+        InfFarlands.LOGGER.info("LIGHTPKT chunk={},{} blockSecs={} blockSamples[{}] skySecs={} skySamples[{}]",
+                cpos.x, cpos.z, blockMask.cardinality(), blockSb, skyMask.cardinality(), skySb);
     }
 
     /**
@@ -132,7 +139,8 @@ public class ChunkHolderMixin {
             if (!this.skyChangedLightSectionFilter.isEmpty() || !this.blockChangedLightSectionFilter.isEmpty()) {
                 List<ServerPlayer> list = this.playerProvider.getPlayers(chunk.getPos(), true);
                 if (!list.isEmpty()) {
-                    this.logLightPkt(chunk.getPos(), this.lightEngine, this.blockChangedLightSectionFilter);
+                    this.logLightPkt(chunk.getPos(), this.lightEngine,
+                            this.blockChangedLightSectionFilter, this.skyChangedLightSectionFilter);
                     this.broadcast(list, new ClientboundLightUpdatePacket(
                             chunk.getPos(), this.lightEngine,
                             this.skyChangedLightSectionFilter, this.blockChangedLightSectionFilter));

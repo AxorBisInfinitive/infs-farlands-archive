@@ -1,14 +1,6 @@
 package com.inf.farlands.mixin.threeInt;
 
-import net.minecraft.core.SectionPos;
-import net.minecraft.core.Direction;
-import net.minecraft.world.level.chunk.DataLayer;
-import net.minecraft.world.level.lighting.DataLayerStorageMap;
-import net.minecraft.world.level.lighting.LayerLightSectionStorage;
-import net.minecraft.world.level.lighting.SkyLightSectionStorage;
-import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Overwrite;
-
+import com.inf.farlands.InfFarlands;
 import com.inf.farlands.IntBlockPos;
 import com.inf.farlands.IntSectionPos;
 
@@ -17,6 +9,16 @@ import it.unimi.dsi.fastutil.longs.LongSet;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Map;
+
+import net.minecraft.core.SectionPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.chunk.DataLayer;
+import net.minecraft.world.level.lighting.DataLayerStorageMap;
+import net.minecraft.world.level.lighting.LayerLightSectionStorage;
+import net.minecraft.world.level.lighting.SkyLightSectionStorage;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Overwrite;
+import org.spongepowered.asm.mixin.Unique;
 
 @Mixin(SkyLightSectionStorage.class)
 public abstract class SkyLightSectionStorageMixin {
@@ -114,6 +116,21 @@ public abstract class SkyLightSectionStorageMixin {
         try { return (LongSet) F_COLUMNS_WITH_SOURCES.get(this); } catch (Exception e) { throw new RuntimeException(e); }
     }
 
+    /** 诊断（SLV）：客户端 sky 渲染读值——value < 14 才打（暗值），限频 500ms */
+    @Unique
+    private static volatile long lastSkyRead = 0;
+
+    @Unique
+    private void logSkyRead(IntBlockPos bp, int value, int topY) {
+        long now = System.currentTimeMillis();
+        long last = lastSkyRead;
+        if (now - last < 500) {
+            return;
+        }
+        lastSkyRead = now;
+        InfFarlands.LOGGER.info("SLV pos={},{},{} value={} topY={}", bp.x, bp.y, bp.z, value, topY);
+    }
+
     @Overwrite
     protected int getLightValue(long packedPos, boolean updateAll) {
         long sec = SectionPos.blockToSection(packedPos);
@@ -121,7 +138,6 @@ public abstract class SkyLightSectionStorageMixin {
         int startY = y;
         Object map = updateAll ? refUpdating() : refVisible();
         Long2IntOpenHashMap topSec = topSections(map);
-
         int k = topSec.get(SectionPos.getZeroNode(sec));
         if (k != currentLowestY(map) && y < k) {
             DataLayer dataLayer = callGetDataLayer(map, sec);
@@ -134,8 +150,12 @@ public abstract class SkyLightSectionStorageMixin {
             }
 
             IntBlockPos pos = IntBlockPos.getBlockPos(packedPos);
-            return dataLayer.get(SectionPos.sectionRelative(pos.x), SectionPos.sectionRelative(pos.y),
+            int value = dataLayer.get(SectionPos.sectionRelative(pos.x), SectionPos.sectionRelative(pos.y),
                     SectionPos.sectionRelative(pos.z));
+            if (!updateAll && value < 14) {
+                this.logSkyRead(pos, value, k);
+            }
+            return value;
         }
         return updateAll && !callLightOnInSection(sec) ? 0 : 15;
     }
