@@ -166,7 +166,7 @@ public abstract class SkyLightSectionStorageMixin {
     private void logSkyRead(IntBlockPos bp, int value, int topY, int readSecY, int skip, Boolean air, int dld) {
         long now = System.currentTimeMillis();
         long last = lastSkyRead;
-        if (now - last < 10) {
+        if (now - last < 1) {
             return;
         }
         lastSkyRead = now;
