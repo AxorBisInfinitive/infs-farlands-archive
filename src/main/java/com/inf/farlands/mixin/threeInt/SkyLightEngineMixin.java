@@ -731,19 +731,35 @@ public abstract class SkyLightEngineMixin {
         return chunk != null ? chunk.getSkyLightSources() : emptyChunkSources;
     }
 
-    /** 诊断（PSEC）：propagateLightSources 无层 section 跳过（层创建晚于传播，候选 H3） */
+    /** 诊断（PSEC）：propagateLightSources 无层 section 跳过（needCols = 该层应写 15 的列数） */
     @Unique
     private static volatile long lastPsecLog = 0;
 
     @Unique
-    private void logPsec(ChunkPos chunkPos, int secY) {
+    private void logPsec(ChunkPos chunkPos, int secY, int needCols) {
         long now = System.currentTimeMillis();
         long last = lastPsecLog;
         if (now - last < 1000) {
             return;
         }
         lastPsecLog = now;
-        InfFarlands.LOGGER.info("PSEC chunk={},{} secY={} skipNull", chunkPos.x, chunkPos.z, secY);
+        InfFarlands.LOGGER.info("PSEC chunk={},{} secY={} needCols={} skipNull", chunkPos.x, chunkPos.z, secY, needCols);
+    }
+
+    /** 诊断（PLSW）：propagateLightSources 的 sourceY 范围（16×16 列扫描，限频 1s） */
+    @Unique
+    private static volatile long lastPlswLog = 0;
+
+    @Unique
+    private void logPlsw(ChunkPos chunkPos, int srcMin, int srcMax, int bottomSecY, int cappedTop) {
+        long now = System.currentTimeMillis();
+        long last = lastPlswLog;
+        if (now - last < 1000) {
+            return;
+        }
+        lastPlswLog = now;
+        InfFarlands.LOGGER.info("PLSW chunk={},{} srcMin={} srcMax={} bottom={} cappedTop={}",
+                chunkPos.x, chunkPos.z, srcMin, srcMax, bottomSecY, cappedTop);
     }
 
     @Overwrite
@@ -763,11 +779,36 @@ public abstract class SkyLightEngineMixin {
         int coordX = SectionPos.sectionToBlockCoord(chunkPos.x);
         int coordZ = SectionPos.sectionToBlockCoord(chunkPos.z);
 
+        // PLSW：sourceY 范围（16×16 列）——暗区候选：sourceY 判错导致写 15 范围偏移
+        int srcMin = Integer.MAX_VALUE;
+        int srcMax = Integer.MIN_VALUE;
+        for (int k = 0; k < 16; k++) {
+            for (int j = 0; j < 16; j++) {
+                int sy = s0.getLowestSourceY(k, j);
+                if (sy < srcMin) {
+                    srcMin = sy;
+                }
+                if (sy > srcMax) {
+                    srcMax = sy;
+                }
+            }
+        }
+        this.logPlsw(chunkPos, srcMin, srcMax, bottomSecY, cappedTop);
+
         for (int i = cappedTop - 1; i >= bottomSecY; i--) {
             long sec = HashUtil.hashSection(chunkPos.x, i, chunkPos.z);
             DataLayer dataLayer = callGetDLToWrite(sec);
             if (dataLayer == null) {
-                this.logPsec(chunkPos, i);
+                int blockCoordYLarger = SectionPos.sectionToBlockCoord(i) + 15;
+                int needCols = 0;
+                for (int k = 0; k < 16; k++) {
+                    for (int j = 0; j < 16; j++) {
+                        if (s0.getLowestSourceY(k, j) <= blockCoordYLarger) {
+                            needCols++;
+                        }
+                    }
+                }
+                this.logPsec(chunkPos, i, needCols);
                 continue;
             }
 

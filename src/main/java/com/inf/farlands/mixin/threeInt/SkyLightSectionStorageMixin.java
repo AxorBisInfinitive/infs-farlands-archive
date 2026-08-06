@@ -12,7 +12,11 @@ import java.util.Map;
 
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.chunk.DataLayer;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.LightChunk;
+import net.minecraft.world.level.chunk.LightChunkGetter;
 import net.minecraft.world.level.lighting.DataLayerStorageMap;
 import net.minecraft.world.level.lighting.LayerLightSectionStorage;
 import net.minecraft.world.level.lighting.SkyLightSectionStorage;
@@ -28,6 +32,7 @@ public abstract class SkyLightSectionStorageMixin {
     private static final Field F_VISIBLE;
     private static final Field F_QUEUED;
     private static final Field F_COLUMNS_WITH_SOURCES;
+    private static final Field F_CHUNK_SOURCE;
     private static final Method M_GET_DATA_LAYER;
     private static final Method M_LIGHT_ON_IN_SECTION;
     private static final Method M_STORING;
@@ -51,6 +56,8 @@ public abstract class SkyLightSectionStorageMixin {
             F_QUEUED.setAccessible(true);
             F_COLUMNS_WITH_SOURCES = LayerLightSectionStorage.class.getDeclaredField("columnsWithSources");
             F_COLUMNS_WITH_SOURCES.setAccessible(true);
+            F_CHUNK_SOURCE = LayerLightSectionStorage.class.getDeclaredField("chunkSource");
+            F_CHUNK_SOURCE.setAccessible(true);
             M_GET_DATA_LAYER = lls.getDeclaredMethod("getDataLayer", DataLayerStorageMap.class, Long.TYPE);
             M_GET_DATA_LAYER.setAccessible(true);
             M_LIGHT_ON_IN_SECTION = lls.getDeclaredMethod("lightOnInSection", Long.TYPE);
@@ -116,19 +123,67 @@ public abstract class SkyLightSectionStorageMixin {
         try { return (LongSet) F_COLUMNS_WITH_SOURCES.get(this); } catch (Exception e) { throw new RuntimeException(e); }
     }
 
+    /** 诊断（SLV2）：该格方块状态——null = 无法查询（chunk 未加载/异常） */
+    private Boolean airAt(IntBlockPos bp) {
+        try {
+            LightChunkGetter cs = (LightChunkGetter) F_CHUNK_SOURCE.get(this);
+            if (cs == null) {
+                return null;
+            }
+            LightChunk lc = cs.getChunkForLighting(bp.x >> 4, bp.z >> 4);
+            if (lc instanceof ChunkAccess ca) {
+                return ca.getBlockState(new BlockPos(bp.x, bp.y, bp.z)).isAir();
+            }
+            return null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     /** 诊断（SLV）：客户端 sky 渲染读值——value < 14 才打（暗值），限频 500ms */
     @Unique
     private static volatile long lastSkyRead = 0;
 
     @Unique
-    private void logSkyRead(IntBlockPos bp, int value, int topY) {
+    private void logSkyRead(IntBlockPos bp, int value, int topY, int readSecY, int skip, Boolean air) {
         long now = System.currentTimeMillis();
         long last = lastSkyRead;
         if (now - last < 500) {
             return;
         }
         lastSkyRead = now;
-        InfFarlands.LOGGER.info("SLV pos={},{},{} value={} topY={}", bp.x, bp.y, bp.z, value, topY);
+        String airS = air == null ? "?" : (air ? "true" : "false");
+        InfFarlands.LOGGER.info("SLV pos={},{},{} value={} topY={} readSecY={} skip={} air={}",
+                bp.x, bp.y, bp.z, value, topY, readSecY, skip, airS);
+    }
+
+    // ---------------- 诊断（CRDL）：createDataLayer 分支聚合计数，限频 1s ----------------
+
+    @Unique
+    private static volatile long crdlZero = 0;
+    @Unique
+    private static volatile long crdlFifteen = 0;
+    @Unique
+    private static volatile long crdlRepeat = 0;
+    @Unique
+    private static volatile long crdlQueued = 0;
+    @Unique
+    private static volatile long lastCrdlLog = 0;
+    @Unique
+    private static volatile int crdlLastZeroSecY = 0;
+    @Unique
+    private static volatile boolean crdlLastZeroColOn = false;
+
+    @Unique
+    private void logCrdl() {
+        long now = System.currentTimeMillis();
+        long last = lastCrdlLog;
+        if (now - last < 1000) {
+            return;
+        }
+        lastCrdlLog = now;
+        InfFarlands.LOGGER.info("CRDL zero={} fifteen={} repeat={} queued={} lastZeroSecY={} lastZeroColOn={}",
+                crdlZero, crdlFifteen, crdlRepeat, crdlQueued, crdlLastZeroSecY, crdlLastZeroColOn);
     }
 
     @Overwrite
@@ -141,19 +196,21 @@ public abstract class SkyLightSectionStorageMixin {
         int k = topSec.get(SectionPos.getZeroNode(sec));
         if (k != currentLowestY(map) && y < k) {
             DataLayer dataLayer = callGetDataLayer(map, sec);
+            int skip = 0;
             while (dataLayer == null) {
                 if (++y >= k || y - startY > 512) {
                     return 15;
                 }
                 sec = SectionPos.offset(sec, Direction.UP);
                 dataLayer = callGetDataLayer(map, sec);
+                skip++;
             }
 
             IntBlockPos pos = IntBlockPos.getBlockPos(packedPos);
             int value = dataLayer.get(SectionPos.sectionRelative(pos.x), SectionPos.sectionRelative(pos.y),
                     SectionPos.sectionRelative(pos.z));
             if (!updateAll && value < 14) {
-                this.logSkyRead(pos, value, k);
+                this.logSkyRead(pos, value, k, SectionPos.y(sec), skip, this.airAt(pos));
             }
             return value;
         }
@@ -202,6 +259,8 @@ public abstract class SkyLightSectionStorageMixin {
     protected DataLayer createDataLayer(long sectionPos) {
         DataLayer dataLayer = refQueued().get(sectionPos);
         if (dataLayer != null) {
+            crdlQueued++;
+            this.logCrdl();
             return dataLayer;
         }
 
@@ -218,13 +277,23 @@ public abstract class SkyLightSectionStorageMixin {
                 pos = SectionPos.offset(pos, Direction.UP);
                 if (--maxUp <= 0) return new DataLayer(15);
             }
+            crdlRepeat++;
+            this.logCrdl();
             return repeatFirstLayer(resDataLayer);
         }
         // 列未启用（vanilla 语义）：0 层——服务端 PRE_UPDATE 建层后由 setLightEnabled
         // 的 fill 循环填顶部 15，propagateLightSources 写遮挡面上 15，传播从 0 起梯度展开；
         // 若沿用两分支 15，传播判断 lightLevel <= data+1 全部跳过 → 天空光全 15。
-        return this.columnsWithSources().contains(SectionPos.getZeroNode(sectionPos))
-                ? new DataLayer(15) : new DataLayer();
+        boolean colOn = this.columnsWithSources().contains(SectionPos.getZeroNode(sectionPos));
+        if (colOn) {
+            crdlFifteen++;
+        } else {
+            crdlZero++;
+            crdlLastZeroSecY = secPos.y;
+            crdlLastZeroColOn = false;
+        }
+        this.logCrdl();
+        return colOn ? new DataLayer(15) : new DataLayer();
     }
 
     private static DataLayer repeatFirstLayer(DataLayer DataLayer) {

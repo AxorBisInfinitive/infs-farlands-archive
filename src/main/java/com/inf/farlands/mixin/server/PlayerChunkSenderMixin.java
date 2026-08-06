@@ -58,7 +58,22 @@ public class PlayerChunkSenderMixin {
             for (Integer secY : ((WindowedChunk) chunk).windowedAllSections().keySet()) {
                 DataLayer dl = le.getLayerListener(LightLayer.SKY)
                         .getDataLayerData(SectionPos.of(chunk.getPos(), secY));
-                int v = dl == null ? -1 : (dl.isEmpty() ? -2 : (dl.get(0, 0, 0) & 0xFF));
+                int v;
+                if (dl == null) {
+                    v = -1;
+                } else if (dl.isEmpty()) {
+                    v = -2;
+                } else {
+                    // SEND2：5 点采样（顶面 4 角 ry=15 + 中心）——顶面最接近露天，暗区可见
+                    int a = dl.get(0, 15, 0) & 0xFF;
+                    int b = dl.get(0, 15, 15) & 0xFF;
+                    int c = dl.get(15, 15, 0) & 0xFF;
+                    int d = dl.get(15, 15, 15) & 0xFF;
+                    int e = dl.get(8, 8, 8) & 0xFF;
+                    sb.append(secY).append('=').append(a).append(',').append(b).append(',')
+                            .append(c).append(',').append(d).append(',').append(e).append(' ');
+                    continue;
+                }
                 sb.append(secY).append('=').append(v).append(' ');
             }
             InfFarlands.LOGGER.info("SENDCHUNK chunk={},{} sky[{}]",
