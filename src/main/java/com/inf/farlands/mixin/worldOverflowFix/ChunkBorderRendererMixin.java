@@ -1,132 +1,142 @@
 package com.inf.farlands.mixin.worldOverflowFix;
 
-import com.inf.farlands.Constants;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.debug.ChunkBorderRenderer;
-import net.minecraft.util.FastColor;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.chunk.ChunkAccess;
-import net.minecraft.world.level.chunk.status.ChunkStatus;
 import org.joml.Matrix4f;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 
+/**
+ * 自定义区块线（三层，粒度从粗到细）：
+ *   蓝 2.0：玩家 3x3x3 section 的 16 格线框网格（48 条贯穿线，48x48x48 范围）
+ *   红 1.5：玩家 section + 前后左右上下 6 邻居（十字，7 个）每个面的 4 格刻度
+ *   黄 1.0：玩家 section 所有面的 2 格刻度
+ * 粒度错开（蓝 16 / 红 4,8,12 / 黄 2,6,10,14）天然无重叠；
+ * 共享面/共享边 = 同一平面同一位置，重复画视觉重合，无需去重标志。
+ * 坐标全为相对相机的 float 差值（block 坐标用 double 计算，
+ * 极端 Y 下 secY*16+32 会溢出 int，double 全程规避）；每条线 4 顶点
+ * （首尾重合 = GL_LINE_STRIP 退化线段断线，必须）。
+ */
 @Mixin(ChunkBorderRenderer.class)
 public class ChunkBorderRendererMixin {
 
-    @Shadow @Final private Minecraft minecraft;
+    @Shadow
+    @Final
+    private Minecraft minecraft;
+
+    /** 十字形 7 个 section 偏移（相对玩家 section，section 单位）。 */
+    @Unique
+    private static final int[][] RED_OFFSETS = {
+            { 0, 0, 0 }, { -1, 0, 0 }, { 1, 0, 0 }, { 0, -1, 0 }, { 0, 1, 0 }, { 0, 0, -1 }, { 0, 0, 1 }
+    };
+
+    /** 一条线 4 顶点 fade 模式（v0/v1 重合、v2/v3 重合 = 退化线段断线）。 */
+    @Unique
+    private static void addLine(VertexConsumer consumer, Matrix4f m,
+            float x1, float y1, float z1, float x2, float y2, float z2,
+            float r, float g, float b) {
+        consumer.addVertex(m, x1, y1, z1).setColor(r, g, b, 0.0F);
+        consumer.addVertex(m, x1, y1, z1).setColor(r, g, b, 1.0F);
+        consumer.addVertex(m, x2, y2, z2).setColor(r, g, b, 1.0F);
+        consumer.addVertex(m, x2, y2, z2).setColor(r, g, b, 0.0F);
+    }
+
+    /**
+     * 面内刻度网格：固定轴 axis（min 或 max 侧），另两轴以 step 步进画线。
+     * 不含面边界（0/16 位置由粗粒度层负责）；细粒度层（step < 4）跳过
+     * 粗粒度位置（黄跳过 4/8/12，红蓝负责）——粒度错开无重叠。
+     */
+    @Unique
+    private static void drawFaceGrid(VertexConsumer consumer, Matrix4f m,
+            float xMin, float yMin, float zMin, int axis, boolean maxSide, int step,
+            float r, float g, float b) {
+        float[] min = { xMin, yMin, zMin };
+        float[] max = { xMin + 16.0F, yMin + 16.0F, zMin + 16.0F };
+        float fixed = maxSide ? max[axis] : min[axis];
+        int a1 = (axis + 1) % 3;
+        int a2 = (axis + 2) % 3;
+        for (int v = step; v <= 16 - step; v += step) {
+            if (step < 4 && (v & 3) == 0) {
+                continue;
+            }
+            float[] p = new float[3];
+            float[] q = new float[3];
+            p[axis] = q[axis] = fixed;
+            p[a1] = min[a1];
+            q[a1] = max[a1];
+            p[a2] = min[a2] + v;
+            q[a2] = min[a2] + v;
+            addLine(consumer, m, p[0], p[1], p[2], q[0], q[1], q[2], r, g, b);
+            p[a1] = min[a1] + v;
+            q[a1] = min[a1] + v;
+            p[a2] = min[a2];
+            q[a2] = max[a2];
+            addLine(consumer, m, p[0], p[1], p[2], q[0], q[1], q[2], r, g, b);
+        }
+    }
 
     @SuppressWarnings("null")
     @Overwrite
     public void render(PoseStack poseStack, MultiBufferSource bufferSource, double camX, double camY, double camZ) {
         Entity entity = this.minecraft.gameRenderer.getMainCamera().getEntity();
         ChunkPos chunkpos = entity.chunkPosition();
-        int minY, maxY;
-        ChunkAccess chunk = this.minecraft.level.getChunk(chunkpos.x, chunkpos.z, ChunkStatus.FULL, false);
-        if (chunk != null) {
-            // Window-aware vertical range. Section boundaries need long math
-            // (extreme-Y window sections exceed the int block range). The
-            // clamp keeps loop increments (+=2 / +=16) from overflowing int:
-            // an upper bound of MAX_BLOCK would make j1/l1 wrap negative and
-            // loop forever.
-            minY = (int) Math.max((long) chunk.getMinSection() * 16, -Constants.MAX_BLOCK);
-            maxY = (int) Math.min((long) chunk.getMaxSection() * 16 - 1, Constants.MAX_BLOCK - 1);
-        } else {
-            minY = Math.max(this.minecraft.level.getMinBuildHeight(), -256);
-            maxY = Math.min(this.minecraft.level.getMaxBuildHeight(), 512);
-        }
-        float f = (float)((double)minY - camY);
-        float f1 = (float)((double)maxY - camY);
-        float f2 = (float)((double)chunkpos.getMinBlockX() - camX);
-        float f3 = (float)((double)chunkpos.getMinBlockZ() - camZ);
-        VertexConsumer vertexconsumer = bufferSource.getBuffer(RenderType.debugLineStrip(1.0));
+        int secY = Mth.floorDiv(entity.getBlockY(), 16);
+        float f2 = (float) ((double) chunkpos.getMinBlockX() - camX);
+        float f3 = (float) ((double) chunkpos.getMinBlockZ() - camZ);
+        float fY0 = (float) ((double) secY * 16.0 - camY);
         Matrix4f matrix4f = poseStack.last().pose();
 
-        for (int i = -16; i <= 32; i += 16) {
-            for (int j = -16; j <= 32; j += 16) {
-                vertexconsumer.addVertex(matrix4f, f2 + (float)i, f, f3 + (float)j).setColor(1.0F, 0.0F, 0.0F, 0.0F);
-                vertexconsumer.addVertex(matrix4f, f2 + (float)i, f, f3 + (float)j).setColor(1.0F, 0.0F, 0.0F, 0.5F);
-                vertexconsumer.addVertex(matrix4f, f2 + (float)i, f1, f3 + (float)j).setColor(1.0F, 0.0F, 0.0F, 0.5F);
-                vertexconsumer.addVertex(matrix4f, f2 + (float)i, f1, f3 + (float)j).setColor(1.0F, 0.0F, 0.0F, 0.0F);
+        // ---- 蓝层（2.0）：3x3x3 section 线框网格，48 条贯穿线 ----
+        VertexConsumer blue = bufferSource.getBuffer(RenderType.debugLineStrip(2.0));
+        for (int dy = -1; dy <= 2; dy++) {
+            float y = fY0 + dy * 16.0F;
+            for (int dz = -1; dz <= 2; dz++) {
+                float z = f3 + dz * 16.0F;
+                addLine(blue, matrix4f, f2 - 16.0F, y, z, f2 + 32.0F, y, z, 0.0F, 0.0F, 1.0F);
+            }
+        }
+        for (int dx = -1; dx <= 2; dx++) {
+            float x = f2 + dx * 16.0F;
+            for (int dz = -1; dz <= 2; dz++) {
+                float z = f3 + dz * 16.0F;
+                addLine(blue, matrix4f, x, fY0 - 16.0F, z, x, fY0 + 32.0F, z, 0.0F, 0.0F, 1.0F);
+            }
+        }
+        for (int dx = -1; dx <= 2; dx++) {
+            float x = f2 + dx * 16.0F;
+            for (int dy = -1; dy <= 2; dy++) {
+                float y = fY0 + dy * 16.0F;
+                addLine(blue, matrix4f, x, y, f3 - 16.0F, x, y, f3 + 32.0F, 0.0F, 0.0F, 1.0F);
             }
         }
 
-        for (int l = 2; l < 16; l += 2) {
-            int i2 = l % 4 == 0 ? CELL_BORDER : YELLOW;
-            vertexconsumer.addVertex(matrix4f, f2 + (float)l, f, f3).setColor(1.0F, 1.0F, 0.0F, 0.0F);
-            vertexconsumer.addVertex(matrix4f, f2 + (float)l, f, f3).setColor(i2);
-            vertexconsumer.addVertex(matrix4f, f2 + (float)l, f1, f3).setColor(i2);
-            vertexconsumer.addVertex(matrix4f, f2 + (float)l, f1, f3).setColor(1.0F, 1.0F, 0.0F, 0.0F);
-            vertexconsumer.addVertex(matrix4f, f2 + (float)l, f, f3 + 16.0F).setColor(1.0F, 1.0F, 0.0F, 0.0F);
-            vertexconsumer.addVertex(matrix4f, f2 + (float)l, f, f3 + 16.0F).setColor(i2);
-            vertexconsumer.addVertex(matrix4f, f2 + (float)l, f1, f3 + 16.0F).setColor(i2);
-            vertexconsumer.addVertex(matrix4f, f2 + (float)l, f1, f3 + 16.0F).setColor(1.0F, 1.0F, 0.0F, 0.0F);
-        }
-
-        for (int i1 = 2; i1 < 16; i1 += 2) {
-            int j2 = i1 % 4 == 0 ? CELL_BORDER : YELLOW;
-            vertexconsumer.addVertex(matrix4f, f2, f, f3 + (float)i1).setColor(1.0F, 1.0F, 0.0F, 0.0F);
-            vertexconsumer.addVertex(matrix4f, f2, f, f3 + (float)i1).setColor(j2);
-            vertexconsumer.addVertex(matrix4f, f2, f1, f3 + (float)i1).setColor(j2);
-            vertexconsumer.addVertex(matrix4f, f2, f1, f3 + (float)i1).setColor(1.0F, 1.0F, 0.0F, 0.0F);
-            vertexconsumer.addVertex(matrix4f, f2 + 16.0F, f, f3 + (float)i1).setColor(1.0F, 1.0F, 0.0F, 0.0F);
-            vertexconsumer.addVertex(matrix4f, f2 + 16.0F, f, f3 + (float)i1).setColor(j2);
-            vertexconsumer.addVertex(matrix4f, f2 + 16.0F, f1, f3 + (float)i1).setColor(j2);
-            vertexconsumer.addVertex(matrix4f, f2 + 16.0F, f1, f3 + (float)i1).setColor(1.0F, 1.0F, 0.0F, 0.0F);
-        }
-
-        for (int j1 = minY; j1 <= maxY; j1 += 2) {
-            float f4 = (float)((double)j1 - camY);
-            int k = j1 % 8 == 0 ? CELL_BORDER : YELLOW;
-            vertexconsumer.addVertex(matrix4f, f2, f4, f3).setColor(1.0F, 1.0F, 0.0F, 0.0F);
-            vertexconsumer.addVertex(matrix4f, f2, f4, f3).setColor(k);
-            vertexconsumer.addVertex(matrix4f, f2, f4, f3 + 16.0F).setColor(k);
-            vertexconsumer.addVertex(matrix4f, f2 + 16.0F, f4, f3 + 16.0F).setColor(k);
-            vertexconsumer.addVertex(matrix4f, f2 + 16.0F, f4, f3).setColor(k);
-            vertexconsumer.addVertex(matrix4f, f2, f4, f3).setColor(k);
-            vertexconsumer.addVertex(matrix4f, f2, f4, f3).setColor(1.0F, 1.0F, 0.0F, 0.0F);
-        }
-
-        vertexconsumer = bufferSource.getBuffer(RenderType.debugLineStrip(2.0));
-
-        for (int k1 = 0; k1 <= 16; k1 += 16) {
-            for (int k2 = 0; k2 <= 16; k2 += 16) {
-                vertexconsumer.addVertex(matrix4f, f2 + (float)k1, f, f3 + (float)k2).setColor(0.25F, 0.25F, 1.0F, 0.0F);
-                vertexconsumer.addVertex(matrix4f, f2 + (float)k1, f, f3 + (float)k2).setColor(0.25F, 0.25F, 1.0F, 1.0F);
-                vertexconsumer.addVertex(matrix4f, f2 + (float)k1, f1, f3 + (float)k2).setColor(0.25F, 0.25F, 1.0F, 1.0F);
-                vertexconsumer.addVertex(matrix4f, f2 + (float)k1, f1, f3 + (float)k2).setColor(0.25F, 0.25F, 1.0F, 0.0F);
+        // ---- 红层（1.5）：十字 7 section，每面 4 格步进（4/8/12）----
+        VertexConsumer red = bufferSource.getBuffer(RenderType.debugLineStrip(1.5));
+        for (int[] off : RED_OFFSETS) {
+            float ox = f2 + off[0] * 16.0F;
+            float oy = fY0 + off[1] * 16.0F;
+            float oz = f3 + off[2] * 16.0F;
+            for (int axis = 0; axis < 3; axis++) {
+                drawFaceGrid(red, matrix4f, ox, oy, oz, axis, false, 4, 1.0F, 0.0F, 0.0F);
+                drawFaceGrid(red, matrix4f, ox, oy, oz, axis, true, 4, 1.0F, 0.0F, 0.0F);
             }
         }
 
-        // 每 16 格高度画 3x3 网格水平线（与红色竖线网格同范围 -16..32）：
-        // 每个 16x16x16 section 的顶/底边闭合 → 12 条边线框完整。
-        // 每条线 4 顶点（首尾重合 = GL_LINE_STRIP 退化线段断线，必须）。
-        for (int l1 = minY; l1 <= maxY; l1 += 16) {
-            float f5 = (float)((double)l1 - camY);
-            // X 向 4 条（Z = -16, 0, 16, 32），从 X=-16 到 X=+32
-            for (int dz = -16; dz <= 32; dz += 16) {
-                vertexconsumer.addVertex(matrix4f, f2 - 16.0F, f5, f3 + (float)dz).setColor(0.25F, 0.25F, 1.0F, 0.0F);
-                vertexconsumer.addVertex(matrix4f, f2 - 16.0F, f5, f3 + (float)dz).setColor(0.25F, 0.25F, 1.0F, 1.0F);
-                vertexconsumer.addVertex(matrix4f, f2 + 32.0F, f5, f3 + (float)dz).setColor(0.25F, 0.25F, 1.0F, 1.0F);
-                vertexconsumer.addVertex(matrix4f, f2 + 32.0F, f5, f3 + (float)dz).setColor(0.25F, 0.25F, 1.0F, 0.0F);
-            }
-            // Z 向 4 条（X = -16, 0, 16, 32），从 Z=-16 到 Z=+32
-            for (int dx = -16; dx <= 32; dx += 16) {
-                vertexconsumer.addVertex(matrix4f, f2 + (float)dx, f5, f3 - 16.0F).setColor(0.25F, 0.25F, 1.0F, 0.0F);
-                vertexconsumer.addVertex(matrix4f, f2 + (float)dx, f5, f3 - 16.0F).setColor(0.25F, 0.25F, 1.0F, 1.0F);
-                vertexconsumer.addVertex(matrix4f, f2 + (float)dx, f5, f3 + 32.0F).setColor(0.25F, 0.25F, 1.0F, 1.0F);
-                vertexconsumer.addVertex(matrix4f, f2 + (float)dx, f5, f3 + 32.0F).setColor(0.25F, 0.25F, 1.0F, 0.0F);
-            }
+        // ---- 黄层（1.0）：玩家 section 所有面 2 格步进（2/6/10/14）----
+        VertexConsumer yellow = bufferSource.getBuffer(RenderType.debugLineStrip(1.0));
+        for (int axis = 0; axis < 3; axis++) {
+            drawFaceGrid(yellow, matrix4f, f2, fY0, f3, axis, false, 2, 1.0F, 1.0F, 0.0F);
+            drawFaceGrid(yellow, matrix4f, f2, fY0, f3, axis, true, 2, 1.0F, 1.0F, 0.0F);
         }
     }
-
-    private static final int CELL_BORDER = FastColor.ARGB32.color(255, 0, 155, 155);
-    private static final int YELLOW = FastColor.ARGB32.color(255, 255, 255, 0);
 }
