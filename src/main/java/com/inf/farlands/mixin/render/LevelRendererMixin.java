@@ -107,8 +107,8 @@ public class LevelRendererMixin {
                     Biome biome = level.getBiome(blockpos$mutableblockpos).value();
                     if (biome.hasPrecipitation()) {
                         int i2 = level.getHeight(Heightmap.Types.MOTION_BLOCKING, k1, j1);
-                        int j2 = j - l;
-                        int k2 = j + l;
+                        long j2 = (long) j - l;
+                        long k2 = (long) j + l;
                         if (j2 < i2) {
                             j2 = i2;
                         }
@@ -124,7 +124,7 @@ public class LevelRendererMixin {
 
                         if (j2 != k2) {
                             RandomSource randomsource = RandomSource.create((long)(k1 * k1 * 3121 + k1 * 45238971 ^ j1 * j1 * 418711 + j1 * 13761));
-                            blockpos$mutableblockpos.set(k1, j2, j1);
+                            blockpos$mutableblockpos.set(k1, (int) j2, j1);
                             Biome.Precipitation biome$precipitation = biome.getPrecipitationAt(blockpos$mutableblockpos);
                             if (biome$precipitation == Biome.Precipitation.RAIN) {
                                 if (i1 != 0) {
