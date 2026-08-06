@@ -213,7 +213,7 @@ public abstract class SkyLightSectionStorageMixin {
         // GLVPROBE：无条件打印（限频 100ms）——显示每次调用的 probe 反查结果与存储状态
         IntBlockPos probe = IntBlockPos.getBlockPos(packedPos);
         long nowMs = System.currentTimeMillis();
-        if (nowMs - lastGlvLog > 100) {
+        if (nowMs - lastGlvLog > 10) {
             lastGlvLog = nowMs;
             long psec = SectionPos.blockToSection(packedPos);
             InfFarlands.LOGGER.info("GLVPROBE probe={},{},{} updateAll={} secY={} k={} curLow={} storing={}",
