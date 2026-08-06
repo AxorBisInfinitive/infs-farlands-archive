@@ -119,9 +119,21 @@ public abstract class SkyLightSectionStorageMixin {
         try { return (DataLayer) M_GET_DL_BOOL.invoke(this, s, b); } catch (Exception e) { throw new RuntimeException(e); }
     }
 
-    @Shadow
-    public DataLayer getDataLayerData(long sectionPos) {
-        return null;
+    /** getDataLayerData 语义（queued 优先 + visible）——父类方法无法 @Shadow（note.md #11），用已有反射组合 */
+    private int dldOf(long sec, IntBlockPos pos) {
+        try {
+            DataLayer dl2 = refQueued().get(sec);
+            if (dl2 == null) {
+                dl2 = callGetDLBool(sec, false);
+            }
+            if (dl2 == null) {
+                return -1;
+            }
+            return dl2.get(SectionPos.sectionRelative(pos.x), SectionPos.sectionRelative(pos.y),
+                    SectionPos.sectionRelative(pos.z)) & 0xFF;
+        } catch (Exception e) {
+            return -1;
+        }
     }
 
     /** 列启用集合（vanilla 语义，LayerLightSectionStorage L196-199 lightOnInSection 的直接数据源） */
@@ -218,15 +230,7 @@ public abstract class SkyLightSectionStorageMixin {
             if (!updateAll) {
                 // SLV 全量：所有渲染读都记录——dld = getDataLayerData（queued 优先）同格值，
                 // 与 value（visible）对照——分歧 = queued 未换入 visible
-                int dld = -1;
-                try {
-                    DataLayer dl2 = this.getDataLayerData(sec);
-                    if (dl2 != null) {
-                        dld = dl2.get(SectionPos.sectionRelative(pos.x), SectionPos.sectionRelative(pos.y),
-                                SectionPos.sectionRelative(pos.z)) & 0xFF;
-                    }
-                } catch (Exception ignored) {
-                }
+                int dld = this.dldOf(sec, pos);
                 this.logSkyRead(pos, value, k, SectionPos.y(sec), skip, this.airAt(pos), dld);
             }
             return value;
