@@ -45,8 +45,9 @@ public abstract class DebugScreenOverlayMixin {
                 return;
             }
             BlockPos blockpos = this.minecraft.getCameraEntity().blockPosition();
-            com.inf.farlands.mixin.threeInt.SkyLightSectionStorageMixin.setGlvProbe(
-                    blockpos.getX(), blockpos.getY(), blockpos.getZ());
+            com.inf.farlands.LightDiag.probeX = blockpos.getX();
+            com.inf.farlands.LightDiag.probeY = blockpos.getY();
+            com.inf.farlands.LightDiag.probeZ = blockpos.getZ();
             int sky = this.minecraft.level.getBrightness(LightLayer.SKY, blockpos);
             int block = this.minecraft.level.getBrightness(LightLayer.BLOCK, blockpos);
             int skyDirect = this.minecraft.level.getLightEngine()
