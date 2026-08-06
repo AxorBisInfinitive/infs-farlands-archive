@@ -105,15 +105,25 @@ public class ChunkBorderRendererMixin {
             }
         }
 
+        // 每 16 格高度画 3x3 网格水平线（与红色竖线网格同范围 -16..32）：
+        // 每个 16x16x16 section 的顶/底边闭合 → 12 条边线框完整。
+        // 每条线 4 顶点（首尾重合 = GL_LINE_STRIP 退化线段断线，必须）。
         for (int l1 = minY; l1 <= maxY; l1 += 16) {
             float f5 = (float)((double)l1 - camY);
-            vertexconsumer.addVertex(matrix4f, f2, f5, f3).setColor(0.25F, 0.25F, 1.0F, 0.0F);
-            vertexconsumer.addVertex(matrix4f, f2, f5, f3).setColor(0.25F, 0.25F, 1.0F, 1.0F);
-            vertexconsumer.addVertex(matrix4f, f2, f5, f3 + 16.0F).setColor(0.25F, 0.25F, 1.0F, 1.0F);
-            vertexconsumer.addVertex(matrix4f, f2 + 16.0F, f5, f3 + 16.0F).setColor(0.25F, 0.25F, 1.0F, 1.0F);
-            vertexconsumer.addVertex(matrix4f, f2 + 16.0F, f5, f3).setColor(0.25F, 0.25F, 1.0F, 1.0F);
-            vertexconsumer.addVertex(matrix4f, f2, f5, f3).setColor(0.25F, 0.25F, 1.0F, 1.0F);
-            vertexconsumer.addVertex(matrix4f, f2, f5, f3).setColor(0.25F, 0.25F, 1.0F, 0.0F);
+            // X 向 4 条（Z = -16, 0, 16, 32），从 X=-16 到 X=+32
+            for (int dz = -16; dz <= 32; dz += 16) {
+                vertexconsumer.addVertex(matrix4f, f2 - 16.0F, f5, f3 + (float)dz).setColor(0.25F, 0.25F, 1.0F, 0.0F);
+                vertexconsumer.addVertex(matrix4f, f2 - 16.0F, f5, f3 + (float)dz).setColor(0.25F, 0.25F, 1.0F, 1.0F);
+                vertexconsumer.addVertex(matrix4f, f2 + 32.0F, f5, f3 + (float)dz).setColor(0.25F, 0.25F, 1.0F, 1.0F);
+                vertexconsumer.addVertex(matrix4f, f2 + 32.0F, f5, f3 + (float)dz).setColor(0.25F, 0.25F, 1.0F, 0.0F);
+            }
+            // Z 向 4 条（X = -16, 0, 16, 32），从 Z=-16 到 Z=+32
+            for (int dx = -16; dx <= 32; dx += 16) {
+                vertexconsumer.addVertex(matrix4f, f2 + (float)dx, f5, f3 - 16.0F).setColor(0.25F, 0.25F, 1.0F, 0.0F);
+                vertexconsumer.addVertex(matrix4f, f2 + (float)dx, f5, f3 - 16.0F).setColor(0.25F, 0.25F, 1.0F, 1.0F);
+                vertexconsumer.addVertex(matrix4f, f2 + (float)dx, f5, f3 + 32.0F).setColor(0.25F, 0.25F, 1.0F, 1.0F);
+                vertexconsumer.addVertex(matrix4f, f2 + (float)dx, f5, f3 + 32.0F).setColor(0.25F, 0.25F, 1.0F, 0.0F);
+            }
         }
     }
 
