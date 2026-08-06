@@ -209,7 +209,9 @@ public abstract class SkyLightSectionStorageMixin {
             IntBlockPos pos = IntBlockPos.getBlockPos(packedPos);
             int value = dataLayer.get(SectionPos.sectionRelative(pos.x), SectionPos.sectionRelative(pos.y),
                     SectionPos.sectionRelative(pos.z));
-            if (!updateAll && value < 14) {
+            if (!updateAll) {
+                // SLV 全量：所有渲染读都记录（限频 500ms）——F3 读数（getBrightness）与
+                // 渲染取光都走这里，对照 FLDUMP 的 getDataLayerData（queued 优先）区分层分歧
                 this.logSkyRead(pos, value, k, SectionPos.y(sec), skip, this.airAt(pos));
             }
             return value;
