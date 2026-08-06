@@ -44,13 +44,23 @@ public class LevelRendererMixin {
 
     // T4 诊断（冻结追踪）：renderSnowAndRain 整体耗时（超 500ms 才打）——
     // 确认每帧 441 次迭代的累积耗时；配合 T1/T2/T3 细分定位慢调用。
+    // HEAD 限频打印相机坐标：死循环时 RETURN 永不执行，HEAD 是唯一出口。
     @Unique
     private long diagSnowRainStart;
+
+    @Unique
+    private static long lastSnowRainHeadLog = 0;
 
     @Inject(method = "renderSnowAndRain(Lnet/minecraft/client/renderer/LightTexture;FDDD)V", at = @At("HEAD"))
     private void diagSnowRainHead(LightTexture lightTexture, float partialTick,
             double camX, double camY, double camZ, CallbackInfo ci) {
         this.diagSnowRainStart = System.nanoTime();
+        long now = System.currentTimeMillis();
+        long last = lastSnowRainHeadLog;
+        if (now - last >= 5000) {
+            lastSnowRainHeadLog = now;
+            InfFarlands.LOGGER.info("T4H camX={} camY={} camZ={}", camX, camY, camZ);
+        }
     }
 
     @Inject(method = "renderSnowAndRain(Lnet/minecraft/client/renderer/LightTexture;FDDD)V", at = @At("RETURN"))
