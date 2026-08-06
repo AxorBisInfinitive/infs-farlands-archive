@@ -123,6 +123,7 @@
     "axisYOverflowFix.TheEndGatewayBlockEntityMixin",
 
     "server.PlayerChunkSenderMixin",
+    "server.ChunkGenerationTaskMixin",
 
     "compat.sodium.SodiumClonedChunkSectionCacheMixin",
     "compat.sodium.SodiumLevelSliceMixin",

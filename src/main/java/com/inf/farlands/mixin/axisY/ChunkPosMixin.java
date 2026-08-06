@@ -10,7 +10,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.lang.reflect.Field;
 import sun.misc.Unsafe;
 
+import com.inf.farlands.Constants;
 import com.inf.farlands.HashUtil;
+import com.inf.farlands.InfFarlands;
 import com.inf.farlands.IntChunkPos;
 
 @Mixin(ChunkPos.class)
@@ -26,8 +28,19 @@ public abstract class ChunkPosMixin {
     @Overwrite
     public static long asLong(int x, int z) {
         long key = ((long) x << 36) | ((long) z & 0xFFFFFFFL);
-        if (HashUtil.getChunk(key) == null) {
+        IntChunkPos existing = HashUtil.getChunk(key);
+        if (existing == null) {
             HashUtil.putChunk(key, new IntChunkPos(x, 0, z));
+            // CPPUT 诊断（#26 CTD 追踪）：越界坐标的 put（28 位截断碰撞源头）
+            if (x > Constants.MAX_CHUNK || x < -Constants.MAX_CHUNK
+                    || z > Constants.MAX_CHUNK || z < -Constants.MAX_CHUNK) {
+                InfFarlands.LOGGER.info("CPPUT key=0x{} x={} z={} oob=true",
+                        Long.toHexString(key), x, z);
+            }
+        } else if (existing.x != x || existing.z != z) {
+            // CPCOLL 诊断（#26 CTD 追踪）：28 位截断碰撞——不同坐标共享同一 key
+            InfFarlands.LOGGER.info("CPCOLL key=0x{} x={} z={} existing={},{}",
+                    Long.toHexString(key), x, z, existing.x, existing.z);
         }
         return key;
     }
@@ -55,6 +68,12 @@ public abstract class ChunkPosMixin {
             UNSAFE.putInt(this, zo, ip.z);
         } catch (Exception e) {
             throw new RuntimeException(e);
+        }
+        // CPCTOR 诊断（#26 CTD 追踪）：new ChunkPos(long) 解码出越界坐标 = 污染落点
+        if (ip.x > Constants.MAX_CHUNK || ip.x < -Constants.MAX_CHUNK
+                || ip.z > Constants.MAX_CHUNK || ip.z < -Constants.MAX_CHUNK) {
+            InfFarlands.LOGGER.info("CPCTOR key=0x{} x={} z={}",
+                    Long.toHexString(packedPos), ip.x, ip.z);
         }
     }
 
