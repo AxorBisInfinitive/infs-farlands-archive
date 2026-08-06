@@ -18,9 +18,9 @@ import org.spongepowered.asm.mixin.Unique;
 
 /**
  * 自定义区块线（三层，粒度从粗到细）：
- *   蓝 2.0：玩家 3x3x3 section 的 16 格线框网格（48 条贯穿线，48x48x48 范围）
- *   红 1.5：玩家 section 所有面的 2 格刻度（2/6/10/14）
- *   黄 1.0：玩家 section + 前后左右上下 6 邻居（十字，7 个）每个面的 4 格刻度
+ *   蓝 3.0：玩家 3x3x3 section 的 16 格线框网格（48 条贯穿线，48x48x48 范围）
+ *   红 4.0：玩家 section 所有面的 2 格刻度（2/6/10/14）
+ *   黄 1.5：玩家 section + 前后左右上下 6 邻居（十字，7 个）每个面的 4 格刻度
  * 粒度错开（蓝 16 / 红 2,6,10,14 / 黄 4,8,12）天然无重叠；
  * 共享面/共享边 = 同一平面同一位置，重复画视觉重合，无需去重标志。
  * 坐标全为相对相机的 float 差值（block 坐标用 double 计算，
@@ -96,8 +96,8 @@ public class ChunkBorderRendererMixin {
         float fY0 = (float) ((double) secY * 16.0 - camY);
         Matrix4f matrix4f = poseStack.last().pose();
 
-        // ---- 蓝层（2.0）：3x3x3 section 线框网格，48 条贯穿线 ----
-        VertexConsumer blue = bufferSource.getBuffer(RenderType.debugLineStrip(2.0));
+        // ---- 蓝层（3.0）：3x3x3 section 线框网格，48 条贯穿线 ----
+        VertexConsumer blue = bufferSource.getBuffer(RenderType.debugLineStrip(3.0));
         for (int dy = -1; dy <= 2; dy++) {
             float y = fY0 + dy * 16.0F;
             for (int dz = -1; dz <= 2; dz++) {
@@ -120,15 +120,15 @@ public class ChunkBorderRendererMixin {
             }
         }
 
-        // ---- 红层（1.5）：玩家 section 所有面 2 格步进（2/6/10/14）----
-        VertexConsumer red = bufferSource.getBuffer(RenderType.debugLineStrip(1.5));
+        // ---- 红层（4.0）：玩家 section 所有面 2 格步进（2/6/10/14）----
+        VertexConsumer red = bufferSource.getBuffer(RenderType.debugLineStrip(4.0));
         for (int axis = 0; axis < 3; axis++) {
             drawFaceGrid(red, matrix4f, f2, fY0, f3, axis, false, 2, 1.0F, 0.0F, 0.0F);
             drawFaceGrid(red, matrix4f, f2, fY0, f3, axis, true, 2, 1.0F, 0.0F, 0.0F);
         }
 
-        // ---- 黄层（1.0）：十字 7 section，每面 4 格步进（4/8/12）----
-        VertexConsumer yellow = bufferSource.getBuffer(RenderType.debugLineStrip(1.0));
+        // ---- 黄层（1.5）：十字 7 section，每面 4 格步进（4/8/12）----
+        VertexConsumer yellow = bufferSource.getBuffer(RenderType.debugLineStrip(1.5));
         for (int[] off : RED_OFFSETS) {
             float ox = f2 + off[0] * 16.0F;
             float oy = fY0 + off[1] * 16.0F;
