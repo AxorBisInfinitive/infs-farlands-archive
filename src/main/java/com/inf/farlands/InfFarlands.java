@@ -101,7 +101,7 @@ public class InfFarlands {
         NeoForge.EVENT_BUS.addListener(this::onPlayerLogout);
         NeoForge.EVENT_BUS.addListener(FarLandsCommands::register);
         if (FMLEnvironment.dist.isClient()) {
-            NeoForge.EVENT_BUS.addListener(FarLandsCommands::registerClient);
+            NeoForge.EVENT_BUS.addListener(ClientFarLandsCommands::registerClient);
         }
         if (FMLEnvironment.dist.isClient()) {
             com.inf.farlands.client.compat.sodium.SodiumWindowSync.register();

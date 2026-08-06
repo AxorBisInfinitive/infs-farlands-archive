@@ -2,7 +2,6 @@ package com.inf.farlands;
 
 import com.mojang.brigadier.CommandDispatcher;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
@@ -18,14 +17,13 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.lighting.LevelLightEngine;
 
-import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 /**
  * 诊断命令：/farlands section light dump —— 服务端 dump 玩家当前 section 的
- * sky/block 光照层全量矩阵；/farlands client section light dump —— 客户端
- * （渲染端）同格式 dump，用于与服务端值对比定位同步断链。op 权限（客户端命令
- * 单机可用）。
+ * sky/block 光照层全量矩阵 + 方块矩阵。op 权限。
+ * 注意：本类不引用任何客户端类（dedicated server 加载）；客户端命令在
+ * ClientFarLandsCommands。
  */
 public class FarLandsCommands {
 
@@ -38,16 +36,6 @@ public class FarLandsCommands {
                                 .then(Commands.literal("light")
                                         .then(Commands.literal("dump")
                                                 .executes(ctx -> dump(ctx.getSource()))))));
-    }
-
-    public static void registerClient(RegisterClientCommandsEvent event) {
-        event.getDispatcher().register(
-                Commands.literal("farlands")
-                        .then(Commands.literal("client")
-                                .then(Commands.literal("section")
-                                        .then(Commands.literal("light")
-                                                .then(Commands.literal("dump")
-                                                        .executes(ctx -> dumpClient(ctx.getSource())))))));
     }
 
     private static int dump(CommandSourceStack source) {
@@ -70,28 +58,7 @@ public class FarLandsCommands {
         return 1;
     }
 
-    private static int dumpClient(CommandSourceStack source) {
-        try {
-            Minecraft mc = Minecraft.getInstance();
-            if (mc.level == null || mc.player == null) {
-                return 1;
-            }
-            BlockPos pos = mc.player.blockPosition();
-            SectionPos sec = SectionPos.of(pos);
-            LevelLightEngine le = mc.level.getLightEngine();
-
-            InfFarlands.LOGGER.info("FLDUMP client pos={},{},{} sec={},{},{}",
-                    pos.getX(), pos.getY(), pos.getZ(), sec.x(), sec.y(), sec.z());
-            dumpLayer(le, LightLayer.SKY, sec);
-            dumpLayer(le, LightLayer.BLOCK, sec);
-            dumpBlocks(mc.level, sec);
-        } catch (Exception e) {
-            InfFarlands.LOGGER.error("FLDUMP client err", e);
-        }
-        return 1;
-    }
-
-    private static void dumpLayer(LevelLightEngine le, LightLayer layer, SectionPos sec) {
+    public static void dumpLayer(LevelLightEngine le, LightLayer layer, SectionPos sec) {
         DataLayer dl = le.getLayerListener(layer).getDataLayerData(sec);
         String tag = layer == LightLayer.SKY ? "SKY" : "BLK";
         if (dl == null) {
@@ -116,7 +83,7 @@ public class FarLandsCommands {
     }
 
     /** 方块矩阵（. = 空气，# = 非空气）——与光照矩阵对照，区分方块格 0（正常）与空气格 0（异常） */
-    private static void dumpBlocks(Level level, SectionPos sec) {
+    public static void dumpBlocks(Level level, SectionPos sec) {
         try {
             net.minecraft.world.level.chunk.ChunkAccess ca = level.getChunk(sec.x(), sec.z(), ChunkStatus.FULL, false);
             if (!(ca instanceof LevelChunk lc)) {
