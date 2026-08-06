@@ -46,6 +46,13 @@ public class Config {
             "Default 131072 (128KB/tick).")
             .defineInRange("sectionSendBytesPerTick", 131072, 1024, 1048576);
 
+    private static final ModConfigSpec.BooleanValue OUTSIDE = BUILDER.comment(
+            "Outside-world mode: when true, the six-sided boundary mechanisms (physical walls,",
+            "out-of-border damage, wall rendering, red vignette) are all disabled so entities",
+            "can leave the world (packet clamps still hold as the last line against int overflow).",
+            "When false (default), all six faces enforce the boundary like vanilla XZ does.")
+            .define("outside", false);
+
     static final ModConfigSpec SPEC = BUILDER.build();
 
     public static int borderAbsoluteMax = Integer.MAX_VALUE;
@@ -55,6 +62,7 @@ public class Config {
     public static int worldGenMaxY = Constants.MAX_BLOCK;
     public static int worldGenMinY = -Constants.MAX_BLOCK;
     public static int sectionSendBytesPerTick = 131072;
+    public static boolean outside = false;
 
     static void onLoad(final ModConfigEvent event) {
         borderAbsoluteMax = BORDER_ABSOLUTE_MAX.get();
@@ -64,5 +72,6 @@ public class Config {
         worldGenMaxY = WORLD_GEN_MAX_Y.get();
         worldGenMinY = WORLD_GEN_MIN_Y.get();
         sectionSendBytesPerTick = SECTION_SEND_BYTES_PER_TICK.get();
+        outside = OUTSIDE.get();
     }
 }

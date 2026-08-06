@@ -120,6 +120,12 @@
     "axisYOverflowFix.ServerPlayerGameModeMixin",
     "axisYOverflowFix.TheEndGatewayBlockEntityMixin",
 
+    "outsideWorld.StaticBorderExtentSixSidedMixin",
+    "outsideWorld.WorldBorderSixSidedMixin",
+    "outsideWorld.LivingEntityBorderDamageMixin",
+    "outsideWorld.GuiBorderVignetteMixin",
+    "outsideWorld.LevelRendererOutsideMixin",
+
     "server.PlayerChunkSenderMixin",
 
     "compat.sodium.SodiumClonedChunkSectionCacheMixin",
