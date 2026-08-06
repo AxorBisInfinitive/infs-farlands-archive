@@ -1,4 +1,4 @@
-package com.inf.farlands.mixin.worldOverflowFix;
+package com.inf.farlands.mixin.threeInt;
 
 import com.inf.farlands.Constants;
 import com.inf.farlands.WorldBoxRenderer;

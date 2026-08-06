@@ -1,4 +1,4 @@
-package com.inf.farlands.mixin.worldOverflowFix;
+package com.inf.farlands.mixin.threeInt;
 
 import com.inf.farlands.WorldBoxRenderer;
 import com.mojang.blaze3d.vertex.PoseStack;
