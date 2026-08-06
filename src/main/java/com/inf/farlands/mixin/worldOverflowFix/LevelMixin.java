@@ -5,12 +5,15 @@ import com.inf.farlands.InfFarlands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 // import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyConstant;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Level.class)
@@ -49,6 +52,25 @@ public class LevelMixin {
                 || Math.abs(pos.getY()) > 100_000_000) {
             InfFarlands.LOGGER.info("C2b pos={},{},{} result={}",
                     pos.getX(), pos.getY(), pos.getZ(), cir.getReturnValue());
+        }
+    }
+
+    // T2 诊断（冻结追踪）：getHeight 耗时（超 100ms 才打）——renderSnowAndRain
+    // 441 次迭代中 getHeight 链（hasChunk 恒 true → primeHeightmaps 懒初始化）的慢路径定位。
+    @Unique
+    private long diagGetHeightStart;
+
+    @Inject(method = "getHeight(Lnet/minecraft/world/level/levelgen/Heightmap$Types;II)I", at = @At("HEAD"))
+    private void diagGetHeightHead(Heightmap.Types type, int x, int z, CallbackInfo ci) {
+        this.diagGetHeightStart = System.nanoTime();
+    }
+
+    @Inject(method = "getHeight(Lnet/minecraft/world/level/levelgen/Heightmap$Types;II)I", at = @At("RETURN"))
+    private void diagGetHeightReturn(Heightmap.Types type, int x, int z,
+            CallbackInfoReturnable<Integer> cir) {
+        long t = System.nanoTime() - this.diagGetHeightStart;
+        if (t > 100_000_000L) {
+            InfFarlands.LOGGER.info("T2 getHeight x={} z={} t={}ms", x, z, t / 1_000_000L);
         }
     }
 }

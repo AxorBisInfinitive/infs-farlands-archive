@@ -1,5 +1,6 @@
 package com.inf.farlands.mixin.axisY;
 
+import com.inf.farlands.InfFarlands;
 import com.inf.farlands.WindowedChunk;
 
 import java.util.Map;
@@ -289,23 +290,32 @@ public abstract class ChunkAccessMixin implements WindowedChunk {
     @SuppressWarnings("null")
     @Overwrite
     public Holder<Biome> getNoiseBiome(int x, int y, int z) {
+        long t0 = System.nanoTime();
         try {
             int j = _sectIdx(QuartPos.toBlock(Mth.clamp(y,
                     QuartPos.fromBlock(this.levelHeightAccessor.getMinBuildHeight()),
                     QuartPos.fromBlock(this.levelHeightAccessor.getMinBuildHeight())
                             + QuartPos.fromBlock(this.levelHeightAccessor.getHeight()) - 1)));
             LevelChunkSection s = this.getSection(j);
+            Holder<Biome> result;
             if (s != null) {
-                return s.getNoiseBiome(x & 3, y & 3, z & 3);
+                result = s.getNoiseBiome(x & 3, y & 3, z & 3);
+            } else {
+                result = this.biomeRegistry != null
+                        ? this.biomeRegistry.getHolderOrThrow(Biomes.PLAINS)
+                        : ((ChunkAccess) (Object) this)
+                                .getLevel()
+                                .registryAccess()
+                                .registryOrThrow(Registries.BIOME)
+                                .getHolderOrThrow(Biomes.PLAINS);
             }
-
-            return this.biomeRegistry != null
-                    ? this.biomeRegistry.getHolderOrThrow(Biomes.PLAINS)
-                    : ((ChunkAccess) (Object) this)
-                            .getLevel()
-                            .registryAccess()
-                            .registryOrThrow(Registries.BIOME)
-                            .getHolderOrThrow(Biomes.PLAINS);
+            // T1 诊断（冻结追踪）：getNoiseBiome 耗时（超 100ms 才打）
+            long t = System.nanoTime() - t0;
+            if (t > 100_000_000L) {
+                InfFarlands.LOGGER.info("T1 getNoiseBiome x={} y={} z={} t={}ms",
+                        x, y, z, t / 1_000_000L);
+            }
+            return result;
 
         } catch (Throwable throwable) {
             CrashReport crashreport = CrashReport.forThrowable(throwable, "Getting biome");
