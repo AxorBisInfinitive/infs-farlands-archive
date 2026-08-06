@@ -26,6 +26,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -284,5 +285,29 @@ public class LevelRendererMixin {
             InfFarlands.LOGGER.info("T4 renderSnowAndRain camX={} camY={} camZ={} t={}ms",
                     camX, camY, camZ, t / 1_000_000L);
         }
+    }
+
+    // ---- 蓝色边界墙修复（#27）：Mth.floor/ceil int 溢出 ----
+    // renderWorldBorder 的面板循环范围 d5/d6 用 Mth.floor(d3-d0)/Mth.ceil(d3+d0)
+    // （返回 int）——玩家坐标 ±2.14B 下 d3±d0 超出 int 范围时溢出：
+    //   正方向 ceil 溢出为负 → d6 = min(负, maxX) → 循环 0 次 → 面板不画
+    //   负方向 floor 溢出为正 → d5 > d6 → 循环 0 次 → 面板不画
+    // 玩家距墙 < 144 格（|coord| > 2147483487）时墙消失。vanilla ±3000 万不触及。
+    // 修复：clamp 到 int 边界（溢出时返回 MAX/MIN）——d6 = min(MAX, maxX) = maxX ✓
+    // 6 个调用点（4 floor + 2 ceil，javap 验证）；f6 相位（floor(d5)&1）的 d5 恒在
+    // 边界内，clamp 恒等。
+
+    @Redirect(method = "renderWorldBorder", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/Mth;floor(D)I"))
+    private static int floorSafe(double value) {
+        double f = Math.floor(value);
+        return f > Integer.MAX_VALUE ? Integer.MAX_VALUE
+             : f < Integer.MIN_VALUE ? Integer.MIN_VALUE : (int) f;
+    }
+
+    @Redirect(method = "renderWorldBorder", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/Mth;ceil(D)I"))
+    private static int ceilSafe(double value) {
+        double c = Math.ceil(value);
+        return c > Integer.MAX_VALUE ? Integer.MAX_VALUE
+             : c < Integer.MIN_VALUE ? Integer.MIN_VALUE : (int) c;
     }
 }
