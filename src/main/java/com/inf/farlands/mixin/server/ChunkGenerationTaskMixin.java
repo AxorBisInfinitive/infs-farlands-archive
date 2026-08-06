@@ -10,7 +10,7 @@ import net.minecraft.world.level.chunk.status.ChunkStatus;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * TASKPOS 诊断（#26 CTD 追踪）：生成任务创建时的中心 chunk 坐标。
@@ -22,7 +22,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class ChunkGenerationTaskMixin {
 
     @Inject(method = "create", at = @At("HEAD"))
-    private static void diagTaskPos(GeneratingChunkMap chunkMap, ChunkStatus targetStatus, ChunkPos pos, CallbackInfo ci) {
+    private static void diagTaskPos(GeneratingChunkMap chunkMap, ChunkStatus targetStatus, ChunkPos pos, CallbackInfoReturnable<ChunkGenerationTask> cir) {
         if (pos.x > 1_000_000 || pos.x < -1_000_000 || pos.z > 1_000_000 || pos.z < -1_000_000) {
             InfFarlands.LOGGER.info("TASKPOS x={} z={}", pos.x, pos.z);
         }
