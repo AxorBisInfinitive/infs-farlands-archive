@@ -151,25 +151,25 @@ public class LevelRendererMixin {
                                 bufferbuilder.addVertex(
                                         (float)((double)k1 - camX - d0 + 0.5), (float)((double)k2 - camY), (float)((double)j1 - camZ - d1 + 0.5)
                                     )
-                                    .setUv(0.0F, (float)(j2 & 3) * 0.25F + f4)
+                                    .setUv(0.0F, (float)j2 * 0.25F + f4)
                                     .setColor(1.0F, 1.0F, 1.0F, f7)
                                     .setLight(k3);
                                 bufferbuilder.addVertex(
                                         (float)((double)k1 - camX + d0 + 0.5), (float)((double)k2 - camY), (float)((double)j1 - camZ + d1 + 0.5)
                                     )
-                                    .setUv(1.0F, (float)(j2 & 3) * 0.25F + f4)
+                                    .setUv(1.0F, (float)j2 * 0.25F + f4)
                                     .setColor(1.0F, 1.0F, 1.0F, f7)
                                     .setLight(k3);
                                 bufferbuilder.addVertex(
                                         (float)((double)k1 - camX + d0 + 0.5), (float)((double)j2 - camY), (float)((double)j1 - camZ + d1 + 0.5)
                                     )
-                                    .setUv(1.0F, (float)(k2 & 3) * 0.25F + f4)
+                                    .setUv(1.0F, (float)k2 * 0.25F + f4)
                                     .setColor(1.0F, 1.0F, 1.0F, f7)
                                     .setLight(k3);
                                 bufferbuilder.addVertex(
                                         (float)((double)k1 - camX - d0 + 0.5), (float)((double)j2 - camY), (float)((double)j1 - camZ - d1 + 0.5)
                                     )
-                                    .setUv(0.0F, (float)(k2 & 3) * 0.25F + f4)
+                                    .setUv(0.0F, (float)k2 * 0.25F + f4)
                                     .setColor(1.0F, 1.0F, 1.0F, f7)
                                     .setLight(k3);
                             } else if (biome$precipitation == Biome.Precipitation.SNOW) {
@@ -199,25 +199,25 @@ public class LevelRendererMixin {
                                 bufferbuilder.addVertex(
                                         (float)((double)k1 - camX - d0 + 0.5), (float)((double)k2 - camY), (float)((double)j1 - camZ - d1 + 0.5)
                                     )
-                                    .setUv(0.0F + f9, (float)(j2 & 3) * 0.25F + f8 + f10)
+                                    .setUv(0.0F + f9, (float)j2 * 0.25F + f8 + f10)
                                     .setColor(1.0F, 1.0F, 1.0F, f5)
                                     .setUv2(i4, l3);
                                 bufferbuilder.addVertex(
                                         (float)((double)k1 - camX + d0 + 0.5), (float)((double)k2 - camY), (float)((double)j1 - camZ + d1 + 0.5)
                                     )
-                                    .setUv(1.0F + f9, (float)(j2 & 3) * 0.25F + f8 + f10)
+                                    .setUv(1.0F + f9, (float)j2 * 0.25F + f8 + f10)
                                     .setColor(1.0F, 1.0F, 1.0F, f5)
                                     .setUv2(i4, l3);
                                 bufferbuilder.addVertex(
                                         (float)((double)k1 - camX + d0 + 0.5), (float)((double)j2 - camY), (float)((double)j1 - camZ + d1 + 0.5)
                                     )
-                                    .setUv(1.0F + f9, (float)(k2 & 3) * 0.25F + f8 + f10)
+                                    .setUv(1.0F + f9, (float)k2 * 0.25F + f8 + f10)
                                     .setColor(1.0F, 1.0F, 1.0F, f5)
                                     .setUv2(i4, l3);
                                 bufferbuilder.addVertex(
                                         (float)((double)k1 - camX - d0 + 0.5), (float)((double)j2 - camY), (float)((double)j1 - camZ - d1 + 0.5)
                                     )
-                                    .setUv(0.0F + f9, (float)(k2 & 3) * 0.25F + f8 + f10)
+                                    .setUv(0.0F + f9, (float)k2 * 0.25F + f8 + f10)
                                     .setColor(1.0F, 1.0F, 1.0F, f5)
                                     .setUv2(i4, l3);
                             }
