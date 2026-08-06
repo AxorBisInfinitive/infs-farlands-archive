@@ -206,6 +206,17 @@ public abstract class SkyLightSectionStorageMixin {
 
     @Overwrite
     protected int getLightValue(long packedPos, boolean updateAll) {
+        // GLVPROBE：目标格无条件探测（零限频）——确认调用是否到达覆写入口
+        IntBlockPos probe = IntBlockPos.getBlockPos(packedPos);
+        if (probe.x == 673 && probe.y == 76 && probe.z == -17) {
+            long psec = SectionPos.blockToSection(packedPos);
+            InfFarlands.LOGGER.info("GLVPROBE pos=673,76,-17 updateAll={} secY={} k={} curLow={} storing={}",
+                    updateAll, SectionPos.y(psec),
+                    topSections(updateAll ? refUpdating() : refVisible())
+                            .get(SectionPos.getZeroNode(psec)),
+                    currentLowestY(updateAll ? refUpdating() : refVisible()),
+                    callStoring(psec));
+        }
         long sec = SectionPos.blockToSection(packedPos);
         int y = SectionPos.y(sec);
         int startY = y;
