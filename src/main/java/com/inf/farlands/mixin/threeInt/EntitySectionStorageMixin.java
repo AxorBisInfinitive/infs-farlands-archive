@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.Unique;
 
 import com.inf.farlands.EntitySectionWindow;
 import com.inf.farlands.IntSectionPos;
+import com.inf.farlands.ServerEntitySectionStorage;
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
@@ -33,7 +34,16 @@ import net.minecraft.world.level.entity.Visibility;
 import net.minecraft.world.phys.AABB;
 
 @Mixin(EntitySectionStorage.class)
-public abstract class EntitySectionStorageMixin<T extends EntityAccess> {
+public abstract class EntitySectionStorageMixin<T extends EntityAccess> implements ServerEntitySectionStorage {
+
+    /** 服务端标记（PersistentEntitySectionManager 构造时置 true；客户端 Transient 不标记）。 */
+    @Unique
+    private boolean serverSide;
+
+    @Override
+    public void markServerSide() {
+        this.serverSide = true;
+    }
 
     @Shadow
     private it.unimi.dsi.fastutil.longs.Long2ObjectFunction<Visibility> intialSectionVisibility;
@@ -53,7 +63,7 @@ public abstract class EntitySectionStorageMixin<T extends EntityAccess> {
     private EntitySection<T> createSection(long sectionPos) {
         long i = getChunkKeyFromSectionKey(sectionPos);
         Visibility visibility = this.intialSectionVisibility.get(i);
-        if (visibility == Visibility.TICKING
+        if (this.serverSide && visibility == Visibility.TICKING
                 && !EntitySectionWindow.inAnyWindow(IntSectionPos.getSectionPos(sectionPos).y)) {
             visibility = Visibility.TRACKED;
         }

@@ -2,6 +2,7 @@ package com.inf.farlands.mixin.threeInt;
 
 import com.inf.farlands.EntitySectionWindow;
 import com.inf.farlands.IntSectionPos;
+import com.inf.farlands.ServerEntitySectionStorage;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.LongSet;
@@ -24,9 +25,25 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(PersistentEntitySectionManager.class)
 public abstract class PersistentEntitySectionManagerMixin<T extends EntityAccess> {
+
+    /**
+     * 方案 A：服务端实体 section 存储标记——createSection 的窗口过滤仅服务端生效
+     * （客户端 TransientEntitySectionManager 也用 EntitySectionStorage，未标记则
+     * 不过滤——客户端实体必须持续 tick 插值，否则瞬移/鬼畜）。
+     */
+    @Inject(method = "<init>(Ljava/lang/Class;Lnet/minecraft/world/level/entity/LevelCallback;Lnet/minecraft/world/level/entity/EntityPersistentStorage;)V", at = @At("RETURN"))
+    private void markStorageServerSide(Class<T> entityClass,
+            net.minecraft.world.level.entity.LevelCallback<T> callbacks,
+            net.minecraft.world.level.entity.EntityPersistentStorage<T> permanentStorage,
+            CallbackInfo ci) {
+        ((ServerEntitySectionStorage) this.sectionStorage).markServerSide();
+    }
 
     @Shadow
     private EntitySectionStorage<T> sectionStorage;
