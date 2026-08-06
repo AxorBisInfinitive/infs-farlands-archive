@@ -62,41 +62,16 @@ public class FarLandsCommands {
             InfFarlands.LOGGER.info("FLDUMP {} secY={} empty", tag, sec.y());
             return;
         }
-        int zero = 0;
-        int full = 0;
-        int mid = 0;
-        StringBuilder zeros = new StringBuilder();
-        StringBuilder mids = new StringBuilder();
-        int zeroShown = 0;
-        int midShown = 0;
-        int baseX = SectionPos.sectionToBlockCoord(sec.x());
-        int baseY = SectionPos.sectionToBlockCoord(sec.y());
-        int baseZ = SectionPos.sectionToBlockCoord(sec.z());
         for (int y = 0; y < 16; y++) {
+            StringBuilder sb = new StringBuilder();
+            sb.append("FLDUMP ").append(tag).append(" secY=").append(sec.y()).append(" y=").append(y);
             for (int z = 0; z < 16; z++) {
+                sb.append("\n  z=").append(z).append(' ');
                 for (int x = 0; x < 16; x++) {
-                    int v = dl.get(x, y, z) & 0xFF;
-                    if (v == 0) {
-                        zero++;
-                        if (zeroShown < 32) {
-                            zeros.append('(').append(baseX + x).append(',').append(baseY + y).append(',')
-                                    .append(baseZ + z).append(')');
-                            zeroShown++;
-                        }
-                    } else if (v == 15) {
-                        full++;
-                    } else {
-                        mid++;
-                        if (midShown < 16) {
-                            mids.append('(').append(baseX + x).append(',').append(baseY + y).append(',')
-                                    .append(baseZ + z).append(")=").append(v);
-                            midShown++;
-                        }
-                    }
+                    sb.append(Character.forDigit(dl.get(x, y, z) & 0xFF, 16));
                 }
             }
+            InfFarlands.LOGGER.info("{}", sb);
         }
-        InfFarlands.LOGGER.info("FLDUMP {} secY={} zero={} full={} mid={} zeros[{}] mid[{}]",
-                tag, sec.y(), zero, full, mid, zeros, mids);
     }
 }
