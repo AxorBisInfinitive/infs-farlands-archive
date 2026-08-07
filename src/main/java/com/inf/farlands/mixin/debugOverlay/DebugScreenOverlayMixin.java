@@ -56,6 +56,8 @@ public abstract class DebugScreenOverlayMixin {
             int vis = -1;
             int queued = -1;
             int storageDirect = -1;
+            String listenerClass = "?";
+            String storageClass = "?";
             try {
                 net.minecraft.world.level.lighting.LevelLightEngine le = this.minecraft.level.getLightEngine();
                 Object skyEngine = le.getLayerListener(LightLayer.SKY);
@@ -63,6 +65,8 @@ public abstract class DebugScreenOverlayMixin {
                         .getDeclaredField("storage");
                 fStorage.setAccessible(true);
                 Object storage = fStorage.get(skyEngine);
+                listenerClass = skyEngine.getClass().getName();
+                storageClass = storage.getClass().getName();
                 java.lang.reflect.Method mGetDL = net.minecraft.world.level.lighting.LayerLightSectionStorage.class
                         .getDeclaredMethod("getDataLayer", long.class, boolean.class);
                 mGetDL.setAccessible(true);
@@ -85,9 +89,9 @@ public abstract class DebugScreenOverlayMixin {
             } catch (Exception e) {
                 InfFarlands.LOGGER.error("F3L reflect err", e);
             }
-            InfFarlands.LOGGER.info("F3L pos={},{},{} sky={} block={} skyDirect={} storageDirect={} vis={} queued={}",
+            InfFarlands.LOGGER.info("F3L pos={},{},{} sky={} block={} skyDirect={} storageDirect={} vis={} queued={} listener={} storage={}",
                     blockpos.getX(), blockpos.getY(), blockpos.getZ(), sky, block, skyDirect, storageDirect, vis,
-                    queued);
+                    queued, listenerClass, storageClass);
         } catch (Exception e) {
             InfFarlands.LOGGER.error("F3L err", e);
         }
