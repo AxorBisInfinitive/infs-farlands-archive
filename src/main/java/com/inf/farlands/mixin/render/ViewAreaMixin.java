@@ -99,24 +99,14 @@ public abstract class ViewAreaMixin {
             int camSecY = Mth.floorDiv(Mth.floor(camera.getY()), 16);
             ChunkPos cpos = camera.chunkPosition();
             int radius = this.sectionGridSizeX / 2;
-            int rcHit = 0;
-            int rcSkipped = 0;
             for (int cx = cpos.x - radius; cx <= cpos.x + radius; cx++) {
                 for (int cz = cpos.z - radius; cz <= cpos.z + radius; cz++) {
                     LevelChunk chunk = (LevelChunk) this.level.getChunk(cx, cz, ChunkStatus.FULL, false);
                     if (chunk != null && !(chunk instanceof EmptyLevelChunk)) {
                         ((WindowedChunk) chunk).moveWindowTo(camSecY);
-                        rcHit++;
                         discardOutsideHoldBoundary(chunk); // §7.3 滑出丢弃
-                    } else {
-                        rcSkipped++;
                     }
                 }
-            }
-            // RC 诊断（#22 追踪）：拉正循环执行记录——相机 section / 命中 / 跳过（仅极端 Y）
-            if (Math.abs(camSecY) > 1_000_000) {
-                InfFarlands.LOGGER.info("RC camSecY={} cpos={},{} hit={} skipped={}",
-                        camSecY, cpos.x, cpos.z, rcHit, rcSkipped);
             }
         }
     }

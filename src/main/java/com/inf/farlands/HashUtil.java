@@ -82,10 +82,6 @@ public class HashUtil {
     }
 
     // --------------------------------------------
-    public static volatile long diagSetStoredLevelCreate = 0;
-    public static volatile long diagBlockPosMiss = 0;
-
-    // --------------------------------------------
 
     public static void trimLookups(long currentTick) {
         long cutoff = currentTick - 600;

@@ -318,22 +318,6 @@ public abstract class SkyLightEngineMixin {
      * 134M range is pure waste.  Capping the start rather than the end
      * prevents the loop body from running 134M times per chunk.
      */
-    /** 诊断（FILL）：fill 循环范围——i1 异常时 fill 0 次（露天 sky 0 候选 H2） */
-    @Unique
-    private static volatile long lastFillLog = 0;
-
-    @Unique
-    private void logFill(ChunkPos chunkPos, int rawL, int i1, int cappedL, int srcHigh) {
-        long now = System.currentTimeMillis();
-        long last = lastFillLog;
-        if (now - last < 1000) {
-            return;
-        }
-        lastFillLog = now;
-        InfFarlands.LOGGER.info("FILL chunk={},{} rawL={} i1={} cappedL={} srcHigh={}",
-                chunkPos.x, chunkPos.z, rawL, i1, cappedL, srcHigh);
-    }
-
     @Overwrite
     public void setLightEnabled(ChunkPos chunkPos, boolean lightEnabled) {
         storageSetLightEnabled(
@@ -347,7 +331,6 @@ public abstract class SkyLightEngineMixin {
             int j = SectionPos.blockToSectionCoord(i) + 1;
             int i1 = Math.max(storageGetBottomSectionY(), j);
             int cappedL = Math.min(rawL, i1 + 512 + 1);
-            this.logFill(chunkPos, rawL, i1, cappedL, sources.getHighestLowestSourceY());
             for (int j1 = cappedL - 1; j1 >= i1; j1--) {
                 long secKey = HashUtil.hashSection(chunkPos.x, j1, chunkPos.z);
                 DataLayer datalayer = getLayerFast(secKey);
@@ -731,37 +714,6 @@ public abstract class SkyLightEngineMixin {
         return chunk != null ? chunk.getSkyLightSources() : emptyChunkSources;
     }
 
-    /** 诊断（PSEC）：propagateLightSources 无层 section 跳过（needCols = 该层应写 15 的列数） */
-    @Unique
-    private static volatile long lastPsecLog = 0;
-
-    @Unique
-    private void logPsec(ChunkPos chunkPos, int secY, int needCols) {
-        long now = System.currentTimeMillis();
-        long last = lastPsecLog;
-        if (now - last < 1000) {
-            return;
-        }
-        lastPsecLog = now;
-        InfFarlands.LOGGER.info("PSEC chunk={},{} secY={} needCols={} skipNull", chunkPos.x, chunkPos.z, secY, needCols);
-    }
-
-    /** 诊断（PLSW）：propagateLightSources 的 sourceY 范围（16×16 列扫描，限频 1s） */
-    @Unique
-    private static volatile long lastPlswLog = 0;
-
-    @Unique
-    private void logPlsw(ChunkPos chunkPos, int srcMin, int srcMax, int bottomSecY, int cappedTop) {
-        long now = System.currentTimeMillis();
-        long last = lastPlswLog;
-        if (now - last < 1000) {
-            return;
-        }
-        lastPlswLog = now;
-        InfFarlands.LOGGER.info("PLSW chunk={},{} srcMin={} srcMax={} bottom={} cappedTop={}",
-                chunkPos.x, chunkPos.z, srcMin, srcMax, bottomSecY, cappedTop);
-    }
-
     @Overwrite
     public void propagateLightSources(ChunkPos chunkPos) {
         long zeroNode = SectionPos.getZeroNode(chunkPos.x, chunkPos.z);
@@ -779,36 +731,10 @@ public abstract class SkyLightEngineMixin {
         int coordX = SectionPos.sectionToBlockCoord(chunkPos.x);
         int coordZ = SectionPos.sectionToBlockCoord(chunkPos.z);
 
-        // PLSW：sourceY 范围（16×16 列）——暗区候选：sourceY 判错导致写 15 范围偏移
-        int srcMin = Integer.MAX_VALUE;
-        int srcMax = Integer.MIN_VALUE;
-        for (int k = 0; k < 16; k++) {
-            for (int j = 0; j < 16; j++) {
-                int sy = s0.getLowestSourceY(k, j);
-                if (sy < srcMin) {
-                    srcMin = sy;
-                }
-                if (sy > srcMax) {
-                    srcMax = sy;
-                }
-            }
-        }
-        this.logPlsw(chunkPos, srcMin, srcMax, bottomSecY, cappedTop);
-
         for (int i = cappedTop - 1; i >= bottomSecY; i--) {
             long sec = HashUtil.hashSection(chunkPos.x, i, chunkPos.z);
             DataLayer dataLayer = callGetDLToWrite(sec);
             if (dataLayer == null) {
-                int blockCoordYLarger = SectionPos.sectionToBlockCoord(i) + 15;
-                int needCols = 0;
-                for (int k = 0; k < 16; k++) {
-                    for (int j = 0; j < 16; j++) {
-                        if (s0.getLowestSourceY(k, j) <= blockCoordYLarger) {
-                            needCols++;
-                        }
-                    }
-                }
-                this.logPsec(chunkPos, i, needCols);
                 continue;
             }
 

@@ -16,8 +16,6 @@
     "audioOverflowFix.SnifferSoundInstanceMixin",
     "audioOverflowFix.SoundEngineMixin",
 
-    "debugOverlay.DebugScreenOverlayMixin",
-
     "noise.NoiseBasedChunkGeneratorMixin",
     "noise.NoiseChunkMixin",
 
@@ -79,11 +77,8 @@
     "worldOverflowFix.AABBMixin",
     "worldOverflowFix.BoundingBoxMixin",
     "worldOverflowFix.BeaconBlockEntityMixin",
-    "worldOverflowFix.BlockStatePredictionHandlerMixin",
-    "worldOverflowFix.BlockItemMixin",
     "worldOverflowFix.BrushableBlockMixin",
     "worldOverflowFix.ChunkGeneratorMixin",
-    "worldOverflowFix.ClientChunkCacheMixin",
     "worldOverflowFix.ClientPacketListenerMixin",
     "worldOverflowFix.FallingBlockMixin",
     "worldOverflowFix.GoalUtilsMixin",
@@ -120,7 +115,6 @@
     "axisYOverflowFix.EntityVoidDamageMixin",
     "axisYOverflowFix.HeightmapMixin",
     "axisYOverflowFix.ServerGamePacketListenerImplMixin",
-    "axisYOverflowFix.ServerPlayerGameModeMixin",
     "axisYOverflowFix.TheEndGatewayBlockEntityMixin",
 
     "outsideWorld.StaticBorderExtentSixSidedMixin",
@@ -130,7 +124,6 @@
     "outsideWorld.LevelRendererOutsideMixin",
 
     "server.PlayerChunkSenderMixin",
-    "server.ServerChunkCacheMixin",
 
     "compat.sodium.SodiumClonedChunkSectionCacheMixin",
     "compat.sodium.SodiumLevelSliceMixin",

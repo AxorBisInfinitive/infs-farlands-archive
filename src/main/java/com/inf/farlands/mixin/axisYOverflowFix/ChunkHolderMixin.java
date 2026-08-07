@@ -1,6 +1,5 @@
 package com.inf.farlands.mixin.axisYOverflowFix;
 
-import com.inf.farlands.InfFarlands;
 import com.inf.farlands.WindowedChunk;
 import com.inf.farlands.network.FarLandsSectionBlocksUpdatePacket;
 
@@ -22,9 +21,7 @@ import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.lighting.LevelLightEngine;
@@ -34,9 +31,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ChunkHolder.class)
 public class ChunkHolderMixin {
@@ -91,47 +85,6 @@ public class ChunkHolderMixin {
         }
     }
 
-    /**
-     * 诊断（LIGHTPKT）：光照包发送内容采样——与 ClientboundLightUpdatePacketData.prepareSectionData
-     * 同一表达式（getLayerListener(layer).getDataLayerData(SectionPos.of(chunkPos, minLightSection+i)）），
-     * 采样值 = 包内实际数据。sample 编码：-1 = 无数据层，-2 = 空层，≥0 = (0,0,0) 格值。
-     */
-    @Unique
-    private void logLightPkt(ChunkPos cpos, LevelLightEngine le, BitSet blockMask, BitSet skyMask) {
-        StringBuilder blockSb = new StringBuilder();
-        for (int i = blockMask.nextSetBit(0); i >= 0; i = blockMask.nextSetBit(i + 1)) {
-            SectionPos spos = SectionPos.of(cpos, le.getMinLightSection() + i);
-            DataLayer dl = le.getLayerListener(LightLayer.BLOCK).getDataLayerData(spos);
-            int sample = dl == null ? -1 : (dl.isEmpty() ? -2 : (dl.get(0, 0, 0) & 0xFF));
-            blockSb.append(i).append('=').append(sample).append(' ');
-        }
-        StringBuilder skySb = new StringBuilder();
-        for (int i = skyMask.nextSetBit(0); i >= 0; i = skyMask.nextSetBit(i + 1)) {
-            SectionPos spos = SectionPos.of(cpos, le.getMinLightSection() + i);
-            DataLayer dl = le.getLayerListener(LightLayer.SKY).getDataLayerData(spos);
-            int sample = dl == null ? -1 : (dl.isEmpty() ? -2 : (dl.get(0, 0, 0) & 0xFF));
-            skySb.append(i).append('=').append(sample).append(' ');
-        }
-        InfFarlands.LOGGER.info("LIGHTPKT chunk={},{} blockSecs={} blockSamples[{}] skySecs={} skySamples[{}]",
-                cpos.x, cpos.z, blockMask.cardinality(), blockSb, skyMask.cardinality(), skySb);
-    }
-
-    /**
-     * 诊断（SLC）：filter 设置链 F3/F4——HEAD 打 secY 与 light 范围，
-     * RETURN 打 filter 最终状态（getChunkIfPresent null 或 range 失败 → filter 不变）。
-     */
-    @Inject(method = "sectionLightChanged", at = @At("HEAD"))
-    private void diagSectionLightChangedHead(LightLayer type, int sectionY, CallbackInfo ci) {
-        InfFarlands.LOGGER.info("SLC head type={} secY={} range=[{},{}]",
-                type.name(), sectionY, this.lightEngine.getMinLightSection(), this.lightEngine.getMaxLightSection());
-    }
-
-    @Inject(method = "sectionLightChanged", at = @At("RETURN"))
-    private void diagSectionLightChangedTail(LightLayer type, int sectionY, CallbackInfo ci) {
-        InfFarlands.LOGGER.info("SLC tail filterB={} filterS={}",
-                this.blockChangedLightSectionFilter.cardinality(), this.skyChangedLightSectionFilter.cardinality());
-    }
-
     @Overwrite
     public void broadcastChanges(LevelChunk chunk) {
         if (this.hasChangedSections || !this.skyChangedLightSectionFilter.isEmpty() || !this.blockChangedLightSectionFilter.isEmpty()) {
@@ -139,8 +92,6 @@ public class ChunkHolderMixin {
             if (!this.skyChangedLightSectionFilter.isEmpty() || !this.blockChangedLightSectionFilter.isEmpty()) {
                 List<ServerPlayer> list = this.playerProvider.getPlayers(chunk.getPos(), true);
                 if (!list.isEmpty()) {
-                    this.logLightPkt(chunk.getPos(), this.lightEngine,
-                            this.blockChangedLightSectionFilter, this.skyChangedLightSectionFilter);
                     this.broadcast(list, new ClientboundLightUpdatePacket(
                             chunk.getPos(), this.lightEngine,
                             this.skyChangedLightSectionFilter, this.blockChangedLightSectionFilter));
@@ -151,11 +102,6 @@ public class ChunkHolderMixin {
 
             if (this.hasChangedSections) {
                 List<ServerPlayer> list1 = this.playerProvider.getPlayers(chunk.getPos(), false);
-                // S6 诊断（#22 追踪）：广播入口——chunk pos / 玩家列表 / 变更 section 集合
-                if (Math.abs(chunk.getPos().x) > 100_000_000 || Math.abs(chunk.getPos().z) > 100_000_000) {
-                    InfFarlands.LOGGER.info("S6 chunk={},{} players={} sections={}",
-                            chunk.getPos().x, chunk.getPos().z, list1.size(), this.changedSectionsMap.keySet());
-                }
                 for (Map.Entry<Integer, ShortSet> entry : this.changedSectionsMap.entrySet()) {
                     ShortSet shortset = entry.getValue();
                     if (shortset.isEmpty()) {
@@ -167,12 +113,6 @@ public class ChunkHolderMixin {
                         if (shortset.size() == 1) {
                             BlockPos blockpos = sectionpos.relativeToBlockPos(shortset.iterator().nextShort());
                             BlockState blockstate = level.getBlockState(blockpos);
-                            // S7 诊断（#22 追踪）：单方块广播——pos 解码值 / 状态 / 玩家数量
-                            if (Math.abs(blockpos.getX()) > 100_000_000 || Math.abs(blockpos.getZ()) > 100_000_000
-                                    || Math.abs(blockpos.getY()) > 100_000_000) {
-                                InfFarlands.LOGGER.info("S7 pos={},{},{} state={} players={}",
-                                        blockpos.getX(), blockpos.getY(), blockpos.getZ(), blockstate, list1.size());
-                            }
                             this.broadcast(list1, new ClientboundBlockUpdatePacket(blockpos, blockstate));
                             this.broadcastBlockEntityIfNeeded(list1, level, blockpos, blockstate);
                         } else {

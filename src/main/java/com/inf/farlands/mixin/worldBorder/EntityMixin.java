@@ -66,19 +66,4 @@ public abstract class EntityMixin {
     private double skipZClampOnLoad(double value, double min, double max) {
         return value;
     }
-
-    // CB 诊断（冻结追踪）：checkInsideBlocks 入口 aabb 快照（仅极端坐标）。
-    // 冻结时 CPU 100% 在 L1036 循环内——入口日志在循环之前，冻结时刻已打出。
-    @Inject(method = "checkInsideBlocks()V", at = @At("HEAD"))
-    private void diagCheckInsideBlocks(CallbackInfo ci) {
-        Entity self = (Entity) (Object) this;
-        AABB aabb = self.getBoundingBox();
-        if (Math.abs(aabb.minX) > 100_000_000.0 || Math.abs(aabb.maxX) > 100_000_000.0
-                || Math.abs(aabb.minY) > 100_000_000.0 || Math.abs(aabb.maxY) > 100_000_000.0
-                || Math.abs(aabb.minZ) > 100_000_000.0 || Math.abs(aabb.maxZ) > 100_000_000.0) {
-            InfFarlands.LOGGER.info("CB pos={},{},{} aabb=[{},{},{},{},{},{}]",
-                    self.getX(), self.getY(), self.getZ(),
-                    aabb.minX, aabb.minY, aabb.minZ, aabb.maxX, aabb.maxY, aabb.maxZ);
-        }
-    }
 }

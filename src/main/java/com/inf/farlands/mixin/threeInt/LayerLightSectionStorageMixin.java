@@ -1,12 +1,9 @@
 package com.inf.farlands.mixin.threeInt;
 
-import com.inf.farlands.HashUtil;
-import com.inf.farlands.InfFarlands;
 import com.inf.farlands.IntBlockPos;
 import com.inf.farlands.IntSectionPos;
 
 import it.unimi.dsi.fastutil.longs.Long2ByteMap;
-import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.LongSet;
 
 import net.minecraft.core.SectionPos;
@@ -14,15 +11,10 @@ import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.chunk.LightChunk;
 import net.minecraft.world.level.chunk.LightChunkGetter;
 import net.minecraft.world.level.lighting.LayerLightSectionStorage;
-import net.minecraft.world.level.lighting.LightEngine;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.Unique;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(LayerLightSectionStorage.class)
 public abstract class LayerLightSectionStorageMixin {
@@ -36,15 +28,6 @@ public abstract class LayerLightSectionStorageMixin {
     protected DataLayer getDataLayerToWrite(long sectionPos) {
         return null;
     }
-    // protected int getStoredLevel(long levelPos) {
-    // long i = SectionPos.blockToSection(levelPos);
-    // DataLayer datalayer = this.getDataLayer(i, true);
-    // return datalayer.get(
-    // SectionPos.sectionRelative(BlockPos.getX(levelPos)),
-    // SectionPos.sectionRelative(BlockPos.getY(levelPos)),
-    // SectionPos.sectionRelative(BlockPos.getZ(levelPos))
-    // );
-    // }
 
     @Overwrite
     protected int getStoredLevel(long levelPos) {
@@ -66,44 +49,6 @@ public abstract class LayerLightSectionStorageMixin {
         }
         return 0;
     }
-    // protected void setStoredLevel(long levelPos, int lightLevel) {
-    // long i = SectionPos.blockToSection(levelPos);
-    // DataLayer datalayer;
-    // if (this.changedSections.add(i)) {
-    // datalayer = this.updatingSectionData.copyDataLayer(i);
-    // } else {
-    // datalayer = this.getDataLayer(i, true);
-    // }
-
-    // datalayer.set(
-    // SectionPos.sectionRelative(BlockPos.getX(levelPos)),
-    // SectionPos.sectionRelative(BlockPos.getY(levelPos)),
-    // SectionPos.sectionRelative(BlockPos.getZ(levelPos)),
-    // lightLevel
-    // );
-    // SectionPos.aroundAndAtBlockPos(levelPos,
-    // this.sectionsAffectedByLightUpdates::add);
-    // }
-    @Shadow
-    @SuppressWarnings("rawtypes")
-    private net.minecraft.world.level.lighting.DataLayerStorageMap updatingSectionData;
-
-    /** 诊断（WROTE）：光照写入事件（level > 0；NULL = getDataLayerToWrite 无层跳写） */
-    @Unique
-    private static volatile long lastLightWrite = 0;
-
-    @Unique
-    private void logWrote(String tag, IntBlockPos pos, int level) {
-        long now = System.currentTimeMillis();
-        long last = lastLightWrite;
-        if (now - last < 200) {
-            return;
-        }
-        lastLightWrite = now;
-        String layerName = (Object) this instanceof net.minecraft.world.level.lighting.SkyLightSectionStorage ? "SKY" : "BLOCK";
-        InfFarlands.LOGGER.info("WROTE {} layer={} pos={},{},{} level={}",
-                tag, layerName, pos.x, pos.y, pos.z, level);
-    }
 
     @Overwrite
     protected void setStoredLevel(long levelPos, int lightLevel) {
@@ -113,16 +58,11 @@ public abstract class LayerLightSectionStorageMixin {
         if (dl == null) {
             // #1 修复：updating 无条目 = side-channel miss 的垃圾 secKey（位解码无法还原哈希坐标）
             // → 跳过写入，不创建条目（无 state 的条目永不被清理链清除 → 无限泄漏 → swap copy OOM）
-            HashUtil.diagSetStoredLevelCreate++;
-            this.logWrote("NULL", pos, lightLevel);
             return;
         }
         dl.set(SectionPos.sectionRelative(pos.x), SectionPos.sectionRelative(pos.y), SectionPos.sectionRelative(pos.z),
                 lightLevel);
         SectionPos.aroundAndAtBlockPos(levelPos, this.sectionsAffectedByLightUpdates::add);
-        if (lightLevel > 0) {
-            this.logWrote("OK", pos, lightLevel);
-        }
     }
 
     @Shadow
@@ -150,73 +90,6 @@ public abstract class LayerLightSectionStorageMixin {
 
     @Shadow
     private LongSet sectionsAffectedByLightUpdates;
-
-    @Shadow
-    protected LongSet changedSections;
-
-    @Shadow
-    protected Long2ObjectMap<DataLayer> queuedSections;
-
-    @Shadow
-    protected volatile boolean hasInconsistencies;
-
-    /** 诊断（SWAP）：光照更新交换——affected 非空才打（F1：写入路径是否标脏） */
-    @Unique
-    private static volatile long lastSwapLog = 0;
-
-    @Unique
-    private void logSwap(int affected, int changed) {
-        if (affected <= 0) {
-            return;
-        }
-        long now = System.currentTimeMillis();
-        long last = lastSwapLog;
-        if (now - last < 1000) {
-            return;
-        }
-        lastSwapLog = now;
-        InfFarlands.LOGGER.info("SWAP affected={} changed={}", affected, changed);
-    }
-
-    @Inject(method = "swapSectionMap", at = @At("HEAD"))
-    private void diagSwap(CallbackInfo ci) {
-        this.logSwap(this.sectionsAffectedByLightUpdates.size(), this.changedSections.size());
-    }
-
-    /** 诊断（QUEUE）：queued 消费状态——只打 HEAD，连续采样差分 = 每 tick 消费量（Q2） */
-    @Unique
-    private static volatile long lastQueueLog = 0;
-
-    @Unique
-    private void logQueue() {
-        long now = System.currentTimeMillis();
-        long last = lastQueueLog;
-        if (now - last < 1000) {
-            return;
-        }
-        lastQueueLog = now;
-        String layerName = (Object) this instanceof net.minecraft.world.level.lighting.SkyLightSectionStorage ? "SKY" : "BLOCK";
-        InfFarlands.LOGGER.info("QUEUE head layer={} queued={} hasInc={}",
-                layerName, this.queuedSections.size(), this.hasInconsistencies);
-    }
-
-    @Inject(method = "markNewInconsistencies", at = @At("HEAD"))
-    private void diagQueueHead(LightEngine lightEngine, CallbackInfo ci) {
-        this.logQueue();
-    }
-
-    /** 诊断（QSEC）：queued 写入的 section（Q1：queued 的 section Y 分布） */
-    @Unique
-    private void logQueueSec(long sectionPos, boolean hasData) {
-        String layerName = (Object) this instanceof net.minecraft.world.level.lighting.SkyLightSectionStorage ? "SKY" : "BLOCK";
-        InfFarlands.LOGGER.info("QSEC layer={} secY={} hasData={}",
-                layerName, SectionPos.y(sectionPos), hasData);
-    }
-
-    @Inject(method = "queueSectionData", at = @At("RETURN"))
-    private void diagQueueSec(long sectionPos, DataLayer data, CallbackInfo ci) {
-        this.logQueueSec(sectionPos, data != null);
-    }
 
     @Overwrite
     protected void markSectionAndNeighborsAsAffected(long sectionPos) {
