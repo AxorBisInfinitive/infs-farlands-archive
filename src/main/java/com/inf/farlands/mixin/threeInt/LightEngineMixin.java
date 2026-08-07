@@ -26,6 +26,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(LightEngine.class)
 public abstract class LightEngineMixin {
@@ -38,7 +39,7 @@ public abstract class LightEngineMixin {
 
     /** 诊断（LE）：LightEngine.getLightValue(BlockPos) 入口计数——玩家格匹配计入 leProbeCount */
     @Inject(method = "getLightValue", at = @At("HEAD"))
-    private void diagGetLightValue(BlockPos levelPos, CallbackInfo ci) {
+    private void diagGetLightValue(BlockPos levelPos, CallbackInfoReturnable<Integer> cir) {
         com.inf.farlands.LightDiag.leEnterCount++;
         if (levelPos.getX() == com.inf.farlands.LightDiag.probeX
                 && levelPos.getY() == com.inf.farlands.LightDiag.probeY
