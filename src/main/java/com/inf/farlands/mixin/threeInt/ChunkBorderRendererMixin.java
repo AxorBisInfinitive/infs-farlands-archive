@@ -1,6 +1,6 @@
 package com.inf.farlands.mixin.threeInt;
 
-import com.inf.farlands.Constants;
+import com.inf.farlands.Config;
 import com.inf.farlands.WorldBoxRenderer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -202,53 +202,83 @@ public class ChunkBorderRendererMixin implements WorldBoxRenderer {
     }
 
     /**
-     * 世界盒（RGB 渐变，pi 线宽）：位置比例盒，边长 256。
-     * 独立于区块线渲染（DebugRenderer 三态：state 1 只画世界盒、state 2 全画）。
-     * 顶点颜色 = 世界方向（R=(sx+1)/2, G=(sy+1)/2, B=(sz+1)/2）→ RGB 立方体，
-     * 棱上两端颜色插值渐变；颜色贴世界坐标（玩家移动不变色）。
-     * 8 顶点 = 盒中心 ± 128，盒中心 = cam − p×128（p = cam/MAX_BLOCK 归一化位置）
-     * → 玩家在盒内位置 = 世界位置的比例映射，任何位置相对几何真实。
-     * 顶点相对相机 = 128×(±1 − p)，只依赖 p（与 cam 无关），值域 [−256, 256] float 精确。
+     * 世界盒（RGB 渐变，pi 线宽）：真实世界立方体的 12 条边（±(borderAbsoluteMax-16)，
+     * 与 outsideWorld 六面体墙对齐），双模式渲染保证所有位置可见：
+     *   - 近距离（边与 far 球相交）：真实段——线段裁剪到 far 球（相对相机 < 2048，
+     *     float 精度 0.125 格），位置精确。
+     *   - 远距离（完全在 far 球外）：透视投影段——两端点方向（double 归一化）× far，
+     *     画在 far 平面上（真实透视：远处边向消失点收缩）。
+     * 切换无缝：真实段端点 = far 球交点 = 投影段起点（同一方向）。
+     * 顶点颜色 = 世界方向（8 角 RGB 立方体，角坐标 ±1 → 色 0/1），棱上两端渐变，
+     * 颜色贴世界坐标（玩家移动不变色）。全 double 计算（±2.147B 无溢出）。
      */
     @Override
     public void renderWorldBox(PoseStack poseStack, MultiBufferSource bufferSource, double camX, double camY, double camZ) {
         Matrix4f matrix4f = poseStack.last().pose();
         VertexConsumer world = bufferSource.getBuffer(RenderType.debugLineStrip(2.7182818 + 3.1415926));
-        double pX = Mth.clamp(camX / Constants.MAX_BLOCK, -1.0, 1.0);
-        double pY = Mth.clamp(camY / Constants.MAX_BLOCK, -1.0, 1.0);
-        double pZ = Mth.clamp(camZ / Constants.MAX_BLOCK, -1.0, 1.0);
-        float h = 128.0F;
-        for (int sy = -1; sy <= 1; sy += 2) {
-            for (int sz = -1; sz <= 1; sz += 2) {
-                float y = h * ((float) sy - (float) pY);
-                float z = h * ((float) sz - (float) pZ);
-                float x1 = h * (-1.0F - (float) pX);
-                float x2 = h * (1.0F - (float) pX);
-                float gy = (sy + 1) * 0.5F;
-                float gz = (sz + 1) * 0.5F;
-                addLineGradient(world, matrix4f, x1, y, z, x2, y, z, 0.0F, gy, gz, 1.0F, gy, gz);
-            }
-        }
-        for (int sx = -1; sx <= 1; sx += 2) {
-            for (int sz = -1; sz <= 1; sz += 2) {
-                float x = h * ((float) sx - (float) pX);
-                float z = h * ((float) sz - (float) pZ);
-                float y1 = h * (-1.0F - (float) pY);
-                float y2 = h * (1.0F - (float) pY);
-                float gx = (sx + 1) * 0.5F;
-                float gz = (sz + 1) * 0.5F;
-                addLineGradient(world, matrix4f, x, y1, z, x, y2, z, gx, 0.0F, gz, gx, 1.0F, gz);
-            }
-        }
-        for (int sx = -1; sx <= 1; sx += 2) {
-            for (int sy = -1; sy <= 1; sy += 2) {
-                float x = h * ((float) sx - (float) pX);
-                float y = h * ((float) sy - (float) pY);
-                float z1 = h * (-1.0F - (float) pZ);
-                float z2 = h * (1.0F - (float) pZ);
-                float gx = (sx + 1) * 0.5F;
-                float gy = (sy + 1) * 0.5F;
-                addLineGradient(world, matrix4f, x, y, z1, x, y, z2, gx, gy, 0.0F, gx, gy, 1.0F);
+        double limit = Config.borderAbsoluteMax - 16.0;
+        double far = 2048.0;
+        double[] cam = { camX, camY, camZ };
+        for (int axis = 0; axis < 3; axis++) {
+            int a1 = (axis + 1) % 3;
+            int a2 = (axis + 2) % 3;
+            for (int sf1 = -1; sf1 <= 1; sf1 += 2) {
+                for (int sf2 = -1; sf2 <= 1; sf2 += 2) {
+                    // 两端点世界坐标（变化轴 ±limit，固定两轴 sf·limit）
+                    double[] e0 = new double[3];
+                    double[] e1 = new double[3];
+                    e0[a1] = e1[a1] = sf1 * limit;
+                    e0[a2] = e1[a2] = sf2 * limit;
+                    e0[axis] = -limit;
+                    e1[axis] = limit;
+                    // 相机空间
+                    double[] v0 = { e0[0] - cam[0], e0[1] - cam[1], e0[2] - cam[2] };
+                    double[] v1 = { e1[0] - cam[0], e1[1] - cam[1], e1[2] - cam[2] };
+                    // 两端角色（立方体角世界方向 → 色 0/1）
+                    int[] s0 = { 0, 0, 0 };
+                    int[] s1 = { 0, 0, 0 };
+                    s0[axis] = -1;
+                    s1[axis] = 1;
+                    s0[a1] = s1[a1] = sf1;
+                    s0[a2] = s1[a2] = sf2;
+                    float[] c0 = { (s0[0] + 1) * 0.5F, (s0[1] + 1) * 0.5F, (s0[2] + 1) * 0.5F };
+                    float[] c1 = { (s1[0] + 1) * 0.5F, (s1[1] + 1) * 0.5F, (s1[2] + 1) * 0.5F };
+
+                    double len0 = Math.sqrt(v0[0] * v0[0] + v0[1] * v0[1] + v0[2] * v0[2]);
+                    double len1 = Math.sqrt(v1[0] * v1[0] + v1[1] * v1[1] + v1[2] * v1[2]);
+
+                    // 线段-远球相交：V(t) = v0 + t·d，|V(t)| = far
+                    double[] d = { v1[0] - v0[0], v1[1] - v0[1], v1[2] - v0[2] };
+                    double a = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+                    double b = 2.0 * (v0[0] * d[0] + v0[1] * d[1] + v0[2] * d[2]);
+                    double c = (v0[0] * v0[0] + v0[1] * v0[1] + v0[2] * v0[2]) - far * far;
+                    double disc = b * b - 4.0 * a * c;
+
+                    if (len0 < far || len1 < far || disc >= 0) {
+                        // 真实模式：段裁剪到 far 球（与 [0,1] 相交）
+                        double t0 = 0.0, t1 = 1.0;
+                        if (disc >= 0) {
+                            double sq = Math.sqrt(disc);
+                            double ta = (-b - sq) / (2.0 * a);
+                            double tb = (-b + sq) / (2.0 * a);
+                            if (ta > t0) t0 = ta;
+                            if (tb < t1) t1 = tb;
+                        }
+                        if (t1 > t0) {
+                            double px0 = v0[0] + t0 * d[0], py0 = v0[1] + t0 * d[1], pz0 = v0[2] + t0 * d[2];
+                            double px1 = v0[0] + t1 * d[0], py1 = v0[1] + t1 * d[1], pz1 = v0[2] + t1 * d[2];
+                            addLineGradient(world, matrix4f, (float) px0, (float) py0, (float) pz0,
+                                    (float) px1, (float) py1, (float) pz1, c0[0], c0[1], c0[2], c1[0], c1[1], c1[2]);
+                        }
+                    } else {
+                        // 投影模式：方向 × far（画在 far 平面上）
+                        double dx0 = v0[0] / len0, dy0 = v0[1] / len0, dz0 = v0[2] / len0;
+                        double dx1 = v1[0] / len1, dy1 = v1[1] / len1, dz1 = v1[2] / len1;
+                        addLineGradient(world, matrix4f, (float) (dx0 * far), (float) (dy0 * far), (float) (dz0 * far),
+                                (float) (dx1 * far), (float) (dy1 * far), (float) (dz1 * far),
+                                c0[0], c0[1], c0[2], c1[0], c1[1], c1[2]);
+                    }
+                }
             }
         }
     }
