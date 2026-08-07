@@ -1,5 +1,7 @@
-package com.inf.farlands;
+package com.inf.farlands.client;
 
+import com.inf.farlands.FarLandsCommands;
+import com.inf.farlands.InfFarlands;
 import com.mojang.brigadier.CommandDispatcher;
 
 import net.minecraft.client.Minecraft;
