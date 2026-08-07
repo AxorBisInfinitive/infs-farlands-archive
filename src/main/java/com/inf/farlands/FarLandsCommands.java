@@ -51,7 +51,7 @@ public class FarLandsCommands {
             dumpLayer(le, LightLayer.SKY, sec);
             dumpLayer(le, LightLayer.BLOCK, sec);
             dumpBlocks(level, sec);
-            source.sendSuccess(() -> Component.literal("farlands section light dump -> 见服务端日志"), false);
+            source.sendSuccess(() -> Component.translatable("commands.farlands.section.light.dump"), false);
         } catch (Exception e) {
             InfFarlands.LOGGER.error("FLDUMP server err", e);
         }
