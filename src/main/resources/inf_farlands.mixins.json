@@ -107,6 +107,7 @@
     "worldOverflowFix.GroundPathNavigationMixin",
     "worldOverflowFix.JigsawPlacementMixin",
     "worldOverflowFix.LevelMixin",
+    "worldOverflowFix.LevelRendererSetBlocksDirtyMixin",
     "worldOverflowFix.LocalPlayerMixin",
     "worldOverflowFix.MineshaftPieces$MineShaftCorridorMixin",
     "worldOverflowFix.MineshaftPieces$MineShaftPieceMixin",
