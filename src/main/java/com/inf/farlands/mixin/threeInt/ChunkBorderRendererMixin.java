@@ -20,6 +20,8 @@ import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 
+import java.util.ArrayList;
+
 /**
  * 自定义区块线（三层，粒度从粗到细）：
  *   蓝 3.0：玩家 3x3x3 section 的 16 格线框网格（48 条贯穿线，48x48x48 范围）
@@ -205,13 +207,12 @@ public class ChunkBorderRendererMixin implements WorldBoxRenderer {
 
     /**
      * 世界盒（RGB 渐变，pi 线宽）：真实世界立方体的 12 条边（±(borderAbsoluteMax-16)，
-     * 与 outsideWorld 六面体墙对齐）——屏幕空间真透视投影。
-     * 端点世界坐标（double）→ 相机空间（camera.rotation() 共轭，GameRenderer L1272
-     * 视图矩阵先例）→ near plane 投影顶点（相似三角形，f/aspect 消掉——与 GPU 投影矩阵
-     * 无关，任意 fov/zoom 下屏幕位置正确）→ 绘制。
-     * 所有位置可见（顶点在 near plane 上，无 far plane 问题）；近处边投影为大线段
-     * （真实位置），远处边收缩向消失点（真实透视）。
-     * 顶点颜色 = 世界方向（8 角 RGB 立方体，角坐标 ±1 → 色 0/1），棱上两端渐变，
+     * 与 outsideWorld 六面体墙对齐）——屏幕空间真透视投影 + 屏幕误差驱动采样。
+     * 每条边按屏幕间距递归细分（相邻采样点投影间距 ≤ ~1 像素即收敛），所有采样点
+     * 投影到 near plane（相似三角形，f/aspect 消掉——与 GPU 投影矩阵无关），
+     * 连成连续折线渲染。任何位置可见（near plane 无 far 限制）；近处自动密采样
+     * （穿线/靠近时线正确张开、从面前经过），远处自动疏（透视物理）。
+     * 顶点颜色 = 世界方向（8 角 RGB 立方体，角坐标 ±1 → 色 0/1），按世界位置插值，
      * 颜色贴世界坐标（玩家移动不变色）。
      */
     @Override
@@ -222,7 +223,6 @@ public class ChunkBorderRendererMixin implements WorldBoxRenderer {
         // 世界→相机 = camera.rotation() 的共轭（视图矩阵先例 GameRenderer L1272）
         Quaternionf rot = this.minecraft.gameRenderer.getMainCamera().rotation();
         Quaternionf worldToCam = rot.conjugate(new Quaternionf());
-        float z0 = 0.1F;
         for (int axis = 0; axis < 3; axis++) {
             int a1 = (axis + 1) % 3;
             int a2 = (axis + 2) % 3;
@@ -235,26 +235,6 @@ public class ChunkBorderRendererMixin implements WorldBoxRenderer {
                     e0[a2] = e1[a2] = sf2 * limit;
                     e0[axis] = -limit;
                     e1[axis] = limit;
-                    // 世界→相机空间（z 向后正，前方 z<0）
-                    Vector3f v0 = new Vector3f((float) (e0[0] - camX), (float) (e0[1] - camY), (float) (e0[2] - camZ))
-                            .rotate(worldToCam);
-                    Vector3f v1 = new Vector3f((float) (e1[0] - camX), (float) (e1[1] - camY), (float) (e1[2] - camZ))
-                            .rotate(worldToCam);
-                    // 裁剪：端点后方/侧面（深度 ≤ near）跳过整条边
-                    float d0 = -v0.z;
-                    float d1 = -v1.z;
-                    if (d0 <= 0.05F || d1 <= 0.05F) {
-                        continue;
-                    }
-                    // near plane 投影顶点（与真实投影共线，f/aspect 无关）
-                    float p0x = v0.x * z0 / d0;
-                    float p0y = v0.y * z0 / d0;
-                    float p1x = v1.x * z0 / d1;
-                    float p1y = v1.y * z0 / d1;
-                    // 转回世界空间（相机→世界 = rotation()）——GPU 视图矩阵会再次旋转，
-                    // 双重旋转会乱；顶点必须与世界空间约定一致（区块线同款）
-                    Vector3f pw0 = new Vector3f(p0x, p0y, -z0).rotate(rot);
-                    Vector3f pw1 = new Vector3f(p1x, p1y, -z0).rotate(rot);
                     // 两端角色（立方体角世界方向 → 色 0/1）
                     int[] s0 = { 0, 0, 0 };
                     int[] s1 = { 0, 0, 0 };
@@ -264,9 +244,72 @@ public class ChunkBorderRendererMixin implements WorldBoxRenderer {
                     s0[a2] = s1[a2] = sf2;
                     float[] c0 = { (s0[0] + 1) * 0.5F, (s0[1] + 1) * 0.5F, (s0[2] + 1) * 0.5F };
                     float[] c1 = { (s1[0] + 1) * 0.5F, (s1[1] + 1) * 0.5F, (s1[2] + 1) * 0.5F };
-                    addLineGradient(world, matrix4f, pw0.x, pw0.y, pw0.z, pw1.x, pw1.y, pw1.z, c0[0], c0[1], c0[2], c1[0], c1[1], c1[2]);
+                    // 递归细分采样
+                    ArrayList<float[]> pts = new ArrayList<>(256);
+                    subdivideEdge(e0, e1, 0.0, 1.0, camX, camY, camZ, worldToCam, rot, 0, pts);
+                    int n = pts.size();
+                    if (n < 2) {
+                        continue;
+                    }
+                    for (int i = 0; i < n; i++) {
+                        float[] p = pts.get(i);
+                        float t = p[3];
+                        float alpha = (i == 0 || i == n - 1) ? 0.0F : 1.0F;
+                        world.addVertex(matrix4f, p[0], p[1], p[2]).setColor(
+                                c0[0] + (c1[0] - c0[0]) * t,
+                                c0[1] + (c1[1] - c0[1]) * t,
+                                c0[2] + (c1[2] - c0[2]) * t, alpha);
+                    }
+                    // 断线：重复末顶点（GL_LINE_STRIP 退化段，note.md #29 模式）
+                    float[] pe = pts.get(n - 1);
+                    world.addVertex(matrix4f, pe[0], pe[1], pe[2]).setColor(c1[0], c1[1], c1[2], 0.0F);
                 }
             }
         }
+    }
+
+    /** 屏幕误差驱动细分：段两端都可见且屏幕间距 ≤ 阈值（~1 像素）→ 接受；否则中点细分（深度上限 32） */
+    @Unique
+    private static void subdivideEdge(double[] e0, double[] e1, double t0, double t1,
+            double camX, double camY, double camZ, Quaternionf worldToCam, Quaternionf rot,
+            int depth, ArrayList<float[]> pts) {
+        float[] p0 = projectPoint(e0, e1, t0, camX, camY, camZ, worldToCam, rot);
+        float[] p1 = projectPoint(e0, e1, t1, camX, camY, camZ, worldToCam, rot);
+        if (p0 != null && p1 != null) {
+            float dx = p0[0] - p1[0];
+            float dy = p0[1] - p1[1];
+            if (dx * dx + dy * dy <= 1.0e-8F || depth >= 32) {
+                pts.add(p0);
+                return;
+            }
+        }
+        if (depth >= 32) {
+            if (p0 != null) {
+                pts.add(p0);
+            }
+            return;
+        }
+        double tm = (t0 + t1) * 0.5;
+        subdivideEdge(e0, e1, t0, tm, camX, camY, camZ, worldToCam, rot, depth + 1, pts);
+        subdivideEdge(e0, e1, tm, t1, camX, camY, camZ, worldToCam, rot, depth + 1, pts);
+    }
+
+    /** 世界点 → near plane 屏幕投影（返回 {x, y, z, t} 世界相对坐标 + 参数，不可见返回 null） */
+    @Unique
+    private static float[] projectPoint(double[] e0, double[] e1, double t,
+            double camX, double camY, double camZ, Quaternionf worldToCam, Quaternionf rot) {
+        double px = e0[0] + t * (e1[0] - e0[0]);
+        double py = e0[1] + t * (e1[1] - e0[1]);
+        double pz = e0[2] + t * (e1[2] - e0[2]);
+        Vector3f v = new Vector3f((float) (px - camX), (float) (py - camY), (float) (pz - camZ)).rotate(worldToCam);
+        float d = -v.z;
+        if (d <= 0.05F) {
+            return null;
+        }
+        float z0 = 0.1F;
+        float sx = v.x * z0 / d;
+        float sy = v.y * z0 / d;
+        Vector3f pw = new Vector3f(sx, sy, -z0).rotate(rot);
+        return new float[] { pw.x, pw.y, pw.z, (float) t };
     }
 }
