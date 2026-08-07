@@ -220,8 +220,7 @@ public class ChunkBorderRendererMixin implements WorldBoxRenderer {
         VertexConsumer world = bufferSource.getBuffer(RenderType.debugLineStrip(2.7182818 + 3.1415926));
         double limit = Config.borderAbsoluteMax - 16.0;
         // 世界→相机 = camera.rotation() 的共轭（视图矩阵先例 GameRenderer L1272）
-        Quaternionf rot = this.minecraft.gameRenderer.getMainCamera().rotation();
-        Quaternionf worldToCam = rot.conjugate(new Quaternionf());
+        Quaternionf worldToCam = this.minecraft.gameRenderer.getMainCamera().rotation().conjugate(new Quaternionf());
         float z0 = 0.1F;
         for (int axis = 0; axis < 3; axis++) {
             int a1 = (axis + 1) % 3;
@@ -251,10 +250,6 @@ public class ChunkBorderRendererMixin implements WorldBoxRenderer {
                     float p0y = v0.y * z0 / d0;
                     float p1x = v1.x * z0 / d1;
                     float p1y = v1.y * z0 / d1;
-                    // 转回世界空间（相机→世界 = rotation()）——GPU 视图矩阵会再次旋转，
-                    // 双重旋转会乱；顶点必须与世界空间约定一致（区块线同款）
-                    Vector3f pw0 = new Vector3f(p0x, p0y, -z0).rotate(rot);
-                    Vector3f pw1 = new Vector3f(p1x, p1y, -z0).rotate(rot);
                     // 两端角色（立方体角世界方向 → 色 0/1）
                     int[] s0 = { 0, 0, 0 };
                     int[] s1 = { 0, 0, 0 };
@@ -264,7 +259,7 @@ public class ChunkBorderRendererMixin implements WorldBoxRenderer {
                     s0[a2] = s1[a2] = sf2;
                     float[] c0 = { (s0[0] + 1) * 0.5F, (s0[1] + 1) * 0.5F, (s0[2] + 1) * 0.5F };
                     float[] c1 = { (s1[0] + 1) * 0.5F, (s1[1] + 1) * 0.5F, (s1[2] + 1) * 0.5F };
-                    addLineGradient(world, matrix4f, pw0.x, pw0.y, pw0.z, pw1.x, pw1.y, pw1.z, c0[0], c0[1], c0[2], c1[0], c1[1], c1[2]);
+                    addLineGradient(world, matrix4f, p0x, p0y, -z0, p1x, p1y, -z0, c0[0], c0[1], c0[2], c1[0], c1[1], c1[2]);
                 }
             }
         }
