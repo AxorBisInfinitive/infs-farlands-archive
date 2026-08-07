@@ -47,7 +47,7 @@ public class ClientFarLandsCommands {
             FarLandsCommands.dumpLayer(le, LightLayer.SKY, sec);
             FarLandsCommands.dumpLayer(le, LightLayer.BLOCK, sec);
             FarLandsCommands.dumpBlocks(mc.level, sec);
-            source.sendSuccess(() -> net.minecraft.network.chat.Component.translatable("commands.farlands.client.section.light.dump"), false);
+            source.sendSuccess(() -> net.minecraft.network.chat.Component.translatable("commands.inf_farlands.client.section.light.dump"), false);
         } catch (Exception e) {
             InfFarlands.LOGGER.error("FLDUMP client err", e);
         }
