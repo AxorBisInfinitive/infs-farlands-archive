@@ -12,6 +12,7 @@ import java.lang.reflect.Method;
 import java.util.Collection;
 import java.util.Map;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.lighting.DataLayerStorageMap;
@@ -33,6 +34,17 @@ public abstract class LightEngineMixin {
     private void refreshSectionLastAccess(SectionPos pos, boolean isQueueEmpty, CallbackInfo ci) {
         // 在方法开头刷新 TTL
         SectionPos.x(pos.asLong());
+    }
+
+    /** 诊断（LE）：LightEngine.getLightValue(BlockPos) 入口计数——玩家格匹配计入 leProbeCount */
+    @Inject(method = "getLightValue", at = @At("HEAD"))
+    private void diagGetLightValue(BlockPos levelPos, CallbackInfo ci) {
+        com.inf.farlands.LightDiag.leEnterCount++;
+        if (levelPos.getX() == com.inf.farlands.LightDiag.probeX
+                && levelPos.getY() == com.inf.farlands.LightDiag.probeY
+                && levelPos.getZ() == com.inf.farlands.LightDiag.probeZ) {
+            com.inf.farlands.LightDiag.leProbeCount++;
+        }
     }
 
     // ---------------- #1 光照 OOM 诊断（updating map 规模追踪）----------------

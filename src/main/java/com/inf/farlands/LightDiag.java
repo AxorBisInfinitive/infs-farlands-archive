@@ -9,4 +9,10 @@ public class LightDiag {
     public static volatile int probeX = Integer.MIN_VALUE;
     public static volatile int probeY = Integer.MIN_VALUE;
     public static volatile int probeZ = Integer.MIN_VALUE;
+    /** 覆写入口（SkyLightSectionStorageMixin.getLightValue 双参）玩家格匹配计数 */
+    public static volatile long enterCountProbe = 0;
+    /** LightEngine.getLightValue(BlockPos) 入口计数（所有调用） */
+    public static volatile long leEnterCount = 0;
+    /** LightEngine.getLightValue(BlockPos) 入口玩家格匹配计数 */
+    public static volatile long leProbeCount = 0;
 }

@@ -217,6 +217,9 @@ public abstract class SkyLightSectionStorageMixin {
         boolean isProbe = probe.x == com.inf.farlands.LightDiag.probeX
                 && probe.y == com.inf.farlands.LightDiag.probeY
                 && probe.z == com.inf.farlands.LightDiag.probeZ;
+        if (isProbe) {
+            com.inf.farlands.LightDiag.enterCountProbe++;
+        }
         if (isProbe || nowMs - lastGlvLog > 1) {
             lastGlvLog = nowMs;
             long psec = SectionPos.blockToSection(packedPos);

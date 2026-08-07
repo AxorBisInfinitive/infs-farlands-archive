@@ -32,6 +32,15 @@ public abstract class DebugScreenOverlayMixin {
     @Unique
     private static volatile long lastF3Log = 0;
 
+    @Unique
+    private static volatile long lastEnterCountProbe = 0;
+
+    @Unique
+    private static volatile long lastLeEnter = 0;
+
+    @Unique
+    private static volatile long lastLeProbe = 0;
+
     @Inject(method = "getGameInformation", at = @At("RETURN"))
     private void diagF3(CallbackInfoReturnable<List<String>> cir) {
         long now = System.currentTimeMillis();
@@ -56,6 +65,7 @@ public abstract class DebugScreenOverlayMixin {
             int vis = -1;
             int queued = -1;
             int storageDirect = -1;
+            int glvBool = -1;
             String listenerClass = "?";
             String storageClass = "?";
             try {
@@ -86,12 +96,26 @@ public abstract class DebugScreenOverlayMixin {
                         .getDeclaredMethod("getLightValue", long.class);
                 mGlv.setAccessible(true);
                 storageDirect = (int) mGlv.invoke(storage, blockpos.asLong());
+                // glvBool：反射双参链（SkyLightSectionStorage.getLightValue(long,boolean)）——若覆写应用必进
+                java.lang.reflect.Method mGlvBool = net.minecraft.world.level.lighting.SkyLightSectionStorage.class
+                        .getDeclaredMethod("getLightValue", long.class, boolean.class);
+                mGlvBool.setAccessible(true);
+                glvBool = (int) mGlvBool.invoke(storage, blockpos.asLong(), false);
             } catch (Exception e) {
                 InfFarlands.LOGGER.error("F3L reflect err", e);
             }
-            InfFarlands.LOGGER.info("F3L pos={},{},{} sky={} block={} skyDirect={} storageDirect={} vis={} queued={} listener={} storage={}",
-                    blockpos.getX(), blockpos.getY(), blockpos.getZ(), sky, block, skyDirect, storageDirect, vis,
-                    queued, listenerClass, storageClass);
+            long ecp = com.inf.farlands.LightDiag.enterCountProbe;
+            long lee = com.inf.farlands.LightDiag.leEnterCount;
+            long lep = com.inf.farlands.LightDiag.leProbeCount;
+            long dEcp = ecp - lastEnterCountProbe;
+            long dLee = lee - lastLeEnter;
+            long dLep = lep - lastLeProbe;
+            lastEnterCountProbe = ecp;
+            lastLeEnter = lee;
+            lastLeProbe = lep;
+            InfFarlands.LOGGER.info("F3L pos={},{},{} sky={} block={} skyDirect={} storageDirect={} glvBool={} vis={} queued={} listener={} storage={} enter={} leIn={} leProbe={}",
+                    blockpos.getX(), blockpos.getY(), blockpos.getZ(), sky, block, skyDirect, storageDirect, glvBool,
+                    vis, queued, listenerClass, storageClass, dEcp, dLee, dLep);
         } catch (Exception e) {
             InfFarlands.LOGGER.error("F3L err", e);
         }
