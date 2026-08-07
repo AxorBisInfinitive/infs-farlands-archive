@@ -9,10 +9,16 @@ import net.minecraft.world.level.lighting.LayerLightSectionStorage;
 
 public class HashUtil {
     public static long hashPos(long x, long y, long z) {
-        long h = x * 0x9E3779B97F4A7C15L;
-        h ^= Long.rotateLeft(y * 0x9E3779B97F4A7C15L, 31);
-        h ^= Long.rotateLeft(z * 0x9E3779B97F4A7C15L, 33);
-        return h;
+        // 定稿哈希（用户严格证明：无非平凡仿射恒等碰撞——proof.md）：
+        // h(x,y,z) = P(y,z) ^ fmix(x)，P 无损拼接，fmix = MurmurHash3 finalizer 变体
+        long xb = ((y & 0xFFFFFFFFL) << 32) | (z & 0xFFFFFFFFL);
+        long ha = x & 0xFFFFFFFFL;
+        ha ^= ha >>> 33;
+        ha *= 0xFF51AFD7ED558CCDL;
+        ha ^= ha >>> 33;
+        ha *= 0xC4CEB9FE1A85EC53L;
+        ha ^= ha >>> 33;
+        return xb ^ ha;
     }
 
     // 双 Map
@@ -21,7 +27,10 @@ public class HashUtil {
     private static volatile Map<Long, IntBlockPos> oldBlockLookup;
 
     public static void putBlock(long key, IntBlockPos val) {
-        blockLookup.put(key, val);
+        IntBlockPos prev = blockLookup.putIfAbsent(key, val);
+        if (prev != null && (prev.x != val.x || prev.y != val.y || prev.z != val.z)) {
+            logConflict("block", key, prev.x, prev.y, prev.z, val.x, val.y, val.z);
+        }
     }
 
     public static IntBlockPos getBlock(long key) {
@@ -39,17 +48,17 @@ public class HashUtil {
     // ------------------------------------------------------------
 
     public static long hashSection(long x, long y, long z) {
-        long h = x * 0x9E3779B97F4A7C15L;
-        h ^= Long.rotateLeft(z * 0x9E3779B97F4A7C15L, 21);
-        h ^= Long.rotateLeft(y * 0x9E3779B97F4A7C15L, 42);
-        return h;
+        return hashPos(x, y, z);
     }
 // ------------------------------------------------------------
 
     public static final Map<Long, IntSectionPos> sectionLookup = new ConcurrentHashMap<>();
 
     public static void putSection(long key, IntSectionPos val) {
-        sectionLookup.put(key, val);
+        IntSectionPos prev = sectionLookup.putIfAbsent(key, val);
+        if (prev != null && (prev.x != val.x || prev.y != val.y || prev.z != val.z)) {
+            logConflict("section", key, prev.x, prev.y, prev.z, val.x, val.y, val.z);
+        }
     }
 
     public static IntSectionPos getSection(long key) {
@@ -58,7 +67,21 @@ public class HashUtil {
 
     // --------------------------------------------
 
-    // ---------------- #1 诊断计数（临时，OOM 追踪）----------------
+    /** 哈希碰撞报警（随机碰撞兜底：同 key 异坐标，理论概率 ~n²/2⁶⁴，限频 1s） */
+    private static volatile long lastConflictLog = 0;
+
+    private static void logConflict(String kind, long key, int ox, int oy, int oz, int nx, int ny, int nz) {
+        long now = System.currentTimeMillis();
+        long last = lastConflictLog;
+        if (now - last < 1000) {
+            return;
+        }
+        lastConflictLog = now;
+        InfFarlands.LOGGER.info("HASHCONFLICT {} key=0x{} old={},{},{} new={},{},{}",
+                kind, Long.toHexString(key), ox, oy, oz, nx, ny, nz);
+    }
+
+    // --------------------------------------------
     public static volatile long diagSetStoredLevelCreate = 0;
     public static volatile long diagBlockPosMiss = 0;
 

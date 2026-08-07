@@ -58,9 +58,7 @@ public abstract class BlockPosMixin {
         int ny = pos.y + dy;
         int nz = pos.z + dz;
         long key = HashUtil.hashPos((long) nx, (long) ny, (long) nz);
-        if (HashUtil.getBlock(key) == null) {
-            HashUtil.putBlock(key, new IntBlockPos(nx, ny, nz));
-        }
+        HashUtil.putBlock(key, new IntBlockPos(nx, ny, nz));
         return key;
     }
 
@@ -83,18 +81,14 @@ public abstract class BlockPosMixin {
         int y = self.getY();
         int z = self.getZ();
         long key = HashUtil.hashPos((long) x, (long) y, (long) z);
-        if (HashUtil.getBlock(key) == null) {
-            HashUtil.putBlock(key, new IntBlockPos(x, y, z));
-        }
+        HashUtil.putBlock(key, new IntBlockPos(x, y, z));
         return key;
     }
 
     @Overwrite
     public static long asLong(int x, int y, int z) {
         long key = HashUtil.hashPos((long) x, (long) y, (long) z);
-        if (HashUtil.getBlock(key) == null) {
-            HashUtil.putBlock(key, new IntBlockPos(x, y, z));
-        }
+        HashUtil.putBlock(key, new IntBlockPos(x, y, z));
         return key;
     }
 }
