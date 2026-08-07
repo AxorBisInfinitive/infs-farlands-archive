@@ -204,11 +204,11 @@ public class ChunkBorderRendererMixin implements WorldBoxRenderer {
     /**
      * 世界盒（RGB 渐变，pi 线宽）：真实世界立方体的 12 条边（±(borderAbsoluteMax-16)，
      * 与 outsideWorld 六面体墙对齐），双模式渲染保证所有位置可见：
-     *   - 近距离（边与投影球相交）：真实段——线段裁剪到投影球（半径 = far plane × 0.8，
-     *     GPU 深度裁剪边界内，float 精度 < 0.1 格），位置精确。
-     *   - 远距离（完全在投影球外）：透视投影段——两端点方向（double 归一化）× 球半径，
-     *     画在 far plane 附近（真实透视：远处边向消失点收缩）。
-     * 切换无缝：真实段端点 = 投影球交点 = 投影段起点（同一方向）。
+     *   - 近距离（边与 far 球相交）：真实段——线段裁剪到 far 球（相对相机 < 2048，
+     *     float 精度 0.125 格），位置精确。
+     *   - 远距离（完全在 far 球外）：透视投影段——两端点方向（double 归一化）× far，
+     *     画在 far 平面上（真实透视：远处边向消失点收缩）。
+     * 切换无缝：真实段端点 = far 球交点 = 投影段起点（同一方向）。
      * 顶点颜色 = 世界方向（8 角 RGB 立方体，角坐标 ±1 → 色 0/1），棱上两端渐变，
      * 颜色贴世界坐标（玩家移动不变色）。全 double 计算（±2.147B 无溢出）。
      */
@@ -217,8 +217,7 @@ public class ChunkBorderRendererMixin implements WorldBoxRenderer {
         Matrix4f matrix4f = poseStack.last().pose();
         VertexConsumer world = bufferSource.getBuffer(RenderType.debugLineStrip(2.7182818 + 3.1415926));
         double limit = Config.borderAbsoluteMax - 16.0;
-        // far plane = 视距×64（GameRenderer.getDepthFar），×0.8 留深度裁剪余量
-        double far = this.minecraft.options.getEffectiveRenderDistance() * 64.0 * 0.8;
+        double far = 2048.0;
         double[] cam = { camX, camY, camZ };
         for (int axis = 0; axis < 3; axis++) {
             int a1 = (axis + 1) % 3;
