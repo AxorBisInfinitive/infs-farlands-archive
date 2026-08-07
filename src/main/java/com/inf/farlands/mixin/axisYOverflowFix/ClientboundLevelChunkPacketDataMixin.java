@@ -20,14 +20,17 @@ import java.util.List;
  * {@code getBlockEntitiesTags} rebuilds each BE position from
  * {@code BlockEntityInfo.packedXZ} + {@code y}. The vanilla {@code y} field is
  * the short-truncated value; the full Y is stored in the mixin-injected
- * {@code yCorrect} field (see {@code ClientboundLevelChunkPacketData$BlockEntityInfoMixin}).
+ * {@code yCorrect} field (see
+ * {@code ClientboundLevelChunkPacketData$BlockEntityInfoMixin}).
  * {@code BlockEntityInfo} is package-private, so its fields are read via
  * reflection (same pattern as {@code F_WINDOW_MIN_Y}).
  */
 @Mixin(ClientboundLevelChunkPacketData.class)
-public abstract class ClientboundLevelChunkPacketDataBlockEntitiesMixin {
+public abstract class ClientboundLevelChunkPacketDataMixin {
 
-    @Shadow @Final
+    @SuppressWarnings("rawtypes")
+    @Shadow
+    @Final
     private List blockEntitiesData;
 
     private static final Class<?> C_BLOCK_ENTITY_INFO;
@@ -63,8 +66,10 @@ public abstract class ClientboundLevelChunkPacketDataBlockEntitiesMixin {
         }
     }
 
+    @SuppressWarnings("null")
     @Overwrite
-    private void getBlockEntitiesTags(ClientboundLevelChunkPacketData.BlockEntityTagOutput output, int chunkX, int chunkZ) {
+    private void getBlockEntitiesTags(ClientboundLevelChunkPacketData.BlockEntityTagOutput output, int chunkX,
+            int chunkZ) {
         int i = 16 * chunkX;
         int j = 16 * chunkZ;
         BlockPos.MutableBlockPos mpos = new BlockPos.MutableBlockPos();

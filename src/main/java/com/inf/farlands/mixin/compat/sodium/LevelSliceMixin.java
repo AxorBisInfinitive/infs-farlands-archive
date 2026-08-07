@@ -10,7 +10,6 @@ import net.minecraft.world.level.chunk.LevelChunk;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 
 /**
@@ -28,11 +27,9 @@ import org.spongepowered.asm.mixin.injection.At;
  */
 @Pseudo
 @Mixin(targets = "net.caffeinemc.mods.sodium.client.world.LevelSlice")
-public abstract class SodiumLevelSliceMixin {
+public abstract class LevelSliceMixin {
 
-    @WrapOperation(method = "prepare",
-            at = @At(value = "INVOKE",
-                    target = "Lnet/minecraft/world/level/Level;getSectionIndexFromSectionY(I)I"))
+    @WrapOperation(method = "prepare", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;getSectionIndexFromSectionY(I)I"))
     private static int wrapGetSectionIndex(Level instance, int y, Operation<Integer> original,
             @Local(argsOnly = true, index = 1) SectionPos pos) {
         LevelChunk chunk = instance.getChunk(pos.getX(), pos.getZ());

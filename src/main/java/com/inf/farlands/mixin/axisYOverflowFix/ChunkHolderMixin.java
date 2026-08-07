@@ -19,7 +19,6 @@ import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
 import net.minecraft.network.protocol.game.ClientboundLightUpdatePacket;
 import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -56,23 +55,30 @@ public class ChunkHolderMixin {
     @Shadow
     private ChunkHolder.PlayerProvider playerProvider;
 
-    @Shadow @Final
+    @Shadow
+    @Final
     private BitSet blockChangedLightSectionFilter;
 
-    @Shadow @Final
+    @Shadow
+    @Final
     private BitSet skyChangedLightSectionFilter;
 
-    @Shadow @Final
+    @Shadow
+    @Final
     private LevelLightEngine lightEngine;
 
     @Shadow
-    private LevelChunk getTickingChunk() { return null; }
+    private LevelChunk getTickingChunk() {
+        return null;
+    }
 
     @Shadow
-    private void broadcast(List<ServerPlayer> players, Packet<?> packet) {}
+    private void broadcast(List<ServerPlayer> players, Packet<?> packet) {
+    }
 
     @Shadow
-    private void broadcastBlockEntityIfNeeded(List<ServerPlayer> players, Level level, BlockPos pos, BlockState state) {}
+    private void broadcastBlockEntityIfNeeded(List<ServerPlayer> players, Level level, BlockPos pos, BlockState state) {
+    }
 
     @Overwrite
     public void blockChanged(BlockPos pos) {
@@ -85,60 +91,76 @@ public class ChunkHolderMixin {
         }
     }
 
+    @SuppressWarnings("null")
     @Overwrite
     public void broadcastChanges(LevelChunk chunk) {
-        if (this.hasChangedSections || !this.skyChangedLightSectionFilter.isEmpty() || !this.blockChangedLightSectionFilter.isEmpty()) {
-            Level level = chunk.getLevel();
-            if (!this.skyChangedLightSectionFilter.isEmpty() || !this.blockChangedLightSectionFilter.isEmpty()) {
-                List<ServerPlayer> list = this.playerProvider.getPlayers(chunk.getPos(), true);
-                if (!list.isEmpty()) {
-                    this.broadcast(list, new ClientboundLightUpdatePacket(
-                            chunk.getPos(), this.lightEngine,
-                            this.skyChangedLightSectionFilter, this.blockChangedLightSectionFilter));
-                }
-                this.skyChangedLightSectionFilter.clear();
-                this.blockChangedLightSectionFilter.clear();
+        if (!this.hasChangedSections
+                && this.skyChangedLightSectionFilter.isEmpty()
+                && this.blockChangedLightSectionFilter.isEmpty()) {
+            return;
+        }
+
+        Level level = chunk.getLevel();
+        if (!this.skyChangedLightSectionFilter.isEmpty() || !this.blockChangedLightSectionFilter.isEmpty()) {
+            List<ServerPlayer> list = this.playerProvider.getPlayers(chunk.getPos(), true);
+            if (!list.isEmpty()) {
+                this.broadcast(
+                        list, new ClientboundLightUpdatePacket(
+                                chunk.getPos(),
+                                this.lightEngine,
+                                this.skyChangedLightSectionFilter,
+                                this.blockChangedLightSectionFilter));
+            }
+            this.skyChangedLightSectionFilter.clear();
+            this.blockChangedLightSectionFilter.clear();
+        }
+
+        if (!this.hasChangedSections) {
+            return;
+        }
+
+        List<ServerPlayer> players = this.playerProvider.getPlayers(chunk.getPos(), false);
+        for (Map.Entry<Integer, ShortSet> entry : this.changedSectionsMap.entrySet()) {
+            ShortSet shortset = entry.getValue();
+            if (shortset.isEmpty()) {
+                continue;
             }
 
-            if (this.hasChangedSections) {
-                List<ServerPlayer> list1 = this.playerProvider.getPlayers(chunk.getPos(), false);
-                for (Map.Entry<Integer, ShortSet> entry : this.changedSectionsMap.entrySet()) {
-                    ShortSet shortset = entry.getValue();
-                    if (shortset.isEmpty()) {
-                        continue;
-                    }
-                    if (!list1.isEmpty()) {
-                        int sy = entry.getKey();
-                        SectionPos sectionpos = SectionPos.of(chunk.getPos(), sy);
-                        if (shortset.size() == 1) {
-                            BlockPos blockpos = sectionpos.relativeToBlockPos(shortset.iterator().nextShort());
-                            BlockState blockstate = level.getBlockState(blockpos);
-                            this.broadcast(list1, new ClientboundBlockUpdatePacket(blockpos, blockstate));
-                            this.broadcastBlockEntityIfNeeded(list1, level, blockpos, blockstate);
-                        } else {
-                            LevelChunkSection section = ((WindowedChunk) chunk).windowedAllSections().get(sy);
-                            if (section != null) {
-                                int size = shortset.size();
-                                short[] positions = new short[size];
-                                BlockState[] states = new BlockState[size];
-                                int idx = 0;
-                                for (short s : shortset) {
-                                    positions[idx] = s;
-                                    states[idx] = section.getBlockState(
-                                            SectionPos.sectionRelativeX(s), SectionPos.sectionRelativeY(s), SectionPos.sectionRelativeZ(s));
-                                    idx++;
-                                }
-                                FarLandsSectionBlocksUpdatePacket pkt =
-                                        new FarLandsSectionBlocksUpdatePacket(sectionpos, positions, states);
-                                this.broadcast(list1, new ClientboundCustomPayloadPacket(pkt));
-                                pkt.runUpdates((p, st) -> this.broadcastBlockEntityIfNeeded(list1, level, p, st));
-                            }
-                        }
-                    }
+            if (players.isEmpty()) {
+                continue;
+            }
+
+            int sy = entry.getKey();
+            SectionPos sectionpos = SectionPos.of(chunk.getPos(), sy);
+            if (shortset.size() == 1) {
+                BlockPos blockpos = sectionpos.relativeToBlockPos(shortset.iterator().nextShort());
+                BlockState blockstate = level.getBlockState(blockpos);
+                this.broadcast(players, new ClientboundBlockUpdatePacket(blockpos, blockstate));
+                this.broadcastBlockEntityIfNeeded(players, level, blockpos, blockstate);
+            } else {
+                LevelChunkSection section = ((WindowedChunk) chunk).windowedAllSections().get(sy);
+                if (section == null) {
+                    continue;
                 }
-                this.changedSectionsMap.clear();
-                this.hasChangedSections = false;
+                int size = shortset.size();
+                short[] positions = new short[size];
+                BlockState[] states = new BlockState[size];
+                int idx = 0;
+                for (short s : shortset) {
+                    positions[idx] = s;
+                    states[idx] = section.getBlockState(
+                            SectionPos.sectionRelativeX(s),
+                            SectionPos.sectionRelativeY(s),
+                            SectionPos.sectionRelativeZ(s));
+                    idx++;
+                }
+                FarLandsSectionBlocksUpdatePacket pkt = new FarLandsSectionBlocksUpdatePacket(
+                        sectionpos, positions, states);
+                this.broadcast(players, new ClientboundCustomPayloadPacket(pkt));
+                pkt.runUpdates((p, st) -> this.broadcastBlockEntityIfNeeded(players, level, p, st));
             }
         }
+        this.changedSectionsMap.clear();
+        this.hasChangedSections = false;
     }
 }

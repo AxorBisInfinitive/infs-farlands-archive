@@ -1,6 +1,5 @@
 package com.inf.farlands;
 
-import com.inf.farlands.client.ClientFarLandsCommands;
 import com.inf.farlands.network.FarLandsChunkDataPacket;
 import com.inf.farlands.network.FarLandsSectionBlocksUpdatePacket;
 import com.inf.farlands.terrain.BetaTerrain;
@@ -59,6 +58,11 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.inf.farlands.client.ClientFarLandsCommands;
+import com.inf.farlands.client.compat.sodium.SodiumWindowSync;
+import net.minecraft.server.level.FullChunkStatus;
+import net.minecraft.server.level.ChunkMap;
+
 @Mod("inf_farlands")
 public class InfFarlands {
     public static final String MODID = "inf_farlands";
@@ -102,10 +106,10 @@ public class InfFarlands {
         NeoForge.EVENT_BUS.addListener(this::onPlayerLogout);
         NeoForge.EVENT_BUS.addListener(FarLandsCommands::register);
         if (FMLEnvironment.dist.isClient()) {
-            NeoForge.EVENT_BUS.addListener(com.inf.farlands.client.ClientFarLandsCommands::registerClient);
+            NeoForge.EVENT_BUS.addListener(ClientFarLandsCommands::registerClient);
         }
         if (FMLEnvironment.dist.isClient()) {
-            com.inf.farlands.client.compat.sodium.SodiumWindowSync.register();
+            SodiumWindowSync.register();
         }
     }
 
@@ -144,7 +148,10 @@ public class InfFarlands {
         }
     }
 
-    /** 窗口变化检测 + difference：新窗口 34 个 sectionY 中不在旧窗口区间内的 = 新进入，入队。返回 true = 窗口变化（含首次记录）。 */
+    /**
+     * 窗口变化检测 + difference：新窗口 34 个 sectionY 中不在旧窗口区间内的 = 新进入，入队。返回 true =
+     * 窗口变化（含首次记录）。
+     */
     private static boolean updatePlayerWindow(ServerPlayer player) {
         ResourceKey<Level> dim = player.level().dimension();
         UUID id = player.getUUID();
@@ -185,9 +192,9 @@ public class InfFarlands {
             F_ENTITY_MANAGER = ServerLevel.class.getDeclaredField("entityManager");
             F_ENTITY_MANAGER.setAccessible(true);
             M_UPDATE_CHUNK_STATUS = PersistentEntitySectionManager.class.getDeclaredMethod(
-                    "updateChunkStatus", ChunkPos.class, net.minecraft.server.level.FullChunkStatus.class);
+                    "updateChunkStatus", ChunkPos.class, FullChunkStatus.class);
             M_UPDATE_CHUNK_STATUS.setAccessible(true);
-            M_GET_CHUNKS = net.minecraft.server.level.ChunkMap.class.getDeclaredMethod("getChunks");
+            M_GET_CHUNKS = ChunkMap.class.getDeclaredMethod("getChunks");
             M_GET_CHUNKS.setAccessible(true);
         } catch (Exception e) {
             throw new RuntimeException(e);
@@ -203,7 +210,8 @@ public class InfFarlands {
     private static void refreshEntitySectionStatus(MinecraftServer server) {
         for (ServerLevel level : server.getAllLevels()) {
             try {
-                for (ChunkHolder holder : (Iterable<ChunkHolder>) M_GET_CHUNKS.invoke(level.getChunkSource().chunkMap)) {
+                for (ChunkHolder holder : (Iterable<ChunkHolder>) M_GET_CHUNKS
+                        .invoke(level.getChunkSource().chunkMap)) {
                     LevelChunk chunk = holder.getTickingChunk();
                     if (chunk != null) {
                         M_UPDATE_CHUNK_STATUS.invoke(
@@ -217,6 +225,7 @@ public class InfFarlands {
     }
 
     /** 限量发送：按距离排序出队，累计 ≤ Config.sectionSendBytesPerTick，打包为一个 §5 section 包。 */
+    @SuppressWarnings("null")
     private static void flushPendingSections(ServerPlayer player) {
         Map<Long, IntSet> queue = pendingQueues.get(player.getUUID());
         if (queue == null || queue.isEmpty()) {
@@ -232,8 +241,7 @@ public class InfFarlands {
 
         List<FarLandsChunkDataPacket.SectionEntry> batch = new ArrayList<>();
         int used = 0;
-        outer:
-        for (Map.Entry<Long, IntSet> e : sorted) {
+        outer: for (Map.Entry<Long, IntSet> e : sorted) {
             int cx = ChunkPos.getX(e.getKey());
             int cz = ChunkPos.getZ(e.getKey());
             ChunkAccess chunk = level.getChunk(cx, cz, ChunkStatus.FULL, false);
@@ -305,7 +313,8 @@ public class InfFarlands {
                 });
 
         // §5 section 包（window.md）：写入 allSections + 光照 X2 分支 + 持有边界更新 + 标记重建。
-        // section 数据 byte[] 中转：解码需 biomeRegistry，在 handler 里 new LevelChunkSection + read。
+        // section 数据 byte[] 中转：解码需 biomeRegistry，在 handler 里 new LevelChunkSection +
+        // read。
         registrar.playToClient(
                 FarLandsChunkDataPacket.TYPE,
                 FarLandsChunkDataPacket.STREAM_CODEC,

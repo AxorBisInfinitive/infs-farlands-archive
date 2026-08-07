@@ -37,6 +37,7 @@ public record FarLandsChunkDataPacket(
             byte[] skyLight) {
     }
 
+    @SuppressWarnings("null")
     public static final Type<FarLandsChunkDataPacket> TYPE = new Type<>(
             ResourceLocation.fromNamespaceAndPath("inf_farlands", "chunk_data"));
 
@@ -44,6 +45,7 @@ public record FarLandsChunkDataPacket(
             FarLandsChunkDataPacket::writeTo,
             FarLandsChunkDataPacket::readFrom);
 
+    @SuppressWarnings("null")
     public static void writeTo(FriendlyByteBuf buffer, FarLandsChunkDataPacket pkt) {
         buffer.writeInt(pkt.windowMinY());
         buffer.writeVarInt(pkt.sections().size());

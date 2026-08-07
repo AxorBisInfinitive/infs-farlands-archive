@@ -21,16 +21,17 @@ public class NaturalSpawnerMixin {
     static Biome getRoughBiome(BlockPos pos, ChunkAccess chunk) {
         if (chunk instanceof LevelChunk lc) {
             return lc.getLevel().getNoiseBiome(
+                    QuartPos.fromBlock(pos.getX()),
+                    QuartPos.fromBlock(pos.getY()),
+                    QuartPos.fromBlock(pos.getZ())).value();
+        }
+        return chunk.getNoiseBiome(
                 QuartPos.fromBlock(pos.getX()),
                 QuartPos.fromBlock(pos.getY()),
                 QuartPos.fromBlock(pos.getZ())).value();
-        }
-        return chunk.getNoiseBiome(
-            QuartPos.fromBlock(pos.getX()),
-            QuartPos.fromBlock(pos.getY()),
-            QuartPos.fromBlock(pos.getZ())).value();
     }
 
+    @SuppressWarnings("null")
     @Overwrite
     private static BlockPos getRandomPosWithin(Level level, LevelChunk chunk) {
         ChunkPos chunkpos = chunk.getPos();
@@ -38,9 +39,11 @@ public class NaturalSpawnerMixin {
         int j = chunkpos.getMinBlockZ() + level.random.nextInt(16);
         int k = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, i, j) + 1;
         int minY = level.getMinBuildHeight();
-        if (k < minY) k = minY;
+        if (k < minY)
+            k = minY;
         int maxSafeK = minY + Integer.MAX_VALUE - 1;
-        if (k > maxSafeK) k = maxSafeK;
+        if (k > maxSafeK)
+            k = maxSafeK;
         int l = Mth.randomBetweenInclusive(level.random, minY, k);
         return new BlockPos(i, l, j);
     }

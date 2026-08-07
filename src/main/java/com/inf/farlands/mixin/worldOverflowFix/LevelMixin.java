@@ -1,13 +1,9 @@
 package com.inf.farlands.mixin.worldOverflowFix;
 
 import com.inf.farlands.Config;
-import com.inf.farlands.InfFarlands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.levelgen.Heightmap;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Unique;
 // import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Constant;
@@ -20,10 +16,10 @@ public class LevelMixin {
 
     // @Overwrite
     // private static boolean isInWorldBoundsHorizontal(BlockPos pos) {
-    //     return (pos.getX() > ~Config.borderAbsoluteMax &&
-    //             pos.getZ() > ~Config.borderAbsoluteMax &&
-    //             pos.getX() < Config.borderAbsoluteMax &&
-    //             pos.getZ() < Config.borderAbsoluteMax);
+    // return (pos.getX() > ~Config.borderAbsoluteMax &&
+    // pos.getZ() > ~Config.borderAbsoluteMax &&
+    // pos.getX() < Config.borderAbsoluteMax &&
+    // pos.getZ() < Config.borderAbsoluteMax);
     // }
 
     @Inject(method = "isInSpawnableBounds", at = @At("HEAD"), cancellable = true)

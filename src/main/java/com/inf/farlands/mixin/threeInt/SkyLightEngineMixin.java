@@ -10,10 +10,10 @@ import net.minecraft.world.level.lighting.SkyLightSectionStorage;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 import com.inf.farlands.HashUtil;
-import com.inf.farlands.InfFarlands;
 import com.inf.farlands.IntBlockPos;
 
 import net.minecraft.world.level.block.state.BlockState;
@@ -281,7 +281,8 @@ public abstract class SkyLightEngineMixin {
 
     private DataLayer getLayerFast(long secKey) {
         try {
-            return ((net.minecraft.world.level.lighting.DataLayerStorageMap<?>) F_UPDATING_DATA.get(refStorage())).getLayer(secKey);
+            return ((net.minecraft.world.level.lighting.DataLayerStorageMap<?>) F_UPDATING_DATA.get(refStorage()))
+                    .getLayer(secKey);
         } catch (Exception e) {
             return null;
         }
@@ -315,7 +316,7 @@ public abstract class SkyLightEngineMixin {
     /**
      * Cap the loop when topSectionY is extreme (e.g. y=2.14B → rawL=134M).
      * DataLayers only exist within ~512 sections of i1; iterating the full
-     * 134M range is pure waste.  Capping the start rather than the end
+     * 134M range is pure waste. Capping the start rather than the end
      * prevents the loop body from running 134M times per chunk.
      */
     @Overwrite
@@ -643,7 +644,8 @@ public abstract class SkyLightEngineMixin {
         int keyY = minY - 1;
 
         int loopLimit = 512;
-        for (int index = SectionPos.blockToSectionCoord(keyY); storageHasLightDataAtOrBelow(index) && --loopLimit >= 0; index--) {
+        for (int index = SectionPos.blockToSectionCoord(keyY); storageHasLightDataAtOrBelow(index)
+                && --loopLimit >= 0; index--) {
             long nSec = HashUtil.hashSection(coordX, index, coordZ);
             if (!storageStoringLightForSection(nSec)) {
                 continue;
@@ -685,8 +687,8 @@ public abstract class SkyLightEngineMixin {
         int coordY = SectionPos.blockToSectionCoord(varY);
 
         int loopLimit = 512;
-        for (long i = HashUtil.hashSection(coordX, coordY, coordZ); !storageIsAboveData(i) && --loopLimit >= 0;
-                i = SectionPos.offset(i, Direction.UP), coordY++) {
+        for (long i = HashUtil.hashSection(coordX, coordY, coordZ); !storageIsAboveData(i)
+                && --loopLimit >= 0; i = SectionPos.offset(i, Direction.UP), coordY++) {
             if (!storageStoringLightForSection(i)) {
                 continue;
             }
@@ -776,5 +778,14 @@ public abstract class SkyLightEngineMixin {
                 break;
             }
         }
+    }
+
+    @ModifyVariable(method = "addSourcesAbove", at = @At("HEAD"), ordinal = 2, argsOnly = true)
+    private int capMaxY(int maxY) {
+        if (maxY > 512)
+            return 512;
+        if (maxY < -512)
+            return -512;
+        return maxY;
     }
 }

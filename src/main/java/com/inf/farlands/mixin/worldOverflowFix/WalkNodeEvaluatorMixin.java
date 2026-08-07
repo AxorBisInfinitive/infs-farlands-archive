@@ -38,18 +38,18 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  *
  * 修复：
  * 1. @Overwrite getStart（vanilla L53-101 逐行，javap 150 指令对照）——空中
- *    扫描下限 → max(Config.worldGenMinY, mobY - 512)（long 防溢出）；找不到
- *    支撑 → 起点 = mob 实际位置（A* 自然处理，不冻结；平台旁掉落起点正确）
+ * 扫描下限 → max(Config.worldGenMinY, mobY - 512)（long 防溢出）；找不到
+ * 支撑 → 起点 = mob 实际位置（A* 自然处理，不冻结；平台旁掉落起点正确）
  * 2. @Redirect tryFindFirstNonWaterBelow → 同上限（水柱 512 格内必有底）
  * 3. @Redirect getPathTypeStatic(PathfindingContext,…) → Config.worldGenMinY
- *    （j >= Config+1，正常 Y 零回归）
+ * （j >= Config+1，正常 Y 零回归）
  *
  * 继承字段 mob/currentContext 用反射（@Shadow 不解析继承成员——bugs.md 教训）；
  * canFloat() 是 NodeEvaluator 的 public getter（javap 确认）→ cast 直接调用；
  * getStartNode/canStartAt 是 WalkNodeEvaluator 自身 protected 方法 → @Shadow。
  */
 @Mixin(WalkNodeEvaluator.class)
-public abstract class WalkNodeEvaluatorStartMixin {
+public abstract class WalkNodeEvaluatorMixin {
 
     private static final int SCAN_LIMIT = 512;
 
@@ -91,6 +91,7 @@ public abstract class WalkNodeEvaluatorStartMixin {
     @Shadow
     protected abstract boolean canStartAt(BlockPos pos);
 
+    @SuppressWarnings("null")
     @Overwrite
     public Node getStart() {
         BlockPos.MutableBlockPos blockpos$mutableblockpos = new BlockPos.MutableBlockPos();
@@ -106,7 +107,8 @@ public abstract class WalkNodeEvaluatorStartMixin {
                         break;
                     }
 
-                    blockstate = ctx.getBlockState(blockpos$mutableblockpos.set(mob.getX(), (double) (++i), mob.getZ()));
+                    blockstate = ctx
+                            .getBlockState(blockpos$mutableblockpos.set(mob.getX(), (double) (++i), mob.getZ()));
                 }
             } else if (mob.onGround()) {
                 i = Mth.floor(mob.getY() + 0.5);
@@ -152,14 +154,12 @@ public abstract class WalkNodeEvaluatorStartMixin {
         return this.getStartNode(new BlockPos(blockpos.getX(), i, blockpos.getZ()));
     }
 
-    @Redirect(method = "tryFindFirstNonWaterBelow",
-              at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;getMinBuildHeight()I"))
+    @Redirect(method = "tryFindFirstNonWaterBelow", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;getMinBuildHeight()I"))
     private int nonWaterFloorLimit(Level level) {
         return (int) Math.max((long) Config.worldGenMinY, (long) refMob().getY() - SCAN_LIMIT);
     }
 
-    @Redirect(method = "getPathTypeStatic(Lnet/minecraft/world/level/pathfinder/PathfindingContext;Lnet/minecraft/core/BlockPos$MutableBlockPos;)Lnet/minecraft/world/level/pathfinder/PathType;",
-              at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/CollisionGetter;getMinBuildHeight()I"))
+    @Redirect(method = "getPathTypeStatic(Lnet/minecraft/world/level/pathfinder/PathfindingContext;Lnet/minecraft/core/BlockPos$MutableBlockPos;)Lnet/minecraft/world/level/pathfinder/PathType;", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/CollisionGetter;getMinBuildHeight()I"))
     private static int configWorldGenMinY(CollisionGetter level) {
         return Config.worldGenMinY;
     }

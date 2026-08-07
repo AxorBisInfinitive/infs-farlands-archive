@@ -1,6 +1,5 @@
 package com.inf.farlands.mixin.render;
 
-import com.inf.farlands.InfFarlands;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.BufferUploader;
@@ -23,11 +22,6 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.Unique;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * 冻结修复（#22 追踪）：renderSnowAndRain 循环边界 long 化。
@@ -72,8 +66,10 @@ public class LevelRendererMixin {
         throw new AssertionError();
     }
 
+    @SuppressWarnings("null")
     @Overwrite
-    private void renderSnowAndRain(LightTexture lightTexture, float partialTick, double camX, double camY, double camZ) {
+    private void renderSnowAndRain(LightTexture lightTexture, float partialTick, double camX, double camY,
+            double camZ) {
         if (level.effects().renderSnowAndRain(level, ticks, partialTick, lightTexture, camX, camY, camZ))
             return;
         float f = this.minecraft.level.getRainLevel(partialTick);
@@ -95,7 +91,7 @@ public class LevelRendererMixin {
 
             RenderSystem.depthMask(Minecraft.useShaderTransparency());
             int i1 = -1;
-            float f1 = (float)this.ticks + partialTick;
+            float f1 = (float) this.ticks + partialTick;
             RenderSystem.setShader(GameRenderer::getParticleShader);
             BlockPos.MutableBlockPos blockpos$mutableblockpos = new BlockPos.MutableBlockPos();
 
@@ -109,126 +105,134 @@ public class LevelRendererMixin {
                 for (long k1L = k1Lo; k1L <= k1Hi; k1L++) {
                     int k1 = (int) k1L;
                     int l1 = (j1 - k + 16) * 32 + k1 - i + 16;
-                    double d0 = (double)this.rainSizeX[l1] * 0.5;
-                    double d1 = (double)this.rainSizeZ[l1] * 0.5;
-                    blockpos$mutableblockpos.set((double)k1, camY, (double)j1);
+                    double d0 = (double) this.rainSizeX[l1] * 0.5;
+                    double d1 = (double) this.rainSizeZ[l1] * 0.5;
+                    blockpos$mutableblockpos.set((double) k1, camY, (double) j1);
                     Biome biome = level.getBiome(blockpos$mutableblockpos).value();
                     if (biome.hasPrecipitation()) {
-                        int i2 = level.getHeight(Heightmap.Types.MOTION_BLOCKING, k1, j1);
-                        long j2 = (long) j - l;
-                        long k2 = (long) j + l;
-                        if (j2 < i2) {
-                            j2 = i2;
-                        }
+                        continue;
+                    }
 
-                        if (k2 < i2) {
-                            k2 = i2;
-                        }
+                    int i2 = level.getHeight(Heightmap.Types.MOTION_BLOCKING, k1, j1);
+                    long j2 = (long) j - l;
+                    long k2 = (long) j + l;
+                    if (j2 < i2) {
+                        j2 = i2;
+                    }
 
-                        int l2 = i2;
-                        if (i2 < j) {
-                            l2 = j;
-                        }
+                    if (k2 < i2) {
+                        k2 = i2;
+                    }
 
-                        if (j2 != k2) {
-                            RandomSource randomsource = RandomSource.create((long)(k1 * k1 * 3121 + k1 * 45238971 ^ j1 * j1 * 418711 + j1 * 13761));
-                            blockpos$mutableblockpos.set(k1, (int) j2, j1);
-                            Biome.Precipitation biome$precipitation = biome.getPrecipitationAt(blockpos$mutableblockpos);
-                            if (biome$precipitation == Biome.Precipitation.RAIN) {
-                                if (i1 != 0) {
-                                    if (i1 >= 0) {
-                                        BufferUploader.drawWithShader(bufferbuilder.buildOrThrow());
-                                    }
+                    int l2 = i2;
+                    if (i2 < j) {
+                        l2 = j;
+                    }
 
-                                    i1 = 0;
-                                    RenderSystem.setShaderTexture(0, RAIN_LOCATION);
-                                    bufferbuilder = tesselator.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.PARTICLE);
+                    if (j2 != k2) {
+                        RandomSource randomsource = RandomSource
+                                .create((long) (k1 * k1 * 3121 + k1 * 45238971 ^ j1 * j1 * 418711 + j1 * 13761));
+                        blockpos$mutableblockpos.set(k1, (int) j2, j1);
+                        Biome.Precipitation biome$precipitation = biome
+                                .getPrecipitationAt(blockpos$mutableblockpos);
+                        if (biome$precipitation == Biome.Precipitation.RAIN) {
+                            if (i1 != 0) {
+                                if (i1 >= 0) {
+                                    BufferUploader.drawWithShader(bufferbuilder.buildOrThrow());
                                 }
 
-                                int i3 = this.ticks & 131071;
-                                int j3 = k1 * k1 * 3121 + k1 * 45238971 + j1 * j1 * 418711 + j1 * 13761 & 0xFF;
-                                float f2 = 3.0F + randomsource.nextFloat();
-                                float f3 = -((float)(i3 + j3) + partialTick) / 32.0F * f2;
-                                float f4 = f3 % 32.0F;
-                                double d2 = (double)k1 + 0.5 - camX;
-                                double d3 = (double)j1 + 0.5 - camZ;
-                                float f6 = (float)Math.sqrt(d2 * d2 + d3 * d3) / (float)l;
-                                float f7 = ((1.0F - f6 * f6) * 0.5F + 0.5F) * f;
-                                blockpos$mutableblockpos.set(k1, l2, j1);
-                                int k3 = getLightColor(level, blockpos$mutableblockpos);
-                                bufferbuilder.addVertex(
-                                        (float)((double)k1 - camX - d0 + 0.5), (float)((double)k2 - camY), (float)((double)j1 - camZ - d1 + 0.5)
-                                    )
-                                    .setUv(0.0F, (float)(j2 - j) * 0.25F + f4)
-                                    .setColor(1.0F, 1.0F, 1.0F, f7)
-                                    .setLight(k3);
-                                bufferbuilder.addVertex(
-                                        (float)((double)k1 - camX + d0 + 0.5), (float)((double)k2 - camY), (float)((double)j1 - camZ + d1 + 0.5)
-                                    )
-                                    .setUv(1.0F, (float)(j2 - j) * 0.25F + f4)
-                                    .setColor(1.0F, 1.0F, 1.0F, f7)
-                                    .setLight(k3);
-                                bufferbuilder.addVertex(
-                                        (float)((double)k1 - camX + d0 + 0.5), (float)((double)j2 - camY), (float)((double)j1 - camZ + d1 + 0.5)
-                                    )
-                                    .setUv(1.0F, (float)(k2 - j) * 0.25F + f4)
-                                    .setColor(1.0F, 1.0F, 1.0F, f7)
-                                    .setLight(k3);
-                                bufferbuilder.addVertex(
-                                        (float)((double)k1 - camX - d0 + 0.5), (float)((double)j2 - camY), (float)((double)j1 - camZ - d1 + 0.5)
-                                    )
-                                    .setUv(0.0F, (float)(k2 - j) * 0.25F + f4)
-                                    .setColor(1.0F, 1.0F, 1.0F, f7)
-                                    .setLight(k3);
-                            } else if (biome$precipitation == Biome.Precipitation.SNOW) {
-                                if (i1 != 1) {
-                                    if (i1 >= 0) {
-                                        BufferUploader.drawWithShader(bufferbuilder.buildOrThrow());
-                                    }
-
-                                    i1 = 1;
-                                    RenderSystem.setShaderTexture(0, SNOW_LOCATION);
-                                    bufferbuilder = tesselator.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.PARTICLE);
-                                }
-
-                                float f8 = -((float)(this.ticks & 511) + partialTick) / 512.0F;
-                                float f9 = (float)(randomsource.nextDouble() + (double)f1 * 0.01 * (double)((float)randomsource.nextGaussian()));
-                                float f10 = (float)(randomsource.nextDouble() + (double)(f1 * (float)randomsource.nextGaussian()) * 0.001);
-                                double d4 = (double)k1 + 0.5 - camX;
-                                double d5 = (double)j1 + 0.5 - camZ;
-                                float f11 = (float)Math.sqrt(d4 * d4 + d5 * d5) / (float)l;
-                                float f5 = ((1.0F - f11 * f11) * 0.3F + 0.5F) * f;
-                                blockpos$mutableblockpos.set(k1, l2, j1);
-                                int j4 = getLightColor(level, blockpos$mutableblockpos);
-                                int k4 = j4 >> 16 & 65535;
-                                int l4 = j4 & 65535;
-                                int l3 = (k4 * 3 + 240) / 4;
-                                int i4 = (l4 * 3 + 240) / 4;
-                                bufferbuilder.addVertex(
-                                        (float)((double)k1 - camX - d0 + 0.5), (float)((double)k2 - camY), (float)((double)j1 - camZ - d1 + 0.5)
-                                    )
-                                    .setUv(0.0F + f9, (float)(j2 - j) * 0.25F + f8 + f10)
-                                    .setColor(1.0F, 1.0F, 1.0F, f5)
-                                    .setUv2(i4, l3);
-                                bufferbuilder.addVertex(
-                                        (float)((double)k1 - camX + d0 + 0.5), (float)((double)k2 - camY), (float)((double)j1 - camZ + d1 + 0.5)
-                                    )
-                                    .setUv(1.0F + f9, (float)(j2 - j) * 0.25F + f8 + f10)
-                                    .setColor(1.0F, 1.0F, 1.0F, f5)
-                                    .setUv2(i4, l3);
-                                bufferbuilder.addVertex(
-                                        (float)((double)k1 - camX + d0 + 0.5), (float)((double)j2 - camY), (float)((double)j1 - camZ + d1 + 0.5)
-                                    )
-                                    .setUv(1.0F + f9, (float)(k2 - j) * 0.25F + f8 + f10)
-                                    .setColor(1.0F, 1.0F, 1.0F, f5)
-                                    .setUv2(i4, l3);
-                                bufferbuilder.addVertex(
-                                        (float)((double)k1 - camX - d0 + 0.5), (float)((double)j2 - camY), (float)((double)j1 - camZ - d1 + 0.5)
-                                    )
-                                    .setUv(0.0F + f9, (float)(k2 - j) * 0.25F + f8 + f10)
-                                    .setColor(1.0F, 1.0F, 1.0F, f5)
-                                    .setUv2(i4, l3);
+                                i1 = 0;
+                                RenderSystem.setShaderTexture(0, RAIN_LOCATION);
+                                bufferbuilder = tesselator.begin(VertexFormat.Mode.QUADS,
+                                        DefaultVertexFormat.PARTICLE);
                             }
+
+                            int i3 = this.ticks & 131071;
+                            int j3 = k1 * k1 * 3121 + k1 * 45238971 + j1 * j1 * 418711 + j1 * 13761 & 0xFF;
+                            float f2 = 3.0F + randomsource.nextFloat();
+                            float f3 = -((float) (i3 + j3) + partialTick) / 32.0F * f2;
+                            float f4 = f3 % 32.0F;
+                            double d2 = (double) k1 + 0.5 - camX;
+                            double d3 = (double) j1 + 0.5 - camZ;
+                            float f6 = (float) Math.sqrt(d2 * d2 + d3 * d3) / (float) l;
+                            float f7 = ((1.0F - f6 * f6) * 0.5F + 0.5F) * f;
+                            blockpos$mutableblockpos.set(k1, l2, j1);
+                            int k3 = getLightColor(level, blockpos$mutableblockpos);
+                            bufferbuilder.addVertex(
+                                    (float) ((double) k1 - camX - d0 + 0.5), (float) ((double) k2 - camY),
+                                    (float) ((double) j1 - camZ - d1 + 0.5))
+                                    .setUv(0.0F, (float) (j2 - j) * 0.25F + f4)
+                                    .setColor(1.0F, 1.0F, 1.0F, f7)
+                                    .setLight(k3);
+                            bufferbuilder.addVertex(
+                                    (float) ((double) k1 - camX + d0 + 0.5), (float) ((double) k2 - camY),
+                                    (float) ((double) j1 - camZ + d1 + 0.5))
+                                    .setUv(1.0F, (float) (j2 - j) * 0.25F + f4)
+                                    .setColor(1.0F, 1.0F, 1.0F, f7)
+                                    .setLight(k3);
+                            bufferbuilder.addVertex(
+                                    (float) ((double) k1 - camX + d0 + 0.5), (float) ((double) j2 - camY),
+                                    (float) ((double) j1 - camZ + d1 + 0.5))
+                                    .setUv(1.0F, (float) (k2 - j) * 0.25F + f4)
+                                    .setColor(1.0F, 1.0F, 1.0F, f7)
+                                    .setLight(k3);
+                            bufferbuilder.addVertex(
+                                    (float) ((double) k1 - camX - d0 + 0.5), (float) ((double) j2 - camY),
+                                    (float) ((double) j1 - camZ - d1 + 0.5))
+                                    .setUv(0.0F, (float) (k2 - j) * 0.25F + f4)
+                                    .setColor(1.0F, 1.0F, 1.0F, f7)
+                                    .setLight(k3);
+                        } else if (biome$precipitation == Biome.Precipitation.SNOW) {
+                            if (i1 != 1) {
+                                if (i1 >= 0) {
+                                    BufferUploader.drawWithShader(bufferbuilder.buildOrThrow());
+                                }
+
+                                i1 = 1;
+                                RenderSystem.setShaderTexture(0, SNOW_LOCATION);
+                                bufferbuilder = tesselator.begin(VertexFormat.Mode.QUADS,
+                                        DefaultVertexFormat.PARTICLE);
+                            }
+
+                            float f8 = -((float) (this.ticks & 511) + partialTick) / 512.0F;
+                            float f9 = (float) (randomsource.nextDouble()
+                                    + (double) f1 * 0.01 * (double) ((float) randomsource.nextGaussian()));
+                            float f10 = (float) (randomsource.nextDouble()
+                                    + (double) (f1 * (float) randomsource.nextGaussian()) * 0.001);
+                            double d4 = (double) k1 + 0.5 - camX;
+                            double d5 = (double) j1 + 0.5 - camZ;
+                            float f11 = (float) Math.sqrt(d4 * d4 + d5 * d5) / (float) l;
+                            float f5 = ((1.0F - f11 * f11) * 0.3F + 0.5F) * f;
+                            blockpos$mutableblockpos.set(k1, l2, j1);
+                            int j4 = getLightColor(level, blockpos$mutableblockpos);
+                            int k4 = j4 >> 16 & 65535;
+                            int l4 = j4 & 65535;
+                            int l3 = (k4 * 3 + 240) / 4;
+                            int i4 = (l4 * 3 + 240) / 4;
+                            bufferbuilder.addVertex(
+                                    (float) ((double) k1 - camX - d0 + 0.5), (float) ((double) k2 - camY),
+                                    (float) ((double) j1 - camZ - d1 + 0.5))
+                                    .setUv(0.0F + f9, (float) (j2 - j) * 0.25F + f8 + f10)
+                                    .setColor(1.0F, 1.0F, 1.0F, f5)
+                                    .setUv2(i4, l3);
+                            bufferbuilder.addVertex(
+                                    (float) ((double) k1 - camX + d0 + 0.5), (float) ((double) k2 - camY),
+                                    (float) ((double) j1 - camZ + d1 + 0.5))
+                                    .setUv(1.0F + f9, (float) (j2 - j) * 0.25F + f8 + f10)
+                                    .setColor(1.0F, 1.0F, 1.0F, f5)
+                                    .setUv2(i4, l3);
+                            bufferbuilder.addVertex(
+                                    (float) ((double) k1 - camX + d0 + 0.5), (float) ((double) j2 - camY),
+                                    (float) ((double) j1 - camZ + d1 + 0.5))
+                                    .setUv(1.0F + f9, (float) (k2 - j) * 0.25F + f8 + f10)
+                                    .setColor(1.0F, 1.0F, 1.0F, f5)
+                                    .setUv2(i4, l3);
+                            bufferbuilder.addVertex(
+                                    (float) ((double) k1 - camX - d0 + 0.5), (float) ((double) j2 - camY),
+                                    (float) ((double) j1 - camZ - d1 + 0.5))
+                                    .setUv(0.0F + f9, (float) (k2 - j) * 0.25F + f8 + f10)
+                                    .setColor(1.0F, 1.0F, 1.0F, f5)
+                                    .setUv2(i4, l3);
                         }
                     }
                 }

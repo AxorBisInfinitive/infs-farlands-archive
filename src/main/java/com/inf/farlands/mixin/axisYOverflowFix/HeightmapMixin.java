@@ -21,7 +21,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(Heightmap.class)
 public class HeightmapMixin {
 
-    @Shadow @Final @Mutable
+    @Shadow
+    @Final
+    @Mutable
     private BitStorage data;
 
     @Shadow
@@ -30,21 +32,24 @@ public class HeightmapMixin {
     @Inject(method = "setHeight", at = @At("HEAD"))
     private void ensureCapacity(int x, int z, int value, CallbackInfo ci) {
         int minY = this.chunk.getMinBuildHeight();
-        long storedNew = (long)value - (long)minY;
+        long storedNew = (long) value - (long) minY;
         long maxStoredOld = (1L << this.data.getBits()) - 1L;
-        if (storedNew <= maxStoredOld) return;
+        if (storedNew <= maxStoredOld)
+            return;
 
         long maxStored = Math.max(storedNew, maxStoredOld);
-        if (maxStored < 0L) maxStored = 0L;
+        if (maxStored < 0L)
+            maxStored = 0L;
         int bits = 64 - Long.numberOfLeadingZeros(maxStored);
-        if (bits < 1) bits = 1;
+        if (bits < 1)
+            bits = 1;
         SimpleBitStorage news = new SimpleBitStorage(bits, 256);
-        for (int i = 0; i < 256; i++) news.set(i, this.data.get(i));
+        for (int i = 0; i < 256; i++)
+            news.set(i, this.data.get(i));
         this.data = news;
     }
 
-    @ModifyArg(method = "setHeight", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/util/BitStorage;set(II)V"), index = 1)
+    @ModifyArg(method = "setHeight", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/BitStorage;set(II)V"), index = 1)
     private int clampNegativeValue(int value) {
         return Math.max(value, 0);
     }
@@ -56,12 +61,12 @@ public class HeightmapMixin {
         currentUpdateY.set(y);
     }
 
-    @Redirect(method = "update", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/world/level/chunk/ChunkAccess;getMinBuildHeight()I"))
+    @Redirect(method = "update", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/chunk/ChunkAccess;getMinBuildHeight()I"))
     private int capUpdateLoop(ChunkAccess chunk) {
         Integer yObj = currentUpdateY.get();
         int vanillaMin = chunk.getMinBuildHeight();
-        if (yObj == null) return vanillaMin;
+        if (yObj == null)
+            return vanillaMin;
         int cap = yObj - 2048;
         return Math.max(vanillaMin, cap);
     }
@@ -69,7 +74,7 @@ public class HeightmapMixin {
     /**
      * Fix: when server-side ensureCapacity expanded the BitStorage for
      * extreme-Y heightmap values, the serialised long[] is larger than
-     * the client's default 9-bit allocation.  Instead of falling into
+     * the client's default 9-bit allocation. Instead of falling into
      * primeHeightmaps (which freezes because getHighestSectionPosition
      * returns an extreme value), rebuild the BitStorage to match the
      * server's data size and copy directly.
@@ -92,9 +97,8 @@ public class HeightmapMixin {
      * path that reaches it on a chunk whose window covers extreme Y
      * won't iterate 2.14B times per column.
      */
-    @Redirect(method = "primeHeightmaps",
-            at = @At(value = "INVOKE",
-                    target = "Lnet/minecraft/world/level/chunk/ChunkAccess;getHighestSectionPosition()I"))
+    @SuppressWarnings("removal")
+    @Redirect(method = "primeHeightmaps", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/chunk/ChunkAccess;getHighestSectionPosition()I"))
     private static int capPrimeHeightmapsLoop(ChunkAccess chunk) {
         int raw = chunk.getHighestSectionPosition();
         int cap = chunk.getMinBuildHeight() + 2048;

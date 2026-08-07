@@ -15,26 +15,36 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(DimensionType.class)
 public class DimensionTypeMixin {
 
-    @Shadow @Final @Mutable
+    @Shadow
+    @Final
+    @Mutable
     private static int MIN_Y;
 
-    @Shadow @Final @Mutable
+    @Shadow
+    @Final
+    @Mutable
     private static int MAX_Y;
 
-    @Shadow @Final @Mutable
+    @Shadow
+    @Final
+    @Mutable
     private static int Y_SIZE;
 
-    @Shadow @Final @Mutable
+    @Shadow
+    @Final
+    @Mutable
     private static int WAY_ABOVE_MAX_Y;
 
-    @Shadow @Final @Mutable
+    @Shadow
+    @Final
+    @Mutable
     private static int WAY_BELOW_MIN_Y;
 
     @Inject(method = "<clinit>", at = @At("RETURN"))
     private static void onClinit(CallbackInfo ci) {
         // Set to values where * 2 = ±MAX_BLOCK without overflow
         MIN_Y = -Constants.MAX_BLOCK / 2;
-        MAX_Y =  Constants.MAX_BLOCK / 2;
+        MAX_Y = Constants.MAX_BLOCK / 2;
         Y_SIZE = Integer.MAX_VALUE;
         WAY_ABOVE_MAX_Y = Integer.MAX_VALUE;
         WAY_BELOW_MIN_Y = Integer.MIN_VALUE;

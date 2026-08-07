@@ -13,6 +13,7 @@ import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.lighting.LevelLightEngine;
 
 import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
+import net.minecraft.network.chat.Component;
 
 /**
  * 客户端（渲染端）诊断命令：/farlands client section light dump —— 与服务端
@@ -32,6 +33,7 @@ public class ClientFarLandsCommands {
                                                         .executes(ctx -> dumpClient(ctx.getSource())))))));
     }
 
+    @SuppressWarnings("null")
     private static int dumpClient(CommandSourceStack source) {
         try {
             Minecraft mc = Minecraft.getInstance();
@@ -47,7 +49,7 @@ public class ClientFarLandsCommands {
             FarLandsCommands.dumpLayer(le, LightLayer.SKY, sec);
             FarLandsCommands.dumpLayer(le, LightLayer.BLOCK, sec);
             FarLandsCommands.dumpBlocks(mc.level, sec);
-            source.sendSuccess(() -> net.minecraft.network.chat.Component.translatable("commands.inf_farlands.client.section.light.dump"), false);
+            source.sendSuccess(() -> Component.translatable("commands.inf_farlands.client.section.light.dump"), false);
         } catch (Exception e) {
             InfFarlands.LOGGER.error("FLDUMP client err", e);
         }

@@ -25,15 +25,13 @@ public abstract class ClientboundLevelChunkPacketData$BlockEntityInfoMixin {
     @Unique
     private int yCorrect;
 
-    @Redirect(method = "<init>(Lnet/minecraft/network/RegistryFriendlyByteBuf;)V",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/network/RegistryFriendlyByteBuf;readShort()S"))
+    @Redirect(method = "<init>(Lnet/minecraft/network/RegistryFriendlyByteBuf;)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/network/RegistryFriendlyByteBuf;readShort()S"))
     private short redirectReadShort(RegistryFriendlyByteBuf buffer) {
         this.yCorrect = buffer.readInt();
         return (short) this.yCorrect;
     }
 
-    @Redirect(method = "write",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/network/RegistryFriendlyByteBuf;writeShort(I)Lnet/minecraft/network/FriendlyByteBuf;"))
+    @Redirect(method = "write", at = @At(value = "INVOKE", target = "Lnet/minecraft/network/RegistryFriendlyByteBuf;writeShort(I)Lnet/minecraft/network/FriendlyByteBuf;"))
     private FriendlyByteBuf redirectWriteShort(RegistryFriendlyByteBuf buffer, int value) {
         return buffer.writeInt(value);
     }

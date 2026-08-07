@@ -34,19 +34,24 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ClientboundSoundPacket.class)
 public abstract class ClientboundSoundPacketMixin {
 
-    @Shadow @Final
+    @Shadow
+    @Final
     private Holder<SoundEvent> sound;
 
-    @Shadow @Final
+    @Shadow
+    @Final
     private SoundSource source;
 
-    @Shadow @Final
+    @Shadow
+    @Final
     private float volume;
 
-    @Shadow @Final
+    @Shadow
+    @Final
     private float pitch;
 
-    @Shadow @Final
+    @Shadow
+    @Final
     private long seed;
 
     @Unique
@@ -55,17 +60,15 @@ public abstract class ClientboundSoundPacketMixin {
     @Unique
     private int coordIndex;
 
-    @Inject(method = "<init>(Lnet/minecraft/core/Holder;Lnet/minecraft/sounds/SoundSource;DDDFFJ)V",
-            at = @At("RETURN"))
+    @Inject(method = "<init>(Lnet/minecraft/core/Holder;Lnet/minecraft/sounds/SoundSource;DDDFFJ)V", at = @At("RETURN"))
     private void storeLongCoords(Holder<SoundEvent> sound, SoundSource source, double x, double y, double z,
             float volume, float pitch, long seed, CallbackInfo ci) {
-        this.x8 = (long)(x * 8.0);
-        this.y8 = (long)(y * 8.0);
-        this.z8 = (long)(z * 8.0);
+        this.x8 = (long) (x * 8.0);
+        this.y8 = (long) (y * 8.0);
+        this.z8 = (long) (z * 8.0);
     }
 
-    @Redirect(method = "<init>(Lnet/minecraft/network/RegistryFriendlyByteBuf;)V",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/network/RegistryFriendlyByteBuf;readInt()I"))
+    @Redirect(method = "<init>(Lnet/minecraft/network/RegistryFriendlyByteBuf;)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/network/RegistryFriendlyByteBuf;readInt()I"))
     private int redirectReadInt(RegistryFriendlyByteBuf buffer) {
         long v = buffer.readLong();
         if (this.coordIndex == 0) {
@@ -79,6 +82,7 @@ public abstract class ClientboundSoundPacketMixin {
         return (int) v;
     }
 
+    @SuppressWarnings("null")
     @Overwrite
     private void write(RegistryFriendlyByteBuf buffer) {
         SoundEvent.STREAM_CODEC.encode(buffer, this.sound);

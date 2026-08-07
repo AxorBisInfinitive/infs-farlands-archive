@@ -37,6 +37,7 @@ public abstract class ChunkMapMixin {
      * per-player 发送：每个玩家设自己的窗口 ThreadLocal 后发包，
      * extractChunkData 据此只发该玩家窗口内的非空 section。
      */
+    @SuppressWarnings("null")
     @Overwrite
     public void resendBiomesForChunks(List<ChunkAccess> chunks) {
         Map<ServerPlayer, List<LevelChunk>> map = new HashMap<>();

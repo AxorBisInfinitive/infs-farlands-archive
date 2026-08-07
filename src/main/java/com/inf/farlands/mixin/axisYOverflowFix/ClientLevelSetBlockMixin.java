@@ -11,8 +11,9 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import net.minecraft.client.multiplayer.ClientLevel;
 
-@Mixin(net.minecraft.client.multiplayer.ClientLevel.class)
+@Mixin(ClientLevel.class)
 public class ClientLevelSetBlockMixin {
 
     // §7.5：窗口外 setBlock 拒绝（cir.setReturnValue(false)）。窗口外数据写入后
@@ -21,10 +22,15 @@ public class ClientLevelSetBlockMixin {
     // 出窗口——服务端权威最终修正（setServerVerifiedBlockState 绕过本注入）。
     // expandWindowTo 已删除：渲染取数与窗口解耦（decef3e）+ Z 方案每帧拉回，
     // 滑窗无意义。
+    @SuppressWarnings({ "resource", "null" })
     @Inject(method = "setBlock", at = @At("HEAD"), cancellable = true)
-    private void rejectOutsideWindow(BlockPos pos, BlockState state, int flags, int recursionLeft,
+    private void rejectOutsideWindow(
+            BlockPos pos,
+            BlockState state,
+            int flags,
+            int recursionLeft,
             CallbackInfoReturnable<Boolean> cir) {
-        net.minecraft.client.multiplayer.ClientLevel self = (net.minecraft.client.multiplayer.ClientLevel) (Object) this;
+        ClientLevel self = (ClientLevel) (Object) this;
         LevelChunk chunk = self.getChunkSource().getChunk(pos.getX() >> 4, pos.getZ() >> 4, ChunkStatus.FULL, false);
         if (chunk == null) {
             return;

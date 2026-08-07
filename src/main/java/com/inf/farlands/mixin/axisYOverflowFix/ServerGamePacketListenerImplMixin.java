@@ -13,17 +13,12 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 @Mixin(ServerGamePacketListenerImpl.class)
 public class ServerGamePacketListenerImplMixin {
 
-    @ModifyArg(method = "handlePlayerAction",
-            at = @At(value = "INVOKE",
-                     target = "Lnet/minecraft/server/level/ServerPlayerGameMode;handleBlockBreakAction(Lnet/minecraft/core/BlockPos;Lnet/minecraft/network/protocol/game/ServerboundPlayerActionPacket$Action;Lnet/minecraft/core/Direction;II)V"),
-            index = 3)
+    @ModifyArg(method = "handlePlayerAction", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerPlayerGameMode;handleBlockBreakAction(Lnet/minecraft/core/BlockPos;Lnet/minecraft/network/protocol/game/ServerboundPlayerActionPacket$Action;Lnet/minecraft/core/Direction;II)V"), index = 3)
     private int fixBreakMaxBuildHeight(int maxBuildHeight) {
         return Math.max(maxBuildHeight, Config.worldGenMaxY);
     }
 
-    @Redirect(method = "handleUseItemOn",
-            at = @At(value = "INVOKE",
-                     target = "Lnet/minecraft/world/level/Level;getMaxBuildHeight()I"))
+    @Redirect(method = "handleUseItemOn", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;getMaxBuildHeight()I"))
     private int fixPlaceMaxBuildHeight(Level level) {
         return Config.worldGenMaxY;
     }

@@ -28,13 +28,14 @@ import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.chunk.storage.ChunkIOErrorReporter;
 import net.minecraft.world.level.chunk.storage.SectionStorage;
 import net.minecraft.world.level.chunk.storage.SimpleRegionStorage;
+import net.minecraft.resources.RegistryOps;
 
 import org.slf4j.Logger;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 
-@SuppressWarnings({"unchecked", "rawtypes"})
+@SuppressWarnings({ "unchecked", "rawtypes" })
 @Mixin(SectionStorage.class)
 public abstract class SectionStorageMixin {
 
@@ -77,9 +78,10 @@ public abstract class SectionStorageMixin {
         return this.levelHeightAccessor.isOutsideBuildHeight(i);
     }
 
+    @SuppressWarnings("null")
     @Overwrite
     private void readColumn(ChunkPos chunkPos,
-            net.minecraft.resources.RegistryOps<Tag> ops,
+            RegistryOps<Tag> ops,
             @Nullable CompoundTag tag) {
         int minSection = this.levelHeightAccessor.getMinSection();
         int maxSection = this.levelHeightAccessor.getMaxSection();
@@ -123,10 +125,11 @@ public abstract class SectionStorageMixin {
         }
     }
 
+    @SuppressWarnings("null")
     @Overwrite
     private void writeColumn(ChunkPos chunkPos) {
-        net.minecraft.resources.RegistryOps<Tag> registryops =
-                this.registryAccess.createSerializationContext(NbtOps.INSTANCE);
+        RegistryOps<Tag> registryops = this.registryAccess
+                .createSerializationContext(NbtOps.INSTANCE);
         Dynamic dynamic = this.writeColumn(chunkPos, (DynamicOps) (Object) registryops);
         Object val = dynamic.getValue();
         if (val instanceof CompoundTag ct) {
@@ -139,13 +142,15 @@ public abstract class SectionStorageMixin {
         }
     }
 
+    @SuppressWarnings("null")
     @Overwrite
     private Dynamic writeColumn(ChunkPos chunkPos, DynamicOps ops) {
         Map map = Maps.newHashMap();
         for (Object k : this.storage.keySet()) {
             long key = (long) k;
             IntSectionPos sp = IntSectionPos.getSectionPos(key);
-            if (sp.x != chunkPos.x || sp.z != chunkPos.z) continue;
+            if (sp.x != chunkPos.x || sp.z != chunkPos.z)
+                continue;
             this.dirty.remove(key);
             Optional optional = (Optional) this.storage.get(key);
             if (optional != null && !optional.isEmpty()) {
@@ -169,7 +174,8 @@ public abstract class SectionStorageMixin {
             for (Object k : this.storage.keySet()) {
                 long key = (long) k;
                 IntSectionPos sp = IntSectionPos.getSectionPos(key);
-                if (sp.x != chunkPos.x || sp.z != chunkPos.z) continue;
+                if (sp.x != chunkPos.x || sp.z != chunkPos.z)
+                    continue;
                 if (this.dirty.contains(key)) {
                     this.writeColumn(chunkPos);
                     return;

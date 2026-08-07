@@ -12,6 +12,7 @@ import org.spongepowered.asm.mixin.Overwrite;
 @Mixin(TheEndGatewayBlockEntity.class)
 public class TheEndGatewayBlockEntityMixin {
 
+    @SuppressWarnings("null")
     @Overwrite
     private static BlockPos findTallestBlock(BlockGetter level, BlockPos pos, int radius, boolean allowBedrock) {
         BlockPos blockpos = null;
@@ -21,14 +22,15 @@ public class TheEndGatewayBlockEntityMixin {
         for (int i = -radius; i <= radius; i++) {
             for (int j = -radius; j <= radius; j++) {
                 if (i != 0 || j != 0 || allowBedrock) {
-                    int minY = blockpos == null ? absoluteMinY : Math.max(blockpos.getY(), absoluteMinY);
-                    for (int k = maxY; k > minY; k--) {
-                        BlockPos bp = new BlockPos(pos.getX() + i, k, pos.getZ() + j);
-                        BlockState bs = level.getBlockState(bp);
-                        if (bs.isCollisionShapeFullBlock(level, bp) && (allowBedrock || !bs.is(Blocks.BEDROCK))) {
-                            blockpos = bp;
-                            break;
-                        }
+                    continue;
+                }
+                int minY = blockpos == null ? absoluteMinY : Math.max(blockpos.getY(), absoluteMinY);
+                for (int k = maxY; k > minY; k--) {
+                    BlockPos bp = new BlockPos(pos.getX() + i, k, pos.getZ() + j);
+                    BlockState bs = level.getBlockState(bp);
+                    if (bs.isCollisionShapeFullBlock(level, bp) && (allowBedrock || !bs.is(Blocks.BEDROCK))) {
+                        blockpos = bp;
+                        break;
                     }
                 }
             }

@@ -18,6 +18,7 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.lighting.LevelLightEngine;
 
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.minecraft.world.level.chunk.ChunkAccess;
 
 /**
  * 诊断命令：/farlands section light dump —— 服务端 dump 玩家当前 section 的
@@ -38,6 +39,7 @@ public class FarLandsCommands {
                                                 .executes(ctx -> dump(ctx.getSource()))))));
     }
 
+    @SuppressWarnings("null")
     private static int dump(CommandSourceStack source) {
         try {
             ServerPlayer player = source.getPlayerOrException();
@@ -58,6 +60,7 @@ public class FarLandsCommands {
         return 1;
     }
 
+    @SuppressWarnings("null")
     public static void dumpLayer(LevelLightEngine le, LightLayer layer, SectionPos sec) {
         DataLayer dl = le.getLayerListener(layer).getDataLayerData(sec);
         String tag = layer == LightLayer.SKY ? "SKY" : "BLK";
@@ -83,14 +86,15 @@ public class FarLandsCommands {
     }
 
     /** 方块矩阵（. = 空气，# = 非空气）——与光照矩阵对照，区分方块格 0（正常）与空气格 0（异常） */
+    @SuppressWarnings("null")
     public static void dumpBlocks(Level level, SectionPos sec) {
         try {
-            net.minecraft.world.level.chunk.ChunkAccess ca = level.getChunk(sec.x(), sec.z(), ChunkStatus.FULL, false);
+            ChunkAccess ca = level.getChunk(sec.x(), sec.z(), ChunkStatus.FULL, false);
             if (!(ca instanceof LevelChunk lc)) {
                 InfFarlands.LOGGER.info("FLDUMP BLOCKS secY={} null", sec.y());
                 return;
             }
-            LevelChunkSection s = ((com.inf.farlands.WindowedChunk) lc).windowedAllSections().get(sec.y());
+            LevelChunkSection s = ((WindowedChunk) lc).windowedAllSections().get(sec.y());
             if (s == null) {
                 InfFarlands.LOGGER.info("FLDUMP BLOCKS secY={} empty", sec.y());
                 return;

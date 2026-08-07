@@ -33,7 +33,8 @@ public abstract class LayerLightSectionStorageMixin {
     protected int getStoredLevel(long levelPos) {
         IntBlockPos pos = IntBlockPos.getBlockPos(levelPos);
         long secKey = SectionPos.blockToSection(levelPos);
-        // cached=true → updatingSectionData（vanilla 语义，LayerLightSectionStorage.java L87-95）：
+        // cached=true → updatingSectionData（vanilla 语义，LayerLightSectionStorage.java
+        // L87-95）：
         // 传播期间读本轮已写入的工作副本——否则 propagateIncreases 的 l==i1 判断
         // 基于上轮 visible 旧值 → 非 emission 节点全部 SKIP → 传播断链（方块光全 0）
         DataLayer dl = this.getDataLayer(secKey, true);
@@ -118,22 +119,23 @@ public abstract class LayerLightSectionStorageMixin {
     @Overwrite
     protected void updateSectionStatus(long sectionPos, boolean isEmpty) {
         byte b0 = this.sectionStates.get(sectionPos);
-        byte b1 = (byte)(!isEmpty ? b0 | 32 : b0 & -33);
-        if (b0 != b1) {
-            this.putSectionState(sectionPos, b1);
-            int i = isEmpty ? -1 : 1;
-            IntSectionPos sp = IntSectionPos.getSectionPos(sectionPos);
-            int sx = sp.x, sy = sp.y, sz = sp.z;
+        byte b1 = (byte) (!isEmpty ? b0 | 32 : b0 & -33);
+        if (b0 == b1) {
+            return;
+        }
+        this.putSectionState(sectionPos, b1);
+        int i = isEmpty ? -1 : 1;
+        IntSectionPos sp = IntSectionPos.getSectionPos(sectionPos);
+        int sx = sp.x, sy = sp.y, sz = sp.z;
 
-            for (int j = -1; j <= 1; j++) {
-                for (int k = -1; k <= 1; k++) {
-                    for (int l = -1; l <= 1; l++) {
-                        if (j != 0 || k != 0 || l != 0) {
-                            long i1 = SectionPos.asLong(sx + j, sy + k, sz + l);
-                            byte b2 = this.sectionStates.get(i1);
-                            int nc = (b2 & 31) + i;
-                            this.putSectionState(i1, (byte)(b2 & -32 | nc & 31));
-                        }
+        for (int j = -1; j <= 1; j++) {
+            for (int k = -1; k <= 1; k++) {
+                for (int l = -1; l <= 1; l++) {
+                    if (j != 0 || k != 0 || l != 0) {
+                        long i1 = SectionPos.asLong(sx + j, sy + k, sz + l);
+                        byte b2 = this.sectionStates.get(i1);
+                        int nc = (b2 & 31) + i;
+                        this.putSectionState(i1, (byte) (b2 & -32 | nc & 31));
                     }
                 }
             }

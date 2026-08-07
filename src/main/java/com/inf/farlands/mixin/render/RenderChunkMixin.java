@@ -38,6 +38,7 @@ public abstract class RenderChunkMixin {
     @Shadow
     LevelChunk wrapped;
 
+    @SuppressWarnings("null")
     @Overwrite
     public BlockState getBlockState(BlockPos pos) {
         int i = pos.getX();

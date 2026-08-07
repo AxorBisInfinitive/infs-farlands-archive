@@ -20,11 +20,11 @@ import org.spongepowered.asm.mixin.Unique;
 
 /**
  * 自定义区块线（三层，粒度从粗到细）：
- *   蓝 3.0：玩家 3x3x3 section 的 16 格线框网格（48 条贯穿线，48x48x48 范围）
- *   （跳过玩家 section 的 12 条棱——白层负责，避免同位置重叠 z-fighting 闪烁）
- *   红 4.0：玩家 section 所有面的 2 格刻度（2/6/10/14）
- *   黄 1.5：十字 7 section——中心 4 格步进（4/8/12），邻居 8 格步进（仅 8 处）
- *   白 5.5：玩家 section 的 12 条棱（立方体线框）
+ * 蓝 3.0：玩家 3x3x3 section 的 16 格线框网格（48 条贯穿线，48x48x48 范围）
+ * （跳过玩家 section 的 12 条棱——白层负责，避免同位置重叠 z-fighting 闪烁）
+ * 红 4.0：玩家 section 所有面的 2 格刻度（2/6/10/14）
+ * 黄 1.5：十字 7 section——中心 4 格步进（4/8/12），邻居 8 格步进（仅 8 处）
+ * 白 5.5：玩家 section 的 12 条棱（立方体线框）
  * 粒度错开（蓝 16 / 红 2,6,10,14 / 黄 4,8,12）天然无重叠；
  * 共享面/共享边 = 同一平面同一位置，重复画视觉重合，无需去重标志。
  * 坐标全为相对相机的 float 差值（block 坐标用 double 计算，
@@ -45,6 +45,7 @@ public class ChunkBorderRendererMixin implements WorldBoxRenderer {
     };
 
     /** 一条线 4 顶点 fade 模式（v0/v1 重合、v2/v3 重合 = 退化线段断线）。 */
+    @SuppressWarnings("null")
     @Unique
     private static void addLine(VertexConsumer consumer, Matrix4f m,
             float x1, float y1, float z1, float x2, float y2, float z2,
@@ -56,6 +57,7 @@ public class ChunkBorderRendererMixin implements WorldBoxRenderer {
     }
 
     /** 渐变线：两端颜色不同，实际线段（v1→v2）颜色插值。 */
+    @SuppressWarnings("null")
     @Unique
     private static void addLineGradient(VertexConsumer consumer, Matrix4f m,
             float x1, float y1, float z1, float x2, float y2, float z2,
@@ -210,8 +212,10 @@ public class ChunkBorderRendererMixin implements WorldBoxRenderer {
      * → 玩家在盒内位置 = 世界位置的比例映射，任何位置相对几何真实。
      * 顶点相对相机 = 128×(±1 − p)，只依赖 p（与 cam 无关），值域 [−256, 256] float 精确。
      */
+    @SuppressWarnings("null")
     @Override
-    public void renderWorldBox(PoseStack poseStack, MultiBufferSource bufferSource, double camX, double camY, double camZ) {
+    public void renderWorldBox(PoseStack poseStack, MultiBufferSource bufferSource, double camX, double camY,
+            double camZ) {
         Matrix4f matrix4f = poseStack.last().pose();
         VertexConsumer world = bufferSource.getBuffer(RenderType.debugLineStrip(2.7182818 + 3.1415926));
         double pX = Mth.clamp(camX / Constants.MAX_BLOCK, -1.0, 1.0);

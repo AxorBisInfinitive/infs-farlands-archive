@@ -17,7 +17,6 @@ import net.minecraft.world.level.lighting.LayerLightSectionStorage;
 import net.minecraft.world.level.lighting.SkyLightSectionStorage;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
-import org.spongepowered.asm.mixin.Shadow;
 
 @Mixin(SkyLightSectionStorage.class)
 public abstract class SkyLightSectionStorageMixin {
@@ -66,53 +65,103 @@ public abstract class SkyLightSectionStorageMixin {
     }
 
     private Object refUpdating() {
-        try { return F_UPDATING.get(this); } catch (Exception e) { throw new RuntimeException(e); }
+        try {
+            return F_UPDATING.get(this);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
     }
 
     private Object refVisible() {
-        try { return F_VISIBLE.get(this); } catch (Exception e) { throw new RuntimeException(e); }
+        try {
+            return F_VISIBLE.get(this);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
     }
 
     @SuppressWarnings("unchecked")
     private Map<Long, DataLayer> refQueued() {
-        try { return (Map<Long, DataLayer>) F_QUEUED.get(this); } catch (Exception e) { throw new RuntimeException(e); }
+        try {
+            return (Map<Long, DataLayer>) F_QUEUED.get(this);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
     }
 
     private Long2IntOpenHashMap topSections(Object m) {
-        try { return (Long2IntOpenHashMap) F_TOP_SECTIONS.get(m); } catch (Exception e) { throw new RuntimeException(e); }
+        try {
+            return (Long2IntOpenHashMap) F_TOP_SECTIONS.get(m);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
     }
 
     private int currentLowestY(Object m) {
-        try { return F_CURRENT_LOWEST_Y.getInt(m); } catch (Exception e) { throw new RuntimeException(e); }
+        try {
+            return F_CURRENT_LOWEST_Y.getInt(m);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
     }
 
     private void setCurrentLowestY(Object m, int v) {
-        try { F_CURRENT_LOWEST_Y.setInt(m, v); } catch (Exception e) { throw new RuntimeException(e); }
+        try {
+            F_CURRENT_LOWEST_Y.setInt(m, v);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
     }
 
     private DataLayer callGetDataLayer(Object m, long s) {
-        try { return (DataLayer) M_GET_DATA_LAYER.invoke(this, m, s); } catch (Exception e) { throw new RuntimeException(e); }
+        try {
+            return (DataLayer) M_GET_DATA_LAYER.invoke(this, m, s);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
     }
 
     private boolean callLightOnInSection(long s) {
-        try { return (boolean) M_LIGHT_ON_IN_SECTION.invoke(this, s); } catch (Exception e) { throw new RuntimeException(e); }
+        try {
+            return (boolean) M_LIGHT_ON_IN_SECTION.invoke(this, s);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
     }
 
     private boolean callStoring(long s) {
-        try { return (boolean) M_STORING.invoke(this, s); } catch (Exception e) { throw new RuntimeException(e); }
+        try {
+            return (boolean) M_STORING.invoke(this, s);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
     }
 
     private boolean callHasBelow(int y) {
-        try { return (boolean) M_HAS_BELOW.invoke(this, y); } catch (Exception e) { throw new RuntimeException(e); }
+        try {
+            return (boolean) M_HAS_BELOW.invoke(this, y);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
     }
 
     private DataLayer callGetDLBool(long s, boolean b) {
-        try { return (DataLayer) M_GET_DL_BOOL.invoke(this, s, b); } catch (Exception e) { throw new RuntimeException(e); }
+        try {
+            return (DataLayer) M_GET_DL_BOOL.invoke(this, s, b);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
     }
 
-    /** 列启用集合（vanilla 语义，LayerLightSectionStorage L196-199 lightOnInSection 的直接数据源） */
+    /**
+     * 列启用集合（vanilla 语义，LayerLightSectionStorage L196-199 lightOnInSection 的直接数据源）
+     */
     private LongSet columnsWithSources() {
-        try { return (LongSet) F_COLUMNS_WITH_SOURCES.get(this); } catch (Exception e) { throw new RuntimeException(e); }
+        try {
+            return (LongSet) F_COLUMNS_WITH_SOURCES.get(this);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
     }
 
     @Overwrite
@@ -196,7 +245,8 @@ public abstract class SkyLightSectionStorageMixin {
             int maxUp = 512;
             while ((resDataLayer = callGetDLBool(pos, true)) == null) {
                 pos = SectionPos.offset(pos, Direction.UP);
-                if (--maxUp <= 0) return new DataLayer(15);
+                if (--maxUp <= 0)
+                    return new DataLayer(15);
             }
             return repeatFirstLayer(resDataLayer);
         }

@@ -28,6 +28,8 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import net.minecraft.world.level.entity.LevelCallback;
+import net.minecraft.world.level.entity.EntityPersistentStorage;
 
 @Mixin(PersistentEntitySectionManager.class)
 public abstract class PersistentEntitySectionManagerMixin<T extends EntityAccess> {
@@ -39,8 +41,8 @@ public abstract class PersistentEntitySectionManagerMixin<T extends EntityAccess
      */
     @Inject(method = "<init>(Ljava/lang/Class;Lnet/minecraft/world/level/entity/LevelCallback;Lnet/minecraft/world/level/entity/EntityPersistentStorage;)V", at = @At("RETURN"))
     private void markStorageServerSide(Class<T> entityClass,
-            net.minecraft.world.level.entity.LevelCallback<T> callbacks,
-            net.minecraft.world.level.entity.EntityPersistentStorage<T> permanentStorage,
+            LevelCallback<T> callbacks,
+            EntityPersistentStorage<T> permanentStorage,
             CallbackInfo ci) {
         ((ServerEntitySectionStorage) this.sectionStorage).markServerSide();
     }
@@ -80,7 +82,7 @@ public abstract class PersistentEntitySectionManagerMixin<T extends EntityAccess
      * [secY−17, secY+16]）的 TICKING 降为 TRACKED：实体不 tick、保留
      * accessible（碰撞/查询/交互）。窗口滑动由 InfFarlands 补触发本方法。
      */
-    @SuppressWarnings({ "rawtypes", "unchecked" })
+    @SuppressWarnings({ "rawtypes", "unchecked", "null" })
     @Overwrite
     public void updateChunkStatus(ChunkPos pos, Visibility visibility) {
         long i = pos.toLong();
@@ -133,7 +135,7 @@ public abstract class PersistentEntitySectionManagerMixin<T extends EntityAccess
     }
 
     @Unique
-    @SuppressWarnings("rawtypes")
+    @SuppressWarnings({ "rawtypes", "unchecked" })
     private static Map<Long, EntitySection> sectionsMap(EntitySectionStorage storage) {
         try {
             return (Map<Long, EntitySection>) F_SECTIONS.get(storage);

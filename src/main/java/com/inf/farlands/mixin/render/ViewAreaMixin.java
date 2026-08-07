@@ -22,7 +22,6 @@ import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.lighting.LevelLightEngine;
 
 import com.inf.farlands.Config;
-import com.inf.farlands.InfFarlands;
 import com.inf.farlands.WindowedChunk;
 
 import org.spongepowered.asm.mixin.Mixin;
@@ -54,6 +53,7 @@ public abstract class ViewAreaMixin {
         this.viewDistance = renderDistanceChunks;
     }
 
+    @SuppressWarnings("null")
     @Overwrite
     public void repositionCamera(double viewEntityX, double viewEntityZ) {
         Entity camera = Minecraft.getInstance().getCameraEntity();
@@ -84,7 +84,8 @@ public abstract class ViewAreaMixin {
 
                     SectionRenderDispatcher.RenderSection section = this.sections[gridIndex(kx, ky, kz)];
                     BlockPos origin = section.getOrigin();
-                    if ((int) originX != origin.getX() || (int) originY != origin.getY() || (int) originZ != origin.getZ()) {
+                    if ((int) originX != origin.getX() || (int) originY != origin.getY()
+                            || (int) originZ != origin.getZ()) {
                         section.setOrigin((int) originX, (int) originY, (int) originZ);
                     }
                 }
@@ -140,6 +141,7 @@ public abstract class ViewAreaMixin {
      * 空 section（懒创建产物）不丢——丢弃会触发光照查询再懒创建，形成每帧循环。
      * 滑回由服务端 difference 重发（数据源 = 服务端内存，§8 闭环）。
      */
+    @SuppressWarnings("null")
     private void discardOutsideHoldBoundary(LevelChunk chunk) {
         WindowedChunk wc = (WindowedChunk) chunk;
         int viewMin = wc.getWindowMinY();
@@ -161,13 +163,14 @@ public abstract class ViewAreaMixin {
             Map.Entry<Integer, LevelChunkSection> e = it.next();
             int sy = e.getKey();
             LevelChunkSection s = e.getValue();
-            if (s != null && !s.hasOnlyAir() && (sy < dropBelow || sy > dropAbove)) {
-                it.remove();
-                SectionPos spos = SectionPos.of(cpos, sy);
-                le.queueSectionData(LightLayer.BLOCK, spos, null);
-                le.queueSectionData(LightLayer.SKY, spos, null);
-                le.updateSectionStatus(spos, true);
+            if (s == null || s.hasOnlyAir() || (sy >= dropBelow && sy <= dropAbove)) {
+                continue;
             }
+            it.remove();
+            SectionPos spos = SectionPos.of(cpos, sy);
+            le.queueSectionData(LightLayer.BLOCK, spos, null);
+            le.queueSectionData(LightLayer.SKY, spos, null);
+            le.updateSectionStatus(spos, true);
         }
     }
 }

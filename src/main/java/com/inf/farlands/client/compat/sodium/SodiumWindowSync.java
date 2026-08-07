@@ -38,13 +38,13 @@ import net.neoforged.neoforge.common.NeoForge;
  * 放置方块无法渲染。
  *
  * 每帧（RenderFrameEvent.Pre，主线程）遍历视距内全部已加载 chunk：
- *   1. moveWindowTo(相机 sectionY)——buildWindow 早退，窗口不变零开销
- *   2. 窗口 vs 记录 Map<ChunkPos, Integer>：变化 → onChunkAdded（新窗口补齐，
- *      sodium onSectionAdded 幂等）+ 滑出 sectionY 逐个 onSectionRemoved
- *      （旧窗口 − 新窗口，防 sectionByPosition 无限累积——sodium 的树按 XZ
- *      管理，Y 残留无自动清理，极端 Y 往返会累积 GB 级）
- *   3. §7.3 丢弃检查（全视距，与 vanilla ViewArea 对称）
- *   4. 记录 Map retainAll 清理（卸载 chunk 条目）
+ * 1. moveWindowTo(相机 sectionY)——buildWindow 早退，窗口不变零开销
+ * 2. 窗口 vs 记录 Map<ChunkPos, Integer>：变化 → onChunkAdded（新窗口补齐，
+ * sodium onSectionAdded 幂等）+ 滑出 sectionY 逐个 onSectionRemoved
+ * （旧窗口 − 新窗口，防 sectionByPosition 无限累积——sodium 的树按 XZ
+ * 管理，Y 残留无自动清理，极端 Y 往返会累积 GB 级）
+ * 3. §7.3 丢弃检查（全视距，与 vanilla ViewArea 对称）
+ * 4. 记录 Map retainAll 清理（卸载 chunk 条目）
  *
  * 反射链全字符串（sodium 不在编译 classpath）；失败禁用（WARN 一次），功能退化不崩。
  */
@@ -92,6 +92,7 @@ public final class SodiumWindowSync {
         return sodiumLoaded;
     }
 
+    @SuppressWarnings("null")
     private static void onRenderFrame(RenderFrameEvent.Pre event) {
         if (!sodiumLoaded() || disabled) {
             return;
@@ -173,7 +174,10 @@ public final class SodiumWindowSync {
         lastWindowByChunk.keySet().removeIf(p -> !visited.contains(encode(p)));
     }
 
-    /** 旧窗口 [oldMin, oldMin+33] 中不在新窗口 [newMin, newMin+33] 的 sectionY → onSectionRemoved。 */
+    /**
+     * 旧窗口 [oldMin, oldMin+33] 中不在新窗口 [newMin, newMin+33] 的 sectionY →
+     * onSectionRemoved。
+     */
     private static void removeSectionsOutsideWindow(Object rsm, int cx, int cz, int oldMin, int newMin)
             throws Exception {
         int oldMax = oldMin + WindowedChunk.WINDOW_HALF_BELOW + WindowedChunk.WINDOW_HALF_ABOVE;
@@ -194,6 +198,7 @@ public final class SodiumWindowSync {
      * 空 section 不丢（防懒创建循环）。onSectionRemoved 反射失败仅 WARN 不禁用——
      * 窗口跟随（onChunkAdded）独立可用，丢弃降级为保守持有（内存略增，无碍）。
      */
+    @SuppressWarnings("null")
     private static void discardOutsideHoldBoundary(LevelChunk chunk) {
         WindowedChunk wc = (WindowedChunk) chunk;
         int viewMin = wc.getWindowMinY();

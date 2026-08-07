@@ -1,6 +1,5 @@
 package com.inf.farlands.mixin.axisY;
 
-import com.inf.farlands.InfFarlands;
 import com.inf.farlands.WindowedChunk;
 
 import java.util.Map;
@@ -41,6 +40,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.ProtoChunk;
 
 import org.slf4j.Logger;
 
@@ -93,7 +94,7 @@ public abstract class ChunkAccessMixin implements WindowedChunk {
     // helpers: LevelChunk uses windowMinY, ProtoChunk uses ServerLevel
     @Override
     public int windowSectionYFromIndex(int idx) {
-        if ((Object) this instanceof net.minecraft.world.level.chunk.LevelChunk) {
+        if ((Object) this instanceof LevelChunk) {
             return this.windowMinY + idx;
         }
         return this.levelHeightAccessor.getSectionYFromSectionIndex(idx);
@@ -101,7 +102,7 @@ public abstract class ChunkAccessMixin implements WindowedChunk {
 
     @Override
     public int windowSectionIndexFromY(int y) {
-        if ((Object) this instanceof net.minecraft.world.level.chunk.LevelChunk) {
+        if ((Object) this instanceof LevelChunk) {
             return y - this.windowMinY;
         }
         return this.levelHeightAccessor.getSectionIndexFromSectionY(y);
@@ -144,8 +145,10 @@ public abstract class ChunkAccessMixin implements WindowedChunk {
     // ---------------- move sections to allSections ----------------
 
     @Inject(method = "<init>(Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/world/level/chunk/UpgradeData;Lnet/minecraft/world/level/LevelHeightAccessor;Lnet/minecraft/core/Registry;J[Lnet/minecraft/world/level/chunk/LevelChunkSection;Lnet/minecraft/world/level/levelgen/blending/BlendingData;)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/LevelHeightAccessor;getSectionsCount()I"))
-    private void initWindowEarly(ChunkPos chunkPos, UpgradeData upgradeData, LevelHeightAccessor lha, Registry<Biome> biomes, long inhabitedTime, LevelChunkSection[] sectionsParam, BlendingData blendingData, CallbackInfo ci) {
-        if (!((Object) this instanceof net.minecraft.world.level.chunk.ProtoChunk)) {
+    private void initWindowEarly(ChunkPos chunkPos, UpgradeData upgradeData, LevelHeightAccessor lha,
+            Registry<Biome> biomes, long inhabitedTime, LevelChunkSection[] sectionsParam, BlendingData blendingData,
+            CallbackInfo ci) {
+        if (!((Object) this instanceof ProtoChunk)) {
             this.biomeRegistry = biomes;
             this.windowMinY = -4;
             buildWindow(-4, -4);
@@ -174,7 +177,7 @@ public abstract class ChunkAccessMixin implements WindowedChunk {
     }
 
     private void buildDefaultWindow() {
-        if ((Object) this instanceof net.minecraft.world.level.chunk.ProtoChunk) {
+        if ((Object) this instanceof ProtoChunk) {
             buildWindow(4, 4);
         } else {
             buildWindow(_minSection(), _minSection());
@@ -269,9 +272,10 @@ public abstract class ChunkAccessMixin implements WindowedChunk {
     @Overwrite
     public int getHighestFilledSectionIndex() {
         int max = -1;
-        if ((Object) this instanceof net.minecraft.world.level.chunk.ProtoChunk) {
+        if ((Object) this instanceof ProtoChunk) {
             for (Integer sy : this.allSections.keySet()) {
-                if (sy > max) max = sy;
+                if (sy > max)
+                    max = sy;
             }
             return max == -1 ? -1 : windowSectionIndexFromY(max);
         }
@@ -290,7 +294,6 @@ public abstract class ChunkAccessMixin implements WindowedChunk {
     @SuppressWarnings("null")
     @Overwrite
     public Holder<Biome> getNoiseBiome(int x, int y, int z) {
-        long t0 = System.nanoTime();
         try {
             int j = _sectIdx(QuartPos.toBlock(Mth.clamp(y,
                     QuartPos.fromBlock(this.levelHeightAccessor.getMinBuildHeight()),

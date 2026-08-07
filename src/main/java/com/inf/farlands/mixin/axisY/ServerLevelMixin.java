@@ -56,6 +56,7 @@ public abstract class ServerLevelMixin {
      * 极端 Y 下窗口边界 section 的 minBlockY 可能溢出 int，但那些坐标不可表示，
      * 对应 section 必然无数据，先经 null 检查跳过，k 不会对它们计算。
      */
+    @SuppressWarnings({ "null", "resource" })
     @Overwrite
     public void tickChunk(LevelChunk chunk, int randomTickSpeed) {
         Level level = (Level) (Object) this;
@@ -106,32 +107,38 @@ public abstract class ServerLevelMixin {
         if (randomTickSpeed > 0) {
             IntSet sectionYs = new IntArraySet();
             for (ServerPlayer player : this.players) {
-                if (player.getChunkTrackingView().contains(chunkpos)) {
-                    int centerY = Mth.floorDiv(player.getBlockY(), 16);
-                    for (int sy = centerY - WindowedChunk.WINDOW_HALF_BELOW;
-                            sy <= centerY + WindowedChunk.WINDOW_HALF_ABOVE; sy++) {
-                        sectionYs.add(sy);
-                    }
+                if (!player.getChunkTrackingView().contains(chunkpos)) {
+                    continue;
+                }
+
+                int centerY = Mth.floorDiv(player.getBlockY(), 16);
+                for (int sy = centerY - WindowedChunk.WINDOW_HALF_BELOW; sy <= centerY
+                        + WindowedChunk.WINDOW_HALF_ABOVE; sy++) {
+                    sectionYs.add(sy);
                 }
             }
             for (int sy : sectionYs) {
                 LevelChunkSection section = ((WindowedChunk) chunk).windowedAllSections().get(sy);
-                if (section != null && section.isRandomlyTicking()) {
-                    int k = SectionPos.sectionToBlockCoord(sy);
-                    for (int l = 0; l < randomTickSpeed; l++) {
-                        BlockPos blockpos1 = level.getBlockRandomPos(i, k, j, 15);
-                        profilerfiller.push("randomTick");
-                        BlockState blockstate = section.getBlockState(
-                                blockpos1.getX() - i, blockpos1.getY() - k, blockpos1.getZ() - j);
-                        if (blockstate.isRandomlyTicking()) {
-                            blockstate.randomTick((ServerLevel) (Object) this, blockpos1, level.random);
-                        }
-                        FluidState fluidstate = blockstate.getFluidState();
-                        if (fluidstate.isRandomlyTicking()) {
-                            fluidstate.randomTick((ServerLevel) (Object) this, blockpos1, level.random);
-                        }
-                        profilerfiller.pop();
+                if (section == null || !section.isRandomlyTicking()) {
+                    continue;
+                }
+
+                int k = SectionPos.sectionToBlockCoord(sy);
+                for (int l = 0; l < randomTickSpeed; l++) {
+                    BlockPos blockpos1 = level.getBlockRandomPos(i, k, j, 15);
+                    profilerfiller.push("randomTick");
+                    BlockState blockstate = section.getBlockState(
+                            blockpos1.getX() - i, blockpos1.getY() - k, blockpos1.getZ() - j);
+                    if (blockstate.isRandomlyTicking()) {
+                        blockstate.randomTick((ServerLevel) (Object) this, blockpos1, level.random);
                     }
+
+                    FluidState fluidstate = blockstate.getFluidState();
+                    if (fluidstate.isRandomlyTicking()) {
+                        fluidstate.randomTick((ServerLevel) (Object) this, blockpos1, level.random);
+                    }
+
+                    profilerfiller.pop();
                 }
             }
         }

@@ -36,6 +36,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import net.minecraft.world.entity.ai.village.poi.PoiManager;
+import net.minecraft.world.level.chunk.storage.RegionStorageInfo;
 
 @Mixin(ChunkSerializer.class)
 public class ChunkSerializerMixin {
@@ -59,7 +61,6 @@ public class ChunkSerializerMixin {
     }
 
     @Redirect(method = "write", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/chunk/ChunkAccess;getSections()[Lnet/minecraft/world/level/chunk/LevelChunkSection;"))
-    @SuppressWarnings("unchecked")
     private static LevelChunkSection[] redirectGetSections(ChunkAccess chunk) {
         try {
             LevelHeightAccessor lha = ((WindowedChunk) chunk).levelHeightAccessor();
@@ -85,6 +86,7 @@ public class ChunkSerializerMixin {
         }
     }
 
+    @SuppressWarnings("null")
     @Redirect(method = "read", at = @At(value = "INVOKE", target = "Lnet/minecraft/nbt/CompoundTag;getByte(Ljava/lang/String;)B"))
     private static byte redirectGetY(CompoundTag tag, String key) {
         if (tag.contains(key, 3)) {
@@ -97,7 +99,7 @@ public class ChunkSerializerMixin {
         return tag.getByte(key);
     }
 
-    @SuppressWarnings("unchecked")
+    @SuppressWarnings({ "unchecked", "null" })
     @Inject(method = "write", at = @At("RETURN"), cancellable = true)
     private static void appendWindowSections(ServerLevel level, ChunkAccess chunk,
             CallbackInfoReturnable<CompoundTag> cir) {
@@ -105,11 +107,12 @@ public class ChunkSerializerMixin {
             CompoundTag tag = cir.getReturnValue();
             int lMin = level.getMinSection(), lMax = level.getMaxSection();
             LevelChunkSection[] secs = chunk.getSections();
-            if (secs.length == 0) return;
+            if (secs.length == 0)
+                return;
 
             Registry<Biome> biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
-            Codec<PalettedContainerRO<Holder<Biome>>> bioCodec =
-                    (Codec<PalettedContainerRO<Holder<Biome>>>) MAKE_BIOME_CODEC.invoke(null, biomes);
+            Codec<PalettedContainerRO<Holder<Biome>>> bioCodec = (Codec<PalettedContainerRO<Holder<Biome>>>) MAKE_BIOME_CODEC
+                    .invoke(null, biomes);
             LevelLightEngine le = level.getChunkSource().getLightEngine();
             ChunkPos cpos = chunk.getPos();
 
@@ -117,27 +120,34 @@ public class ChunkSerializerMixin {
             ListTag list = tag.getList("sections", 10);
             // Remove stale extreme-Y entries from previous saves to prevent duplicates
             list.removeIf(e -> {
-                int ey = ((CompoundTag)e).contains("Y", 3) ? ((CompoundTag)e).getInt("Y") : ((CompoundTag)e).getByte("Y");
+                int ey = ((CompoundTag) e).contains("Y", 3) ? ((CompoundTag) e).getInt("Y")
+                        : ((CompoundTag) e).getByte("Y");
                 return ey < lMin - 1 || ey > lMax;
             });
             for (Map.Entry<Integer, LevelChunkSection> kv : all.entrySet()) {
                 int sy = kv.getKey();
-                if (sy >= lMin - 1 && sy <= lMax) continue;
+                if (sy >= lMin - 1 && sy <= lMax)
+                    continue;
 
                 LevelChunkSection s = kv.getValue();
                 DataLayer bl = le.getLayerListener(LightLayer.BLOCK).getDataLayerData(SectionPos.of(cpos, sy));
                 DataLayer sl = le.getLayerListener(LightLayer.SKY).getDataLayerData(SectionPos.of(cpos, sy));
                 boolean hasBlock = s != null && !s.hasOnlyAir();
                 boolean hasLight = (bl != null && !bl.isEmpty()) || (sl != null && !sl.isEmpty());
-                if (!hasBlock && !hasLight) continue;
+                if (!hasBlock && !hasLight)
+                    continue;
 
                 CompoundTag entry = new CompoundTag();
                 if (hasBlock) {
                     entry.put("block_states", BLOCK_EC.encodeStart(NbtOps.INSTANCE, s.getStates()).getOrThrow());
                     entry.put("biomes", bioCodec.encodeStart(NbtOps.INSTANCE, s.getBiomes()).getOrThrow());
                 }
-                if (bl != null && !bl.isEmpty()) entry.putByteArray("BlockLight", bl.getData());
-                if (sl != null && !sl.isEmpty()) entry.putByteArray("SkyLight", sl.getData());
+                if (bl != null && !bl.isEmpty()) {
+                    entry.putByteArray("BlockLight", bl.getData());
+                }
+                if (sl != null && !sl.isEmpty()) {
+                    entry.putByteArray("SkyLight", sl.getData());
+                }
                 entry.putInt("Y", sy);
                 list.add(entry);
             }
@@ -148,30 +158,30 @@ public class ChunkSerializerMixin {
         }
     }
 
-    @SuppressWarnings("unchecked")
+    @SuppressWarnings({ "unchecked", "null" })
     @Inject(method = "read", at = @At("RETURN"), cancellable = true)
     private static void loadWindowSections(ServerLevel level,
-            net.minecraft.world.entity.ai.village.poi.PoiManager poiManager,
-            net.minecraft.world.level.chunk.storage.RegionStorageInfo regionStorageInfo,
+            PoiManager poiManager,
+            RegionStorageInfo regionStorageInfo,
             ChunkPos pos, CompoundTag tag,
             CallbackInfoReturnable<ProtoChunk> cir) {
         try {
             ProtoChunk proto = cir.getReturnValue();
             ChunkAccess target = proto instanceof ImposterProtoChunk ipc ? ipc.getWrapped() : proto;
-            Map<Integer, LevelChunkSection> all =
-                    ((WindowedChunk) target).windowedAllSections();
+            Map<Integer, LevelChunkSection> all = ((WindowedChunk) target).windowedAllSections();
 
             int lMin = level.getMinSection(), lMax = level.getMaxSection();
             Registry<Biome> biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
-            Codec<PalettedContainerRO<Holder<Biome>>> bioCodec =
-                    (Codec<PalettedContainerRO<Holder<Biome>>>) MAKE_BIOME_CODEC.invoke(null, biomes);
+            Codec<PalettedContainerRO<Holder<Biome>>> bioCodec = (Codec<PalettedContainerRO<Holder<Biome>>>) MAKE_BIOME_CODEC
+                    .invoke(null, biomes);
 
             ListTag list = tag.getList("sections", 10);
 
             for (int i = 0; i < list.size(); i++) {
                 CompoundTag entry = list.getCompound(i);
                 int sy = entry.contains("Y", 3) ? entry.getInt("Y") : entry.getByte("Y");
-                if (sy >= lMin - 1 && sy <= lMax) continue;
+                if (sy >= lMin - 1 && sy <= lMax)
+                    continue;
 
                 if (entry.contains("block_states", 10) && entry.contains("biomes", 10)) {
                     PalettedContainer<BlockState> states = BLOCK_EC

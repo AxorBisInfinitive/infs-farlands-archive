@@ -40,7 +40,8 @@ public abstract class DebugRendererMixin {
 
     @SuppressWarnings("null")
     @Overwrite
-    public void render(PoseStack poseStack, MultiBufferSource.BufferSource bufferSource, double camX, double camY, double camZ) {
+    public void render(PoseStack poseStack, MultiBufferSource.BufferSource bufferSource, double camX, double camY,
+            double camZ) {
         boolean show = !Minecraft.getInstance().showOnlyReducedInfo();
         if (this.chunkBorderState >= 1 && show) {
             ((WorldBoxRenderer) this.chunkBorderRenderer).renderWorldBox(poseStack, bufferSource, camX, camY, camZ);

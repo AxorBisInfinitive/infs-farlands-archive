@@ -1,6 +1,5 @@
 package com.inf.farlands.mixin.axisY;
 
-import com.inf.farlands.InfFarlands;
 import com.inf.farlands.WindowedChunk;
 
 import java.util.Map;
@@ -21,6 +20,7 @@ import net.minecraft.world.level.lighting.LevelLightEngine;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
+import net.minecraft.network.protocol.PacketUtils;
 
 /**
  * priority = 100：Mixin 的 priority 数字越小越先应用（默认 1000）。本类
@@ -44,12 +44,15 @@ public abstract class ClientPacketListenerMixin {
     @SuppressWarnings("null")
     @Overwrite
     public void handleChunksBiomes(ClientboundChunksBiomesPacket packet) {
-        net.minecraft.network.protocol.PacketUtils.ensureRunningOnSameThread(packet, (ClientPacketListener)(Object)this, Minecraft.getInstance());
+        PacketUtils.ensureRunningOnSameThread(
+                packet,
+                (ClientPacketListener) (Object) this,
+                Minecraft.getInstance());
 
         for (ClientboundChunksBiomesPacket.ChunkBiomeData data : packet.chunkBiomeData()) {
             this.level
-                .getChunkSource()
-                .replaceBiomes(data.pos().x, data.pos().z, data.getReadBuffer());
+                    .getChunkSource()
+                    .replaceBiomes(data.pos().x, data.pos().z, data.getReadBuffer());
         }
 
         for (ClientboundChunksBiomesPacket.ChunkBiomeData data : packet.chunkBiomeData()) {
@@ -60,11 +63,11 @@ public abstract class ClientPacketListenerMixin {
             for (int i = -1; i <= 1; i++) {
                 for (int j = -1; j <= 1; j++) {
                     ChunkAccess ca = this.level.getChunkSource().getChunk(
-                        data.pos().x + i, data.pos().z + j, ChunkStatus.FULL, false);
+                            data.pos().x + i, data.pos().z + j, ChunkStatus.FULL, false);
                     if (ca instanceof LevelChunk c) {
                         for (Integer sectionY : ((WindowedChunk) c).windowedAllSections().keySet()) {
                             Minecraft.getInstance().levelRenderer.setSectionDirty(
-                                data.pos().x + i, sectionY, data.pos().z + j);
+                                    data.pos().x + i, sectionY, data.pos().z + j);
                         }
                     }
                 }
@@ -80,7 +83,8 @@ public abstract class ClientPacketListenerMixin {
     @SuppressWarnings("null")
     @Overwrite
     public void handleForgetLevelChunk(ClientboundForgetLevelChunkPacket packet) {
-        net.minecraft.network.protocol.PacketUtils.ensureRunningOnSameThread(packet, (ClientPacketListener)(Object)this, Minecraft.getInstance());
+        net.minecraft.network.protocol.PacketUtils.ensureRunningOnSameThread(packet,
+                (ClientPacketListener) (Object) this, Minecraft.getInstance());
         ChunkPos cpos = packet.pos();
 
         int[] sectionYs = null;

@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.Overwrite;
 @Mixin(LevelReader.class)
 public interface LevelReaderMixin {
 
+    @SuppressWarnings("deprecation")
     @Overwrite
     default boolean hasChunksAt(int fromX, int fromY, int fromZ, int toX, int toY, int toZ) {
         return toY >= Config.worldGenMinY && fromY < Config.worldGenMaxY
@@ -22,8 +23,8 @@ public interface LevelReaderMixin {
     default int getMaxLocalRawBrightness(BlockPos pos, int amount) {
         int max = Config.borderAbsoluteMax;
         return pos.getX() >= -max && pos.getZ() >= -max
-            && pos.getX() < max && pos.getZ() < max
-            ? ((LevelReader) this).getRawBrightness(pos, amount)
-            : 15;
+                && pos.getX() < max && pos.getZ() < max
+                        ? ((LevelReader) this).getRawBrightness(pos, amount)
+                        : 15;
     }
 }

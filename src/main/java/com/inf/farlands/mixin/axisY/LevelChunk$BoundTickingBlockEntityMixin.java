@@ -12,6 +12,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import net.minecraft.world.level.block.entity.BlockEntity;
 
 /**
  * 丢弃（§7.3 discardOutsideHoldBoundary）只删 allSections 数据、不清 BE/ticker →
@@ -23,7 +24,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * 之前——避免懒创建空 section 污染判断。
  */
 @Mixin(targets = "net.minecraft.world.level.chunk.LevelChunk$BoundTickingBlockEntity")
-public abstract class LevelChunk$BoundTickingBlockEntityMixin<T extends net.minecraft.world.level.block.entity.BlockEntity> {
+public abstract class LevelChunk$BoundTickingBlockEntityMixin<T extends BlockEntity> {
 
     @Shadow
     @Final

@@ -29,22 +29,23 @@ import org.spongepowered.asm.mixin.Unique;
  *
  * 修复：
  * 1. 扫描边界 → Config.worldGenMinY/MaxY 与目标 Y ±512 的交集（long 防
- *    int 溢出——±MAX_BLOCK 处 ±512 会溢出）
+ * int 溢出——±MAX_BLOCK 处 ±512 会溢出）
  * 2. 扫描区间内完全无方块（纯虚空）→ 目标原样交给 A*（可达性由 A*
- *    tryFindFirstGroundNodeBelow 的 maxFallDistance 判定，不冻结）
+ * tryFindFirstGroundNodeBelow 的 maxFallDistance 判定，不冻结）
  * 3. vanilla 的 super.createPath(pos, accuracy) 等价替换为
- *    ((PathNavigation)(Object)this).createPath(ImmutableSet.of(pos), accuracy)
- *    ——public createPath(Set, int) 转发完全相同的 4 参调用（L129-131 vs
- *    L121-123），无覆写无递归；mixin 类不继承 PathNavigation，不能写 super
+ * ((PathNavigation)(Object)this).createPath(ImmutableSet.of(pos), accuracy)
+ * ——public createPath(Set, int) 转发完全相同的 4 参调用（L129-131 vs
+ * L121-123），无覆写无递归；mixin 类不继承 PathNavigation，不能写 super
  *
  * priority = 100：@Overwrite 先应用，PathNavigationMixin（默认 1000）的
+ * 
  * @Inject HEAD（XZ 超界返回 null）后注入到新方法体——sodium 先例机制。
- * javap 验证：方法签名 createPath(Lnet/minecraft/core/BlockPos;I)
- * Lnet/minecraft/world/level/pathfinder/Path;，4 个边界调用点
- * （getMinBuildHeight ×2 / getMaxBuildHeight ×2）。
+ *         javap 验证：方法签名 createPath(Lnet/minecraft/core/BlockPos;I)
+ *         Lnet/minecraft/world/level/pathfinder/Path;，4 个边界调用点
+ *         （getMinBuildHeight ×2 / getMaxBuildHeight ×2）。
  */
 @Mixin(value = GroundPathNavigation.class, priority = 100)
-public abstract class GroundPathNavigationCreatePathMixin {
+public abstract class GroundPathNavigationMixin {
 
     /** 扫描上限（对齐光照 512 cap 先例；maxFallDistance=3 意味着实际可达目标的支撑方块必在 3 格内） */
     private static final int SCAN_LIMIT = 512;
@@ -79,6 +80,7 @@ public abstract class GroundPathNavigationCreatePathMixin {
         return (int) Math.min((long) Config.worldGenMaxY, (long) targetY + SCAN_LIMIT);
     }
 
+    @SuppressWarnings({ "deprecation", "null" })
     @Overwrite
     public Path createPath(BlockPos pos, int accuracy) {
         Level level = refLevel();

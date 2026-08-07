@@ -35,7 +35,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 
 @Mixin(NoiseBasedChunkGenerator.class)
-public abstract class NoiseBasedChunkGeneratorFillMixin {
+public abstract class NoiseBasedChunkGeneratorMixin {
 
     @Shadow
     protected Holder<NoiseGeneratorSettings> settings;
@@ -99,6 +99,7 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
 
     // ---- doFill — initial generation (called by fillFromNoise) ----
 
+    @SuppressWarnings("null")
     @Overwrite
     private ChunkAccess doFill(Blender blender, StructureManager structureManager, RandomState random,
             ChunkAccess chunk, int minCellY, int cellCountY) {
@@ -117,6 +118,7 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
      * Creates a temporary NoiseChunk with custom NoiseSettings covering the
      * requested block‑Y range so that beta terrain can generate at any Y.
      */
+    @SuppressWarnings("null")
     @Unique
     public void fillWindowSections(ServerLevel level, ChunkAccess chunk, int minSection, int maxSection) {
         try {
@@ -130,7 +132,8 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             int minBlockY = minSection * 16;
             int maxBlockY = (maxSection + 1) * 16 - 1;
             int height = maxBlockY - minBlockY + 1;
-            if (height % 16 != 0) height = ((height + 15) / 16) * 16;
+            if (height % 16 != 0)
+                height = ((height + 15) / 16) * 16;
 
             // Build custom NoiseSettings covering exactly the window block range.
             // Use the canonical constructor directly; NoiseSettings.create() would
@@ -171,6 +174,7 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
 
     // ---- common fill ----
 
+    @SuppressWarnings("null")
     @Unique
     private ChunkAccess doFillRange(Blender blender, StructureManager structureManager, RandomState random,
             ChunkAccess chunk, int minSection, int maxSection) {
@@ -189,7 +193,6 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
     }
 
     @Unique
-    @SuppressWarnings("null")
     private ChunkAccess doFillRangeWithNoiseChunk(NoiseChunk noisechunk, ChunkAccess chunk,
             int minSection, int maxSection, int minCellY, int cellCountY) {
         try {
@@ -246,7 +249,9 @@ public abstract class NoiseBasedChunkGeneratorFillMixin {
             ChunkPos cpos) throws Exception {
         int cyStart = Math.max(0, minSection * 16 / ch - minCellY);
         int cyEnd = Math.min(cellCountY - 1, (maxSection * 16 + 15) / ch - minCellY);
-        if (cyStart > cyEnd) return;
+        if (cyStart > cyEnd) {
+            return;
+        }
 
         int prevSecIdx = chunk.getSectionsCount() - 1;
         LevelChunkSection section = chunk.getSection(prevSecIdx);

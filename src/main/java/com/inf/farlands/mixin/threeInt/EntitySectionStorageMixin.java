@@ -59,7 +59,7 @@ public abstract class EntitySectionStorageMixin<T extends EntityAccess> implemen
      * （现有 onCreateSection @Inject TAIL 的 3int 索引保留，注入到覆盖后方法体）
      */
     @Overwrite
-    @SuppressWarnings("unchecked")
+    @SuppressWarnings({ "unchecked", "null" })
     private EntitySection<T> createSection(long sectionPos) {
         long i = getChunkKeyFromSectionKey(sectionPos);
         Visibility visibility = this.intialSectionVisibility.get(i);

@@ -19,7 +19,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  * outside=true → 远距离（不泛红）。只改 renderVignette 调用点，getDistanceToBorder 本体不动。
  */
 @Mixin(Gui.class)
-public abstract class GuiBorderVignetteMixin {
+public abstract class GuiMixin {
 
     @Redirect(method = "renderVignette", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/border/WorldBorder;getDistanceToBorder(Lnet/minecraft/world/entity/Entity;)D"))
     private double borderDistanceIncludingY(WorldBorder worldBorder, Entity entity) {

@@ -44,6 +44,7 @@ public final class WindowSendState {
      * calculateChunkSize 与 extractChunkData 必须共用同一过滤，
      * 否则 buffer 尺寸与实际写入不匹配。
      */
+    @SuppressWarnings("null")
     public static List<Map.Entry<Integer, LevelChunkSection>> sendableSections(LevelChunk chunk) {
         int minY = windowMinY(chunk);
         int maxY = minY + WindowedChunk.WINDOW_HALF_BELOW + WindowedChunk.WINDOW_HALF_ABOVE;

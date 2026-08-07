@@ -1,6 +1,5 @@
 package com.inf.farlands.mixin.compat.sodium;
 
-import com.inf.farlands.InfFarlands;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 
@@ -33,19 +32,15 @@ import org.spongepowered.asm.mixin.injection.At;
  */
 @Pseudo
 @Mixin(targets = "net.caffeinemc.mods.sodium.client.render.chunk.occlusion.OcclusionCuller")
-public abstract class SodiumOcclusionCullerMixin {
+public abstract class OcclusionCullerMixin {
 
-    @WrapOperation(method = "init",
-            at = @At(value = "INVOKE",
-                    target = "Lnet/minecraft/world/level/Level;getMinSection()I"))
+    @WrapOperation(method = "init", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;getMinSection()I"))
     private int wrapGetMinSection(Level instance, Operation<Integer> original) {
         LevelChunk chunk = playerChunk(instance);
         return chunk != null ? chunk.getMinSection() : original.call(instance);
     }
 
-    @WrapOperation(method = "init",
-            at = @At(value = "INVOKE",
-                    target = "Lnet/minecraft/world/level/Level;getMaxSection()I"))
+    @WrapOperation(method = "init", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;getMaxSection()I"))
     private int wrapGetMaxSection(Level instance, Operation<Integer> original) {
         LevelChunk chunk = playerChunk(instance);
         return chunk != null ? chunk.getMaxSection() : original.call(instance);

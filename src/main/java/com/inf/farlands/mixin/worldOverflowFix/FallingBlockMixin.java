@@ -16,8 +16,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 @Mixin(FallingBlock.class)
 public abstract class FallingBlockMixin {
 
-    @Redirect(method = "tick",
-              at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerLevel;getMinBuildHeight()I"))
+    @Redirect(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerLevel;getMinBuildHeight()I"))
     private static int configWorldGenMinY(ServerLevel level) {
         return Config.worldGenMinY;
     }
