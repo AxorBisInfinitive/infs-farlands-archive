@@ -1,5 +1,6 @@
-package com.inf.farlands;
+package com.inf.farlands.client;
 
+import com.inf.farlands.InfFarlands;
 import com.mojang.brigadier.CommandDispatcher;
 
 import net.minecraft.client.Minecraft;
@@ -17,7 +18,7 @@ import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
  * FLDUMP 同格式输出客户端光照层 + 方块矩阵，用于对比定位同步断链。
  * 本类引用客户端类（Minecraft），只在客户端加载（服务端不注册、不加载）。
  */
-public class ClientFarLandsCommands {
+public class ClientCommands {
 
     public static void registerClient(RegisterClientCommandsEvent event) {
         CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
@@ -42,9 +43,9 @@ public class ClientFarLandsCommands {
 
             InfFarlands.LOGGER.info("FLDUMP client pos={},{},{} sec={},{},{}",
                     pos.getX(), pos.getY(), pos.getZ(), sec.x(), sec.y(), sec.z());
-            FarLandsCommands.dumpLayer(le, LightLayer.SKY, sec);
-            FarLandsCommands.dumpLayer(le, LightLayer.BLOCK, sec);
-            FarLandsCommands.dumpBlocks(mc.level, sec);
+            com.inf.farlands.Commands.dumpLayer(le, LightLayer.SKY, sec);
+            com.inf.farlands.Commands.dumpLayer(le, LightLayer.BLOCK, sec);
+            com.inf.farlands.Commands.dumpBlocks(mc.level, sec);
         } catch (Exception e) {
             InfFarlands.LOGGER.error("FLDUMP client err", e);
         }
