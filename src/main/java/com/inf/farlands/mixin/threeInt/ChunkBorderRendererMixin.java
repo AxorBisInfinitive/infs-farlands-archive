@@ -1,6 +1,6 @@
 package com.inf.farlands.mixin.threeInt;
 
-import com.inf.farlands.Config;
+import com.inf.farlands.Constants;
 import com.inf.farlands.WorldBoxRenderer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -12,8 +12,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
 import org.joml.Matrix4f;
-import org.joml.Quaternionf;
-import org.joml.Vector3f;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
@@ -204,63 +202,53 @@ public class ChunkBorderRendererMixin implements WorldBoxRenderer {
     }
 
     /**
-     * 世界盒（RGB 渐变，pi 线宽）：真实世界立方体的 12 条边（±(borderAbsoluteMax-16)，
-     * 与 outsideWorld 六面体墙对齐）——屏幕空间真透视投影。
-     * 端点世界坐标（double）→ 相机空间（camera.rotation() 共轭，GameRenderer L1272
-     * 视图矩阵先例）→ near plane 投影顶点（相似三角形，f/aspect 消掉——与 GPU 投影矩阵
-     * 无关，任意 fov/zoom 下屏幕位置正确）→ 绘制。
-     * 所有位置可见（顶点在 near plane 上，无 far plane 问题）；近处边投影为大线段
-     * （真实位置），远处边收缩向消失点（真实透视）。
-     * 顶点颜色 = 世界方向（8 角 RGB 立方体，角坐标 ±1 → 色 0/1），棱上两端渐变，
-     * 颜色贴世界坐标（玩家移动不变色）。
+     * 世界盒（RGB 渐变，pi 线宽）：位置比例盒，边长 256。
+     * 独立于区块线渲染（DebugRenderer 三态：state 1 只画世界盒、state 2 全画）。
+     * 顶点颜色 = 世界方向（R=(sx+1)/2, G=(sy+1)/2, B=(sz+1)/2）→ RGB 立方体，
+     * 棱上两端颜色插值渐变；颜色贴世界坐标（玩家移动不变色）。
+     * 8 顶点 = 盒中心 ± 128，盒中心 = cam − p×128（p = cam/MAX_BLOCK 归一化位置）
+     * → 玩家在盒内位置 = 世界位置的比例映射，任何位置相对几何真实。
+     * 顶点相对相机 = 128×(±1 − p)，只依赖 p（与 cam 无关），值域 [−256, 256] float 精确。
      */
     @Override
     public void renderWorldBox(PoseStack poseStack, MultiBufferSource bufferSource, double camX, double camY, double camZ) {
         Matrix4f matrix4f = poseStack.last().pose();
         VertexConsumer world = bufferSource.getBuffer(RenderType.debugLineStrip(2.7182818 + 3.1415926));
-        double limit = Config.borderAbsoluteMax - 16.0;
-        // 世界→相机 = camera.rotation() 的共轭（视图矩阵先例 GameRenderer L1272）
-        Quaternionf worldToCam = this.minecraft.gameRenderer.getMainCamera().rotation().conjugate(new Quaternionf());
-        float z0 = 0.1F;
-        for (int axis = 0; axis < 3; axis++) {
-            int a1 = (axis + 1) % 3;
-            int a2 = (axis + 2) % 3;
-            for (int sf1 = -1; sf1 <= 1; sf1 += 2) {
-                for (int sf2 = -1; sf2 <= 1; sf2 += 2) {
-                    // 两端点世界坐标（变化轴 ±limit，固定两轴 sf·limit）
-                    double[] e0 = new double[3];
-                    double[] e1 = new double[3];
-                    e0[a1] = e1[a1] = sf1 * limit;
-                    e0[a2] = e1[a2] = sf2 * limit;
-                    e0[axis] = -limit;
-                    e1[axis] = limit;
-                    // 世界→相机空间（z 向后正，前方 z<0）
-                    Vector3f v0 = new Vector3f((float) (e0[0] - camX), (float) (e0[1] - camY), (float) (e0[2] - camZ))
-                            .rotate(worldToCam);
-                    Vector3f v1 = new Vector3f((float) (e1[0] - camX), (float) (e1[1] - camY), (float) (e1[2] - camZ))
-                            .rotate(worldToCam);
-                    // 裁剪：端点后方/侧面（深度 ≤ near）跳过整条边
-                    float d0 = -v0.z;
-                    float d1 = -v1.z;
-                    if (d0 <= 0.05F || d1 <= 0.05F) {
-                        continue;
-                    }
-                    // near plane 投影顶点（与真实投影共线，f/aspect 无关）
-                    float p0x = v0.x * z0 / d0;
-                    float p0y = v0.y * z0 / d0;
-                    float p1x = v1.x * z0 / d1;
-                    float p1y = v1.y * z0 / d1;
-                    // 两端角色（立方体角世界方向 → 色 0/1）
-                    int[] s0 = { 0, 0, 0 };
-                    int[] s1 = { 0, 0, 0 };
-                    s0[axis] = -1;
-                    s1[axis] = 1;
-                    s0[a1] = s1[a1] = sf1;
-                    s0[a2] = s1[a2] = sf2;
-                    float[] c0 = { (s0[0] + 1) * 0.5F, (s0[1] + 1) * 0.5F, (s0[2] + 1) * 0.5F };
-                    float[] c1 = { (s1[0] + 1) * 0.5F, (s1[1] + 1) * 0.5F, (s1[2] + 1) * 0.5F };
-                    addLineGradient(world, matrix4f, p0x, p0y, -z0, p1x, p1y, -z0, c0[0], c0[1], c0[2], c1[0], c1[1], c1[2]);
-                }
+        double pX = Mth.clamp(camX / Constants.MAX_BLOCK, -1.0, 1.0);
+        double pY = Mth.clamp(camY / Constants.MAX_BLOCK, -1.0, 1.0);
+        double pZ = Mth.clamp(camZ / Constants.MAX_BLOCK, -1.0, 1.0);
+        float h = 128.0F;
+        for (int sy = -1; sy <= 1; sy += 2) {
+            for (int sz = -1; sz <= 1; sz += 2) {
+                float y = h * ((float) sy - (float) pY);
+                float z = h * ((float) sz - (float) pZ);
+                float x1 = h * (-1.0F - (float) pX);
+                float x2 = h * (1.0F - (float) pX);
+                float gy = (sy + 1) * 0.5F;
+                float gz = (sz + 1) * 0.5F;
+                addLineGradient(world, matrix4f, x1, y, z, x2, y, z, 0.0F, gy, gz, 1.0F, gy, gz);
+            }
+        }
+        for (int sx = -1; sx <= 1; sx += 2) {
+            for (int sz = -1; sz <= 1; sz += 2) {
+                float x = h * ((float) sx - (float) pX);
+                float z = h * ((float) sz - (float) pZ);
+                float y1 = h * (-1.0F - (float) pY);
+                float y2 = h * (1.0F - (float) pY);
+                float gx = (sx + 1) * 0.5F;
+                float gz = (sz + 1) * 0.5F;
+                addLineGradient(world, matrix4f, x, y1, z, x, y2, z, gx, 0.0F, gz, gx, 1.0F, gz);
+            }
+        }
+        for (int sx = -1; sx <= 1; sx += 2) {
+            for (int sy = -1; sy <= 1; sy += 2) {
+                float x = h * ((float) sx - (float) pX);
+                float y = h * ((float) sy - (float) pY);
+                float z1 = h * (-1.0F - (float) pZ);
+                float z2 = h * (1.0F - (float) pZ);
+                float gx = (sx + 1) * 0.5F;
+                float gy = (sy + 1) * 0.5F;
+                addLineGradient(world, matrix4f, x, y, z1, x, y, z2, gx, gy, 0.0F, gx, gy, 1.0F);
             }
         }
     }
