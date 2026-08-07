@@ -30,15 +30,18 @@ public class Config {
     private static final ModConfigSpec.IntValue WORLD_GEN_MAX_Y = BUILDER.comment(
             "Maximum absolute Y coordinate for world generation (terrain, features, structures).",
             "Sections above this Y will not generate.",
-            "Default 2147483632 (MAX_BLOCK, the last usable block coordinate before int overflow).",
-            "This is NOT the world border — it only limits terrain generation height.")
+            "Default 2147483632 (MAX_BLOCK = 2^31-16, the first buffer-band block; the last",
+            "playable block is MAX_BLOCK-1 = 2147483631). The 16-block band up to Integer.MAX_VALUE",
+            "is the world edge buffer, excluded from normal logic.",
+            "This is NOT the world border - it only limits terrain generation height.")
             .defineInRange("worldGenMaxY", Constants.MAX_BLOCK, -Constants.MAX_BLOCK, Constants.MAX_BLOCK);
 
     private static final ModConfigSpec.IntValue WORLD_GEN_MIN_Y = BUILDER.comment(
             "Minimum absolute Y coordinate for world generation (terrain, features, structures).",
             "Sections below this Y will not generate.",
-            "Default -2147483632 (-MAX_BLOCK, the last usable block coordinate before int overflow).",
-            "This is NOT the world border — it only limits terrain generation depth.")
+            "Default -2147483632 (-MAX_BLOCK, the last playable block on the negative side;",
+            "the 16-block band down to Integer.MIN_VALUE is the world edge buffer).",
+            "This is NOT the world border - it only limits terrain generation depth.")
             .defineInRange("worldGenMinY", -Constants.MAX_BLOCK, -Constants.MAX_BLOCK, Constants.MAX_BLOCK);
 
     private static final ModConfigSpec.IntValue SECTION_SEND_BYTES_PER_TICK = BUILDER.comment(

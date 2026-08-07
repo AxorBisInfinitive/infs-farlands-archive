@@ -1,7 +1,7 @@
 package com.inf.farlands.mixin.worldOverflowFix;
 
-import com.inf.farlands.Constants;
 import com.inf.farlands.WindowedChunk;
+import com.inf.farlands.WorldBounds;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -30,8 +30,7 @@ public class ClientPacketListenerMixin {
         BlockPos pos = packet.getPos();
         int x = pos.getX();
         int z = pos.getZ();
-        if (x >= Constants.MAX_BLOCK || x <= ~Constants.MAX_BLOCK ||
-                z >= Constants.MAX_BLOCK || z <= ~Constants.MAX_BLOCK) {
+        if (!WorldBounds.inBlockXZ(x, z)) {
             ci.cancel();
             return;
         }

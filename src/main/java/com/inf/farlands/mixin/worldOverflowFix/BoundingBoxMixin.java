@@ -1,6 +1,6 @@
 package com.inf.farlands.mixin.worldOverflowFix;
 
-import com.inf.farlands.Constants;
+import com.inf.farlands.WorldBounds;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -24,14 +24,10 @@ public class BoundingBoxMixin {
         long newMaxX = (long) this.maxX + x;
         long newMinZ = (long) this.minZ + z;
         long newMaxZ = (long) this.maxZ + z;
-        if (newMinX > Constants.MAX_BLOCK ||
-                newMinX < ~Constants.MAX_BLOCK ||
-                newMaxX > Constants.MAX_BLOCK ||
-                newMaxX < ~Constants.MAX_BLOCK ||
-                newMinZ > Constants.MAX_BLOCK ||
-                newMinZ < ~Constants.MAX_BLOCK ||
-                newMaxZ > Constants.MAX_BLOCK ||
-                newMaxZ < ~Constants.MAX_BLOCK) {
+        if (!WorldBounds.inBlock(newMinX) ||
+                !WorldBounds.inBlock(newMaxX) ||
+                !WorldBounds.inBlock(newMinZ) ||
+                !WorldBounds.inBlock(newMaxZ)) {
             cir.setReturnValue((BoundingBox) (Object) this);
             return;
         }

@@ -1,5 +1,7 @@
 package com.inf.farlands.mixin.axisY;
 
+import com.inf.farlands.WorldBounds;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.block.Blocks;
@@ -9,8 +11,6 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
-
-import com.inf.farlands.Config;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
@@ -34,7 +34,7 @@ public abstract class ProtoChunkMixin {
     public BlockState getBlockState(BlockPos pos) {
         int y = pos.getY();
         ChunkAccess ca = (ChunkAccess) (Object) this;
-        if (y < Config.worldGenMinY || y >= Config.worldGenMaxY) {
+        if (!WorldBounds.inBuildHeight(y)) {
             return Blocks.VOID_AIR.defaultBlockState();
         }
         LevelChunkSection s = ca.getSection(getLevelHeightAccessor(ca).getSectionIndex(y));
@@ -47,7 +47,7 @@ public abstract class ProtoChunkMixin {
     public FluidState getFluidState(BlockPos pos) {
         int y = pos.getY();
         ChunkAccess ca = (ChunkAccess) (Object) this;
-        if (y < Config.worldGenMinY || y >= Config.worldGenMaxY) {
+        if (!WorldBounds.inBuildHeight(y)) {
             return Fluids.EMPTY.defaultFluidState();
         }
         LevelChunkSection s = ca.getSection(getLevelHeightAccessor(ca).getSectionIndex(y));

@@ -1,7 +1,7 @@
 package com.inf.farlands.mixin.axisY;
 
-import com.inf.farlands.Config;
 import com.inf.farlands.WindowedChunk;
+import com.inf.farlands.WorldBounds;
 
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.LevelHeightAccessor;
@@ -79,6 +79,6 @@ public interface LevelHeightAccessorMixin {
             LevelHeightAccessor self = (LevelHeightAccessor) (Object) this;
             return y < self.getMinBuildHeight() || y >= self.getMaxBuildHeight();
         }
-        return y < Config.worldGenMinY || y >= Config.worldGenMaxY;
+        return !WorldBounds.inBuildHeight(y);
     }
 }

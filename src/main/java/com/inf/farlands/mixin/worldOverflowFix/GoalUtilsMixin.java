@@ -1,6 +1,6 @@
 package com.inf.farlands.mixin.worldOverflowFix;
 
-import com.inf.farlands.Config;
+import com.inf.farlands.WorldBounds;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.PathfinderMob;
@@ -31,6 +31,6 @@ public abstract class GoalUtilsMixin {
 
     @Overwrite
     public static boolean isOutsideLimits(BlockPos pos, PathfinderMob mob) {
-        return pos.getY() < Config.worldGenMinY || pos.getY() > Config.worldGenMaxY;
+        return !WorldBounds.inBuildHeight(pos.getY());
     }
 }

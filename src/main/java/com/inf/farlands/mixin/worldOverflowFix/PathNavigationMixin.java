@@ -1,6 +1,6 @@
 package com.inf.farlands.mixin.worldOverflowFix;
 
-import com.inf.farlands.Constants;
+import com.inf.farlands.WorldBounds;
 import com.inf.farlands.Config;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
@@ -21,10 +21,7 @@ public class PathNavigationMixin {
             CallbackInfoReturnable<Object> cir) {
         int x = pos.getX();
         int z = pos.getZ();
-        if (x < ~Constants.MAX_BLOCK ||
-                x > Constants.MAX_BLOCK ||
-                z < ~Constants.MAX_BLOCK ||
-                z > Constants.MAX_BLOCK) {
+        if (!WorldBounds.inBlockXZ(x, z)) {
             cir.setReturnValue(null);
         }
     }
@@ -57,17 +54,8 @@ public class PathNavigationMixin {
         long newX = (long) self.getX() + dx;
         long newZ = (long) self.getZ() + dz;
 
-        if (newX > Constants.MAX_BLOCK) {
-            newX = Constants.MAX_BLOCK;
-        } else if (newX < ~Constants.MAX_BLOCK) {
-            newX = ~Constants.MAX_BLOCK;
-        }
-
-        if (newZ > Constants.MAX_BLOCK) {
-            newZ = Constants.MAX_BLOCK;
-        } else if (newZ < ~Constants.MAX_BLOCK) {
-            newZ = ~Constants.MAX_BLOCK;
-        }
+        newX = WorldBounds.clampBlockCoord(newX);
+        newZ = WorldBounds.clampBlockCoord(newZ);
 
         long newY = (long) self.getY() + dy;
         return new BlockPos((int) newX, (int) newY, (int) newZ);
