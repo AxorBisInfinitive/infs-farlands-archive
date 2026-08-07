@@ -1,5 +1,6 @@
 package com.inf.farlands.mixin.threeInt;
 
+import com.inf.farlands.Config;
 import com.inf.farlands.IntBlockPos;
 import com.inf.farlands.IntSectionPos;
 
@@ -175,7 +176,7 @@ public abstract class SkyLightSectionStorageMixin {
         if (k != currentLowestY(map) && y < k) {
             DataLayer dataLayer = callGetDataLayer(map, sec);
             while (dataLayer == null) {
-                if (++y >= k || y - startY > 512) {
+                if (++y >= k || y - startY > Config.maxCapIter) {
                     return 15;
                 }
                 sec = SectionPos.offset(sec, Direction.UP);
@@ -215,7 +216,7 @@ public abstract class SkyLightSectionStorageMixin {
 
         long sec = sectionPos;
         int y = pos.y;
-        int limit = 512;
+        int limit = Config.maxCapIter;
         while (!callStoring(sec) && callHasBelow(y) && --limit > 0) {
             sec = SectionPos.offset(sec, Direction.DOWN);
             y--;
@@ -242,7 +243,7 @@ public abstract class SkyLightSectionStorageMixin {
         if (topZeroNode != currentLowestY(up) && secPos.y < topZeroNode) {
             long pos = SectionPos.offset(sectionPos, Direction.UP);
             DataLayer resDataLayer;
-            int maxUp = 512;
+            int maxUp = Config.maxCapIter;
             while ((resDataLayer = callGetDLBool(pos, true)) == null) {
                 pos = SectionPos.offset(pos, Direction.UP);
                 if (--maxUp <= 0)

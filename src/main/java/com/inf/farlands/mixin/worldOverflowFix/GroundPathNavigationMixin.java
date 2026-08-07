@@ -28,8 +28,8 @@ import org.spongepowered.asm.mixin.Unique;
  * 被改写为 -63（基岩上方）→ 寻路到地底/失败（note.md #7）。
  *
  * 修复：
- * 1. 扫描边界 → Config.worldGenMinY/MaxY 与目标 Y ±512 的交集（long 防
- * int 溢出——±MAX_BLOCK 处 ±512 会溢出）
+ * 1. 扫描边界 → Config.worldGenMinY/MaxY 与目标 Y ±maxCapIter 的交集（long 防
+ * int 溢出——±MAX_BLOCK 处 ±maxCapIter 会溢出）
  * 2. 扫描区间内完全无方块（纯虚空）→ 目标原样交给 A*（可达性由 A*
  * tryFindFirstGroundNodeBelow 的 maxFallDistance 判定，不冻结）
  * 3. vanilla 的 super.createPath(pos, accuracy) 等价替换为
@@ -47,8 +47,8 @@ import org.spongepowered.asm.mixin.Unique;
 @Mixin(value = GroundPathNavigation.class, priority = 100)
 public abstract class GroundPathNavigationMixin {
 
-    /** 扫描上限（对齐光照 512 cap 先例；maxFallDistance=3 意味着实际可达目标的支撑方块必在 3 格内） */
-    private static final int SCAN_LIMIT = 512;
+    /** 扫描上限（对齐光照 maxCapIter cap 先例；maxFallDistance=3 意味着实际可达目标的支撑方块必在 3 格内） */
+    private static final int SCAN_LIMIT = Config.maxCapIter;
 
     private static final Field F_LEVEL;
 

@@ -13,6 +13,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
+import com.inf.farlands.Config;
 import com.inf.farlands.HashUtil;
 import com.inf.farlands.IntBlockPos;
 
@@ -315,8 +316,8 @@ public abstract class SkyLightEngineMixin {
 
     /**
      * Cap the loop when topSectionY is extreme (e.g. y=2.14B → rawL=134M).
-     * DataLayers only exist within ~512 sections of i1; iterating the full
-     * 134M range is pure waste. Capping the start rather than the end
+     * DataLayers only exist within ~maxCapIter sections of i1; iterating the
+     * full 134M range is pure waste. Capping the start rather than the end
      * prevents the loop body from running 134M times per chunk.
      */
     @Overwrite
@@ -331,7 +332,7 @@ public abstract class SkyLightEngineMixin {
             int i = sources.getHighestLowestSourceY() - 1;
             int j = SectionPos.blockToSectionCoord(i) + 1;
             int i1 = Math.max(storageGetBottomSectionY(), j);
-            int cappedL = Math.min(rawL, i1 + 512 + 1);
+            int cappedL = Math.min(rawL, i1 + Config.maxCapIter + 1);
             for (int j1 = cappedL - 1; j1 >= i1; j1--) {
                 long secKey = HashUtil.hashSection(chunkPos.x, j1, chunkPos.z);
                 DataLayer datalayer = getLayerFast(secKey);
@@ -643,7 +644,7 @@ public abstract class SkyLightEngineMixin {
         int rz = SectionPos.sectionRelative(z);
         int keyY = minY - 1;
 
-        int loopLimit = 512;
+        int loopLimit = Config.maxCapIter;
         for (int index = SectionPos.blockToSectionCoord(keyY); storageHasLightDataAtOrBelow(index)
                 && --loopLimit >= 0; index--) {
             long nSec = HashUtil.hashSection(coordX, index, coordZ);
@@ -686,7 +687,7 @@ public abstract class SkyLightEngineMixin {
         int varY = Math.max(maxY, bottomSectionY);
         int coordY = SectionPos.blockToSectionCoord(varY);
 
-        int loopLimit = 512;
+        int loopLimit = Config.maxCapIter;
         for (long i = HashUtil.hashSection(coordX, coordY, coordZ); !storageIsAboveData(i)
                 && --loopLimit >= 0; i = SectionPos.offset(i, Direction.UP), coordY++) {
             if (!storageStoringLightForSection(i)) {
@@ -729,7 +730,7 @@ public abstract class SkyLightEngineMixin {
 
         int rawTop = storageGetTopSectionY(zeroNode);
         int bottomSecY = storageGetBottomSectionY();
-        int cappedTop = Math.min(rawTop, bottomSecY + 512 + 1);
+        int cappedTop = Math.min(rawTop, bottomSecY + Config.maxCapIter + 1);
         int coordX = SectionPos.sectionToBlockCoord(chunkPos.x);
         int coordZ = SectionPos.sectionToBlockCoord(chunkPos.z);
 
@@ -782,10 +783,10 @@ public abstract class SkyLightEngineMixin {
 
     @ModifyVariable(method = "addSourcesAbove", at = @At("HEAD"), ordinal = 2, argsOnly = true)
     private int capMaxY(int maxY) {
-        if (maxY > 512)
-            return 512;
-        if (maxY < -512)
-            return -512;
+        if (maxY > Config.maxCapIter)
+            return Config.maxCapIter;
+        if (maxY < -Config.maxCapIter)
+            return -Config.maxCapIter;
         return maxY;
     }
 }

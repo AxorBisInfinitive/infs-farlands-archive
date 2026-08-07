@@ -38,9 +38,9 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  *
  * 修复：
  * 1. @Overwrite getStart（vanilla L53-101 逐行，javap 150 指令对照）——空中
- * 扫描下限 → max(Config.worldGenMinY, mobY - 512)（long 防溢出）；找不到
+ * 扫描下限 → max(Config.worldGenMinY, mobY - maxCapIter)（long 防溢出）；找不到
  * 支撑 → 起点 = mob 实际位置（A* 自然处理，不冻结；平台旁掉落起点正确）
- * 2. @Redirect tryFindFirstNonWaterBelow → 同上限（水柱 512 格内必有底）
+ * 2. @Redirect tryFindFirstNonWaterBelow → 同上限（水柱 maxCapIter 格内必有底）
  * 3. @Redirect getPathTypeStatic(PathfindingContext,…) → Config.worldGenMinY
  * （j >= Config+1，正常 Y 零回归）
  *
@@ -51,7 +51,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 @Mixin(WalkNodeEvaluator.class)
 public abstract class WalkNodeEvaluatorMixin {
 
-    private static final int SCAN_LIMIT = 512;
+    private static final int SCAN_LIMIT = Config.maxCapIter;
 
     private static final Field F_MOB;
     private static final Field F_CURRENT_CONTEXT;

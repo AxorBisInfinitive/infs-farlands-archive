@@ -49,6 +49,14 @@ public class Config {
             "Default 131072 (128KB/tick).")
             .defineInRange("sectionSendBytesPerTick", 131072, 1024, 1048576);
 
+    private static final ModConfigSpec.IntValue MAX_CAP_ITER = BUILDER.comment(
+            "Maximum iteration/search cap for extreme-Y loops: sky-light section search,",
+            "pathfinding support-block scan, block-entity Y search, heightmap-adjacent caps.",
+            "Prevents 2.14B-iteration loops when vanilla finite-height assumptions break",
+            "(light uses section units, scans use block units - the same value applies to both).",
+            "Default 512.")
+            .defineInRange("maxCapIter", 512, 1, 65536);
+
     private static final ModConfigSpec.BooleanValue OUTSIDE = BUILDER.comment(
             "Outside-world mode: when true, the six-sided boundary mechanisms (physical walls,",
             "out-of-border damage, wall rendering, red vignette) are all disabled so entities",
@@ -66,6 +74,7 @@ public class Config {
     public static int worldGenMinY = -Constants.MAX_BLOCK;
     public static int sectionSendBytesPerTick = 131072;
     public static boolean outside = false;
+    public static int maxCapIter = 512;
 
     static void onLoad(final ModConfigEvent event) {
         borderAbsoluteMax = BORDER_ABSOLUTE_MAX.get();
@@ -76,5 +85,6 @@ public class Config {
         worldGenMinY = WORLD_GEN_MIN_Y.get();
         sectionSendBytesPerTick = SECTION_SEND_BYTES_PER_TICK.get();
         outside = OUTSIDE.get();
+        maxCapIter = MAX_CAP_ITER.get();
     }
 }

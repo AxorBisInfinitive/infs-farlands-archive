@@ -20,8 +20,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  *
  * 1. tick L154 光束上限 `l = getHeight(WORLD_SURFACE, x, z)`（地表高度）——
  * 极端 Y 信标（高于地表）循环条件 `blockpos.Y <= l` 恒 false → 每 tick
- * 空转重置 → 无光束无药水效果。修复：l = max(地表, min(Config.max, 信标Y+512))
- * ——极端 Y 光束 512 格；地下信标不变（max 取地表）；空中信标连带修复。
+ * 空转重置 → 无光束无药水效果。修复：l = max(地表, min(Config.max, 信标Y+maxCapIter))
+ * ——极端 Y 光束 maxCapIter 格；地下信标不变（max 取地表）；空中信标连带修复。
  * 2. tick L200 / setLevel L394 `lastCheckY = getMinBuildHeight() - 1`、
  * updateBase L225 基座下限——Config 化。
  *
@@ -50,7 +50,7 @@ public abstract class BeaconBlockEntityMixin {
     private static int beamCeiling(Level level, Heightmap.Types type, int x, int z) {
         BlockPos pos = TICK_POS.get();
         int y = pos != null ? pos.getY() : Config.worldGenMinY;
-        int ceil = (int) Math.min((long) Config.worldGenMaxY, (long) y + 512L);
+        int ceil = (int) Math.min((long) Config.worldGenMaxY, (long) y + (long) Config.maxCapIter);
         return Math.max(level.getHeight(type, x, z), ceil);
     }
 

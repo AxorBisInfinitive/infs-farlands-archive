@@ -1,5 +1,7 @@
 package com.inf.farlands.mixin.axisYOverflowFix;
 
+import com.inf.farlands.Config;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Blocks;
@@ -17,7 +19,7 @@ public class TheEndGatewayBlockEntityMixin {
     private static BlockPos findTallestBlock(BlockGetter level, BlockPos pos, int radius, boolean allowBedrock) {
         BlockPos blockpos = null;
         int absoluteMinY = level.getMinBuildHeight();
-        int maxY = Math.min(level.getMaxBuildHeight() - 1, absoluteMinY + 512);
+        int maxY = Math.min(level.getMaxBuildHeight() - 1, absoluteMinY + Config.maxCapIter);
 
         for (int i = -radius; i <= radius; i++) {
             for (int j = -radius; j <= radius; j++) {
