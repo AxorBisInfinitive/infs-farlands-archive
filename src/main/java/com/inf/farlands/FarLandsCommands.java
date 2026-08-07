@@ -3,6 +3,7 @@ package com.inf.farlands;
 import com.mojang.brigadier.CommandDispatcher;
 
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.network.chat.Component;
@@ -22,18 +23,18 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
  * 诊断命令：/farlands section light dump —— 服务端 dump 玩家当前 section 的
  * sky/block 光照层全量矩阵 + 方块矩阵。op 权限。
  * 注意：本类不引用任何客户端类（dedicated server 加载）；客户端命令在
- * com.inf.farlands.client.ClientCommands。
+ * ClientFarLandsCommands。
  */
-public class Commands {
+public class FarLandsCommands {
 
     public static void register(RegisterCommandsEvent event) {
         CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
         dispatcher.register(
-                net.minecraft.commands.Commands.literal("farlands")
+                Commands.literal("farlands")
                         .requires(s -> s.hasPermission(2))
-                        .then(net.minecraft.commands.Commands.literal("section")
-                                .then(net.minecraft.commands.Commands.literal("light")
-                                        .then(net.minecraft.commands.Commands.literal("dump")
+                        .then(Commands.literal("section")
+                                .then(Commands.literal("light")
+                                        .then(Commands.literal("dump")
                                                 .executes(ctx -> dump(ctx.getSource()))))));
     }
 
