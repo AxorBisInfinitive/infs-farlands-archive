@@ -1,6 +1,7 @@
 package com.inf.farlands.mixin.worldOverflowFix;
 
 import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 
 import org.spongepowered.asm.mixin.Mixin;
@@ -29,6 +30,9 @@ public abstract class LevelRendererSetBlocksDirtyMixin {
     @Shadow
     public abstract void setSectionDirty(int sectionX, int sectionY, int sectionZ);
 
+    @Shadow
+    protected abstract void setSectionDirty(int sectionX, int sectionY, int sectionZ, boolean reRenderOnMainThread);
+
     @Overwrite
     public void setBlocksDirty(int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {
         for (long i = (long) minZ - 1; i <= (long) maxZ + 1; i++) {
@@ -38,6 +42,27 @@ public abstract class LevelRendererSetBlocksDirtyMixin {
                             SectionPos.blockToSectionCoord((int) j),
                             SectionPos.blockToSectionCoord((int) k),
                             SectionPos.blockToSectionCoord((int) i));
+                }
+            }
+        }
+    }
+
+    /**
+     * #38 同款漏洞的第二入口（blockChanged → setBlockDirty）——markAndNotifyBlock L283
+     * 的 sendBlockUpdated 路径（与 L277 setBlocksDirty 路径并存，flags=19 时两条都会走）。
+     * 循环结构与 setBlocksDirty 逐字同构（pos ± 1，三层）——long 化后死亡坐标
+     * 2147483646（max+1 = MAX_VALUE）正常终止。
+     */
+    @Overwrite
+    private void setBlockDirty(BlockPos pos, boolean reRenderOnMainThread) {
+        for (long i = (long) pos.getZ() - 1; i <= (long) pos.getZ() + 1; i++) {
+            for (long j = (long) pos.getX() - 1; j <= (long) pos.getX() + 1; j++) {
+                for (long k = (long) pos.getY() - 1; k <= (long) pos.getY() + 1; k++) {
+                    this.setSectionDirty(
+                            SectionPos.blockToSectionCoord((int) j),
+                            SectionPos.blockToSectionCoord((int) k),
+                            SectionPos.blockToSectionCoord((int) i),
+                            reRenderOnMainThread);
                 }
             }
         }
