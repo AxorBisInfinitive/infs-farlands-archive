@@ -101,7 +101,6 @@
     "worldOverflowFix.BrushableBlockMixin",
     "worldOverflowFix.ChunkGeneratorMixin",
     "worldOverflowFix.ClientPacketListenerMixin",
-    "worldOverflowFix.CloneCommandsMixin",
     "worldOverflowFix.EntityCheckInsideBlocksMixin",
     "worldOverflowFix.FallingBlockMixin",
     "worldOverflowFix.GoalUtilsMixin",
