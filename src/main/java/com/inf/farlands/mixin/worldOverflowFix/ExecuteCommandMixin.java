@@ -27,7 +27,7 @@ public abstract class ExecuteCommandMixin {
     @Shadow
     private static Dynamic2CommandExceptionType ERROR_AREA_TOO_LARGE;
 
-    @Inject(method = "checkRegions", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "checkRegions(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/BlockPos;Z)", at = @At("HEAD"), cancellable = true)
     private static void rejectHugeSpan(ServerLevel level, BlockPos begin, BlockPos end, BlockPos destination,
             boolean isMasked, CallbackInfoReturnable<OptionalInt> cir) throws CommandSyntaxException {
         if (span(begin.getX(), end.getX()) > 32768
