@@ -170,6 +170,10 @@ public abstract class ThreadedLevelLightEngineMixin {
 
                             if (finalSectionYs != null) {
                                 for (int sectionY : finalSectionYs) {
+                                    // 范围外 section 由 ExtremeLightHelper TTL 管理，
+                                    // 不在 chunk 卸载时清——否则 ensure 建的层被误杀
+                                    if (sectionY > 20 || sectionY < -5)
+                                        continue;
                                     M_SUPER_QUEUE_SECTION_DATA.invoke(self,
                                             LightLayer.BLOCK,
                                             SectionPos.of(chunkPos, sectionY),
@@ -180,6 +184,8 @@ public abstract class ThreadedLevelLightEngineMixin {
                                             null);
                                 }
                                 for (int sectionY : finalSectionYs) {
+                                    if (sectionY > 20 || sectionY < -5)
+                                        continue;
                                     M_SUPER_UPDATE_SECTION_STATUS.invoke(self,
                                             SectionPos.of(chunkPos, sectionY),
                                             true);

@@ -1,5 +1,6 @@
 package com.inf.farlands.mixin.axisY;
 
+import com.inf.farlands.HashUtil;
 import com.inf.farlands.WindowedChunk;
 
 import java.lang.reflect.Field;
@@ -30,6 +31,8 @@ import net.minecraft.world.level.chunk.PalettedContainerRO;
 import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.chunk.storage.ChunkSerializer;
 import net.minecraft.world.level.lighting.LevelLightEngine;
+import net.minecraft.world.level.lighting.BlockLightEngine;
+import net.minecraft.world.level.lighting.SkyLightEngine;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -130,8 +133,19 @@ public class ChunkSerializerMixin {
                     continue;
 
                 LevelChunkSection s = kv.getValue();
+                Object blListener = le.getLayerListener(LightLayer.BLOCK);
+                Object slListener = le.getLayerListener(LightLayer.SKY);
                 DataLayer bl = le.getLayerListener(LightLayer.BLOCK).getDataLayerData(SectionPos.of(cpos, sy));
                 DataLayer sl = le.getLayerListener(LightLayer.SKY).getDataLayerData(SectionPos.of(cpos, sy));
+                // updating 兜底：层未 swap 时 getDataLayerData（queued ∪ visible）可能为 null
+                if (bl == null && blListener instanceof net.minecraft.world.level.lighting.BlockLightEngine ble) {
+                    bl = HashUtil.callGetDataLayer(HashUtil.blockStorage(ble),
+                            SectionPos.asLong(cpos.x, sy, cpos.z), true);
+                }
+                if (sl == null && slListener instanceof net.minecraft.world.level.lighting.SkyLightEngine sle) {
+                    sl = HashUtil.callGetDataLayer(HashUtil.skyStorage(sle),
+                            SectionPos.asLong(cpos.x, sy, cpos.z), true);
+                }
                 boolean hasBlock = s != null && !s.hasOnlyAir();
                 boolean hasLight = (bl != null && !bl.isEmpty()) || (sl != null && !sl.isEmpty());
                 if (!hasBlock && !hasLight)
@@ -193,6 +207,26 @@ public class ChunkSerializerMixin {
                     LevelChunkSection s = new LevelChunkSection(states,
                             (PalettedContainerRO<Holder<Biome>>) bios);
                     all.put(sy, s);
+                }
+                // 恢复范围外光照（直写 storage，绕过 TTLE 异步任务队列——否则
+                // ThreadedLevelLightEngine.queueSectionData 入 PRE_UPDATE 队列，
+                // 同 tick §5 flush 读 getDataLayerData 会 miss）
+                LevelLightEngine le = level.getChunkSource().getLightEngine();
+                if (entry.contains("BlockLight", 7)) {
+                    DataLayer bl = new DataLayer(entry.getByteArray("BlockLight"));
+                    if (!bl.isEmpty()
+                            && le.getLayerListener(LightLayer.BLOCK) instanceof BlockLightEngine ble) {
+                        HashUtil.callQueueSectionData(HashUtil.blockStorage(ble),
+                                SectionPos.asLong(pos.x, sy, pos.z), bl);
+                    }
+                }
+                if (entry.contains("SkyLight", 7)) {
+                    DataLayer sl = new DataLayer(entry.getByteArray("SkyLight"));
+                    if (!sl.isEmpty()
+                            && le.getLayerListener(LightLayer.SKY) instanceof SkyLightEngine sle) {
+                        HashUtil.callQueueSectionData(HashUtil.skyStorage(sle),
+                                SectionPos.asLong(pos.x, sy, pos.z), sl);
+                    }
                 }
             }
         } catch (Exception e) {
