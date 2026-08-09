@@ -151,15 +151,22 @@ public abstract class ClientPacketListenerMixin {
             }
             int sectionY = e.getKey();
             SectionPos secPos = SectionPos.of(chunkPos, sectionY);
-            DataLayer before = lightEngine.getLayerListener(LightLayer.SKY).getDataLayerData(secPos);
-            lightEngine.updateSectionStatus(secPos, section.hasOnlyAir());
-            DataLayer after = lightEngine.getLayerListener(LightLayer.SKY).getDataLayerData(secPos);
+            boolean air = section.hasOnlyAir();
+            // #37 诊断：SKY + BLOCK 层状态（updateSectionStatus 同步，之后可复查）
+            DataLayer skyBefore = lightEngine.getLayerListener(LightLayer.SKY).getDataLayerData(secPos);
+            DataLayer blockBefore = lightEngine.getLayerListener(LightLayer.BLOCK).getDataLayerData(secPos);
+            lightEngine.updateSectionStatus(secPos, air);
+            DataLayer skyAfter = lightEngine.getLayerListener(LightLayer.SKY).getDataLayerData(secPos);
+            DataLayer blockAfter = lightEngine.getLayerListener(LightLayer.BLOCK).getDataLayerData(secPos);
             InfFarlands.LOGGER.debug(
-                    "FLLOG C chunk={},{} y={} air={} before={} after={} v000={}",
-                    x, z, sectionY, section.hasOnlyAir(),
-                    before == null ? "null" : (before.isEmpty() ? "empty" : "data"),
-                    after == null ? "null" : (after.isEmpty() ? "empty" : "data"),
-                    after == null ? -1 : after.get(0, 0, 0));
+                    "FLLOG C chunk={},{} y={} air={} SKY before={} after={} v000={} BLK before={} after={} v000={}",
+                    x, z, sectionY, air,
+                    skyBefore == null ? "null" : (skyBefore.isEmpty() ? "empty" : "data"),
+                    skyAfter == null ? "null" : (skyAfter.isEmpty() ? "empty" : "data"),
+                    skyAfter == null ? -1 : skyAfter.get(0, 0, 0),
+                    blockBefore == null ? "null" : (blockBefore.isEmpty() ? "empty" : "data"),
+                    blockAfter == null ? "null" : (blockAfter.isEmpty() ? "empty" : "data"),
+                    blockAfter == null ? -1 : blockAfter.get(0, 0, 0));
             this.level.setSectionDirtyWithNeighbors(x, sectionY, z);
         }
     }
