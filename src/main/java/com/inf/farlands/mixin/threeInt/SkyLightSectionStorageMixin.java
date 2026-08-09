@@ -1,6 +1,7 @@
 package com.inf.farlands.mixin.threeInt;
 
 import com.inf.farlands.Config;
+import com.inf.farlands.InfFarlands;
 import com.inf.farlands.IntBlockPos;
 import com.inf.farlands.IntSectionPos;
 
@@ -18,6 +19,7 @@ import net.minecraft.world.level.lighting.LayerLightSectionStorage;
 import net.minecraft.world.level.lighting.SkyLightSectionStorage;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
+import org.spongepowered.asm.mixin.Unique;
 
 @Mixin(SkyLightSectionStorage.class)
 public abstract class SkyLightSectionStorageMixin {
@@ -228,10 +230,23 @@ public abstract class SkyLightSectionStorageMixin {
         }
     }
 
+    /**
+     * #37 诊断：建层点记录（Sky 侧）——回答"服务端/客户端是否给极端 Y 建过层、
+     * colOn 给 15 还是 0"。过滤 |y|>1000。临时诊断代码，结案后删除（另开 commit）。
+     */
+    @Unique
+    private void logCreateDataLayer(long sectionPos, String branch) {
+        int y = IntSectionPos.getSectionPos(sectionPos).y;
+        if (y > 1000 || y < -1000) {
+            InfFarlands.LOGGER.debug("FLLOG CDL SKY y={} branch={}", y, branch);
+        }
+    }
+
     @Overwrite
     protected DataLayer createDataLayer(long sectionPos) {
         DataLayer dataLayer = refQueued().get(sectionPos);
         if (dataLayer != null) {
+            logCreateDataLayer(sectionPos, "queued");
             return dataLayer;
         }
 
@@ -246,15 +261,19 @@ public abstract class SkyLightSectionStorageMixin {
             int maxUp = Config.maxCapIter;
             while ((resDataLayer = callGetDLBool(pos, true)) == null) {
                 pos = SectionPos.offset(pos, Direction.UP);
-                if (--maxUp <= 0)
+                if (--maxUp <= 0) {
+                    logCreateDataLayer(sectionPos, "topMaxUp");
                     return new DataLayer(15);
+                }
             }
+            logCreateDataLayer(sectionPos, "topCopy");
             return repeatFirstLayer(resDataLayer);
         }
         // 列未启用（vanilla 语义）：0 层——服务端 PRE_UPDATE 建层后由 setLightEnabled
         // 的 fill 循环填顶部 15，propagateLightSources 写遮挡面上 15，传播从 0 起梯度展开；
         // 若沿用两分支 15，传播判断 lightLevel <= data+1 全部跳过 → 天空光全 15。
         boolean colOn = this.columnsWithSources().contains(SectionPos.getZeroNode(sectionPos));
+        logCreateDataLayer(sectionPos, colOn ? "colOn15" : "colOff0");
         return colOn ? new DataLayer(15) : new DataLayer();
     }
 

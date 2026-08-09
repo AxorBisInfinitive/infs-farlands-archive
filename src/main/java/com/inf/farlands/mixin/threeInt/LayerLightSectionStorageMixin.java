@@ -1,5 +1,6 @@
 package com.inf.farlands.mixin.threeInt;
 
+import com.inf.farlands.InfFarlands;
 import com.inf.farlands.IntBlockPos;
 import com.inf.farlands.IntSectionPos;
 
@@ -15,9 +16,28 @@ import net.minecraft.world.level.lighting.LayerLightSectionStorage;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(LayerLightSectionStorage.class)
 public abstract class LayerLightSectionStorageMixin {
+
+    /**
+     * #37 诊断：建层点记录（Block 侧——BlockLightSectionStorage 未重写
+     * createDataLayer，调用走基类 → 本 @Inject 生效；Sky 侧已由
+     * SkyLightSectionStorageMixin @Overwrite 覆盖，不触发此注入）。
+     * 过滤 |y|>1000。临时诊断代码，结案后删除（另开 commit）。
+     */
+    @Inject(method = "createDataLayer", at = @At("RETURN"))
+    private void logCreateDataLayer(long sectionPos, CallbackInfoReturnable<DataLayer> cir) {
+        int y = IntSectionPos.getSectionPos(sectionPos).y;
+        if (y > 1000 || y < -1000) {
+            DataLayer dl = cir.getReturnValue();
+            String val = dl == null ? "null" : (dl.isDefinitelyHomogenous() ? "h" + dl.get(0, 0, 0) : "data");
+            InfFarlands.LOGGER.debug("FLLOG CDL BLK y={} ret={}", y, val);
+        }
+    }
 
     @Shadow
     protected DataLayer getDataLayer(long sectionPos, boolean cached) {
