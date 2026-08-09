@@ -22,7 +22,6 @@
     "axisY.ChunkSkyLightSourcesMixin",
     "axisY.ClientboundChunksBiomesPacket$ChunkBiomeDataMixin",
     "axisY.ClientboundLevelChunkPacketDataMixin",
-    "axisY.ClientboundLightUpdatePacketDataMixin",
     "axisY.ClientPacketListenerMixin",
     "axisY.FriendlyByteBufMixin",
     "axisY.LevelChunk$BoundTickingBlockEntityMixin",

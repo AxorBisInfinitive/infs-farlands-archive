@@ -268,15 +268,6 @@ public class InfFarlands {
                 LevelLightEngine le = level.getChunkSource().getLightEngine();
                 DataLayer bl = le.getLayerListener(LightLayer.BLOCK).getDataLayerData(spos);
                 DataLayer sl = le.getLayerListener(LightLayer.SKY).getDataLayerData(spos);
-                // #37 诊断：§5 发送端光照三态（过滤极端 Y）。临时诊断代码，结案后删除（另开 commit）。
-                if (sy > 1000 || sy < -1000) {
-                    LOGGER.debug("FLLOG S5 chunk={},{} sy={} bl={} blv={} sl={} slv={}",
-                            cx, cz, sy,
-                            bl == null ? "null" : (bl.isEmpty() ? "empty" : "data"),
-                            bl == null ? -1 : bl.get(0, 0, 0),
-                            sl == null ? "null" : (sl.isEmpty() ? "empty" : "data"),
-                            sl == null ? -1 : sl.get(0, 0, 0));
-                }
                 batch.add(new FarLandsChunkDataPacket.SectionEntry(
                         cx, cz, sy, data,
                         FarLandsChunkDataPacket.encodeLight(bl),

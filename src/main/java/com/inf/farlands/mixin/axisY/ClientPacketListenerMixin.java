@@ -1,6 +1,5 @@
 package com.inf.farlands.mixin.axisY;
 
-import com.inf.farlands.InfFarlands;
 import com.inf.farlands.WindowedChunk;
 
 import java.util.Map;
@@ -13,7 +12,6 @@ import net.minecraft.network.protocol.game.ClientboundForgetLevelChunkPacket;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.chunk.ChunkAccess;
-import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
@@ -132,13 +130,6 @@ public abstract class ClientPacketListenerMixin {
      * (render frame); a fresh chunk keeps its constructor window (1 section)
      * until then, so window-based iteration misses most sections.
      */
-    /**
-     * #37 诊断（客户端次点）：updateSectionStatus 同步（LevelLightEngine L57 →
-     * LightEngine L136 → storage），之后立刻复查 getDataLayerData 能看到刚由
-     * createDataLayer 创建的层——若收到 empty/null 的 section 建成全 0 层
-     * （列未启用分支），before=null/empty + after=data(0) 即闭环。
-     * 临时诊断代码，结案后删除（另开 commit）。
-     */
     @SuppressWarnings("null")
     @Overwrite
     private void enableChunkLight(LevelChunk chunk, int x, int z) {
@@ -152,21 +143,7 @@ public abstract class ClientPacketListenerMixin {
             int sectionY = e.getKey();
             SectionPos secPos = SectionPos.of(chunkPos, sectionY);
             boolean air = section.hasOnlyAir();
-            // #37 诊断：SKY + BLOCK 层状态（updateSectionStatus 同步，之后可复查）
-            DataLayer skyBefore = lightEngine.getLayerListener(LightLayer.SKY).getDataLayerData(secPos);
-            DataLayer blockBefore = lightEngine.getLayerListener(LightLayer.BLOCK).getDataLayerData(secPos);
             lightEngine.updateSectionStatus(secPos, air);
-            DataLayer skyAfter = lightEngine.getLayerListener(LightLayer.SKY).getDataLayerData(secPos);
-            DataLayer blockAfter = lightEngine.getLayerListener(LightLayer.BLOCK).getDataLayerData(secPos);
-            InfFarlands.LOGGER.debug(
-                    "FLLOG C chunk={},{} y={} air={} SKY before={} after={} v000={} BLK before={} after={} v000={}",
-                    x, z, sectionY, air,
-                    skyBefore == null ? "null" : (skyBefore.isEmpty() ? "empty" : "data"),
-                    skyAfter == null ? "null" : (skyAfter.isEmpty() ? "empty" : "data"),
-                    skyAfter == null ? -1 : skyAfter.get(0, 0, 0),
-                    blockBefore == null ? "null" : (blockBefore.isEmpty() ? "empty" : "data"),
-                    blockAfter == null ? "null" : (blockAfter.isEmpty() ? "empty" : "data"),
-                    blockAfter == null ? -1 : blockAfter.get(0, 0, 0));
             this.level.setSectionDirtyWithNeighbors(x, sectionY, z);
         }
     }
