@@ -1,5 +1,6 @@
 package com.inf.farlands;
 
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.Executor;
@@ -30,12 +31,14 @@ public class FarLandsLightEngine extends LevelLightEngine {
 
     final FarLandsSkyLightEngine skyEngine;
     final FarLandsBlockLightEngine blockEngine;
+    final LightChunkGetter chunkSource;
     private final boolean hasSkyLight;
     private final ConcurrentLinkedQueue<Runnable> asyncQueue = new ConcurrentLinkedQueue<>();
     private final Executor asyncExecutor = run -> new Thread(run, "FarLands-Light-Init").start();
 
     public FarLandsLightEngine(LightChunkGetter chunkSource, boolean hasSkyLight) {
         super(chunkSource, false, false); // don't create vanilla engines
+        this.chunkSource = chunkSource;
         this.hasSkyLight = hasSkyLight;
         this.skyEngine = hasSkyLight ? new FarLandsSkyLightEngine(chunkSource) : null;
         this.blockEngine = new FarLandsBlockLightEngine(chunkSource);
@@ -169,6 +172,26 @@ public class FarLandsLightEngine extends LevelLightEngine {
             retainData(chunk.getPos(), false);
             return chunk;
         }, asyncExecutor);
+    }
+
+    public FarLandsLightPacketData buildLightPacket(ChunkPos pos) {
+        var sky = new Int2ObjectOpenHashMap<byte[]>();
+        var block = new Int2ObjectOpenHashMap<byte[]>();
+        var lc = chunkSource.getChunkForLighting(pos.x, pos.z);
+        if (!(lc instanceof WindowedChunk wc)) return new FarLandsLightPacketData(sky, block);
+        for (var e : wc.windowedAllSections().entrySet()) {
+            int sy = e.getKey();
+            LevelChunkSection sec = e.getValue();
+            if (sec == null || sec.hasOnlyAir()) continue;
+            SectionPos sp = SectionPos.of(pos, sy);
+            if (skyEngine != null) {
+                DataLayer sl = skyEngine.getDataLayer(sp.asLong());
+                if (sl != null && !sl.isEmpty()) sky.put(sy, sl.copy().getData());
+            }
+            DataLayer bl = blockEngine.getDataLayer(sp.asLong());
+            if (bl != null && !bl.isEmpty()) block.put(sy, bl.copy().getData());
+        }
+        return new FarLandsLightPacketData(sky, block);
     }
 
     // ==================== ChunkMap compatibility ====================
