@@ -1,5 +1,6 @@
 package com.inf.farlands.light;
 
+import com.inf.farlands.IntSectionPos;
 import com.inf.farlands.WindowedChunk;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.concurrent.CompletableFuture;
@@ -141,8 +142,11 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
     @Override
     public boolean lightOnInSection(SectionPos pos) {
         long key = pos.asLong();
-        return blockEngine.getDataLayer(key) != null
-                || (skyEngine != null && skyEngine.getDataLayer(key) != null);
+        if (blockEngine.getDataLayer(key) != null) return true;
+        if (skyEngine != null && skyEngine.getDataLayer(key) != null) return true;
+        // Fallback: chunk loaded = compilable (phantom block fix)
+        IntSectionPos sp = IntSectionPos.getSectionPos(key);
+        return chunkSource.getChunkForLighting(sp.x, sp.z) != null;
     }
 
     @Override
