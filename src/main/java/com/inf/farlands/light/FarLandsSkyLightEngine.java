@@ -168,7 +168,6 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
     }
 
     @Override
-    @Override
     public int runLightUpdates() {
         synchronized (queueLock) {
             var it = blockNodesToCheck.iterator();
