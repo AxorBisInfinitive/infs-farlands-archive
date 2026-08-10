@@ -60,7 +60,19 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
         // no-op — vanilla engines created by super() are unused
     }
 
-    // ==================== LightEventListener ====================
+    @Override
+    protected void updateChunkStatus(ChunkPos pos) {
+        // no-op
+    }
+
+    @Override
+    public CompletableFuture<ChunkAccess> lightChunk(ChunkAccess chunk, boolean isLighted) {
+        if (chunk != null && !isLighted) propagateLightSources(chunk.getPos());
+        chunk.setLightCorrect(true);
+        return CompletableFuture.completedFuture(chunk);
+    }
+
+    // === LightEventListener ===
 
     @Override
     public void checkBlock(BlockPos pos) {
