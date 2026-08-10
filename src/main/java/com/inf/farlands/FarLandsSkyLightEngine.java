@@ -8,6 +8,7 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.Arrays;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -15,6 +16,7 @@ import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.chunk.LightChunk;
 import net.minecraft.world.level.chunk.LightChunkGetter;
 import net.minecraft.world.level.lighting.ChunkSkyLightSources;
+import net.minecraft.world.level.lighting.LayerLightEventListener;
 import net.minecraft.world.level.lighting.LightEngine;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -31,7 +33,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * The top section of each active sub-region is seeded with
  * {@code DataLayer(15)}. Propagation stops at sub-region boundaries.
  */
-public class FarLandsSkyLightEngine {
+public class FarLandsSkyLightEngine implements LayerLightEventListener {
 
     // ---- static constants (from vanilla SkyLightEngine) ----
     private static final long PULL_LIGHT_IN_ENTRY = LightEngine.QueueEntry.decreaseAllDirections(1);
@@ -141,11 +143,13 @@ public class FarLandsSkyLightEngine {
 
     // ==================== runLightUpdates support ====================
 
-    boolean hasWork() {
+    @Override
+    public boolean hasLightWork() {
         return !blockNodesToCheck.isEmpty() || !decreaseQueue.isEmpty() || !increaseQueue.isEmpty();
     }
 
-    int runLightUpdates() {
+    @Override
+    public int runLightUpdates() {
         // checkNode phase
         var it = blockNodesToCheck.iterator();
         while (it.hasNext()) checkNode(it.nextLong());
@@ -479,6 +483,26 @@ public class FarLandsSkyLightEngine {
 
     // ---- setLightEnabled (ported from SkyLightEngine L276-293) ----
 
+    @Override
+    public void updateSectionStatus(SectionPos pos, boolean isEmpty) {
+        if (isEmpty) {
+            storage.remove(pos.asLong());
+        } else {
+            storage.getOrCreate(pos.asLong());
+        }
+    }
+
+    @Override
+    public DataLayer getDataLayerData(SectionPos pos) {
+        return storage.get(pos.asLong());
+    }
+
+    @Override
+    public int getLightValue(BlockPos pos) {
+        return getLightValue(pos.asLong());
+    }
+
+    @Override
     public void setLightEnabled(ChunkPos pos, boolean enabled) {
         if (!enabled) return;
         int cx = pos.x, cz = pos.z;

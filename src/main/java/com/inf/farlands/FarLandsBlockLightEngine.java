@@ -5,12 +5,14 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.Arrays;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.chunk.LightChunk;
 import net.minecraft.world.level.chunk.LightChunkGetter;
+import net.minecraft.world.level.lighting.LayerLightEventListener;
 import net.minecraft.world.level.lighting.LightEngine;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -23,7 +25,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * {@code getStoredLevel} → direct {@code DataLayer.get}, {@code setStoredLevel}
  * → direct {@code DataLayer.set}.
  */
-public class FarLandsBlockLightEngine {
+public class FarLandsBlockLightEngine implements LayerLightEventListener {
 
     private static final long PULL_LIGHT_IN_ENTRY = LightEngine.QueueEntry.decreaseAllDirections(1);
     private static final Direction[] PROPAGATION_DIRECTIONS = Direction.values();
@@ -72,11 +74,13 @@ public class FarLandsBlockLightEngine {
 
     // ==================== runLightUpdates ====================
 
-    boolean hasWork() {
+    @Override
+    public boolean hasLightWork() {
         return !blockNodesToCheck.isEmpty() || !decreaseQueue.isEmpty() || !increaseQueue.isEmpty();
     }
 
-    int runLightUpdates() {
+    @Override
+    public int runLightUpdates() {
         var it = blockNodesToCheck.iterator();
         while (it.hasNext()) checkNode(it.nextLong());
         blockNodesToCheck.clear();
@@ -259,8 +263,8 @@ public class FarLandsBlockLightEngine {
 
     // ==================== propagateLightSources (ported from BlockLightEngine L117-126) ====================
 
+    @Override
     public void propagateLightSources(ChunkPos pos) {
-        setLightEnabled(pos);
         LightChunk lc = getChunk(pos.x, pos.z);
         if (lc != null) {
             lc.findBlockLightSources((blockPos, state) -> {
@@ -271,8 +275,28 @@ public class FarLandsBlockLightEngine {
         }
     }
 
-    public void setLightEnabled(ChunkPos pos) {
-        // no-op — block light has no column enable/disable concept in our storage
+    @Override
+    public void updateSectionStatus(SectionPos pos, boolean isEmpty) {
+        if (isEmpty) {
+            storage.remove(pos.asLong());
+        } else {
+            storage.getOrCreate(pos.asLong());
+        }
+    }
+
+    @Override
+    public DataLayer getDataLayerData(SectionPos pos) {
+        return storage.get(pos.asLong());
+    }
+
+    @Override
+    public int getLightValue(BlockPos pos) {
+        return getLightValue(pos.asLong());
+    }
+
+    @Override
+    public void setLightEnabled(ChunkPos pos, boolean enabled) {
+        // no-op — block light has no column enable/disable
     }
 
     // ==================== chunk cache ====================
