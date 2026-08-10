@@ -504,7 +504,7 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
         if (isEmpty) {
             storage.remove(pos.asLong());
         } else {
-            storage.getOrCreate(pos.asLong());
+            getOrCreate(pos.asLong());
         }
     }
 
