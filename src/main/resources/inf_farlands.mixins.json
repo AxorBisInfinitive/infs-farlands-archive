@@ -33,7 +33,6 @@
     "axisY.NoiseBasedChunkGeneratorMixin",
     "axisY.ProtoChunkMixin",
     "axisY.ServerLevelMixin",
-    "axisY.ThreadedLevelLightEngineMixin",
 
     "axisYOverflowFix.ChunkHolderMixin",
     "axisYOverflowFix.ClientboundLevelChunkPacketData$BlockEntityInfoMixin",
@@ -68,8 +67,6 @@
     "server.PlayerChunkSenderMixin",
 
     "threeInt.Aquifer$NoiseBasedAquiferMixin",
-    "threeInt.BlockLightEngineMixin",
-    "threeInt.BlockLightSectionStorageMixin",
     "threeInt.BlockPos$MutableBlockPosMixin",
     "threeInt.BlockPosMixin",
     "threeInt.ChunkBorderRendererMixin",
@@ -77,14 +74,10 @@
     "threeInt.DebugRendererMixin",
     "threeInt.EntitySectionStorageMixin",
     "threeInt.FriendlyByteBufMixin",
-    "threeInt.LayerLightSectionStorageMixin",
     "threeInt.LightDebugRendererMixin",
-    "threeInt.LightEngineMixin",
     "threeInt.PersistentEntitySectionManagerMixin",
     "threeInt.SectionPosMixin",
     "threeInt.SectionStorageMixin",
-    "threeInt.SkyLightEngineMixin",
-    "threeInt.SkyLightSectionStorageMixin",
 
     "worldBorder.DedicatedServerMixin",
     "worldBorder.DimensionTypeMixin",

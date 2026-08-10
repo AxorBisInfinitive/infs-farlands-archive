@@ -122,9 +122,6 @@ public class InfFarlands {
     private void onServerTick(ServerTickEvent.Post event) {
         if (++tickCounter % TRIM_INTERVAL == 0) {
             HashUtil.trimLookups(tickCounter);
-            for (ServerLevel sl : event.getServer().getAllLevels()) {
-                ExtremeLightHelper.trimExtremeLayers(sl, tickCounter);
-            }
         }
 
         // §4.2 管线：窗口变化检测 → difference → 入队 → 限量发送
@@ -181,16 +178,6 @@ public class InfFarlands {
                         .computeIfAbsent(id, k -> new ConcurrentHashMap<>())
                         .computeIfAbsent(cp.toLong(), k -> new IntArraySet())
                         .add(s));
-                if (s > 20 || s < -5) {
-                    player.getChunkTrackingView().forEach(cp -> {
-                        net.minecraft.world.level.chunk.ChunkAccess ca = player.serverLevel()
-                                .getChunkSource().getChunk(cp.x, cp.z,
-                                        net.minecraft.world.level.chunk.status.ChunkStatus.FULL, false);
-                        if (ca instanceof LevelChunk lc) {
-                            ExtremeLightHelper.scheduleEnsure(player.serverLevel(), lc, s);
-                        }
-                    });
-                }
             }
             return true;
         }
@@ -210,17 +197,6 @@ public class InfFarlands {
                     .computeIfAbsent(id, k -> new ConcurrentHashMap<>())
                     .computeIfAbsent(cp.toLong(), k -> new IntArraySet())
                     .add(s));
-            // Light engine 窗口化：范围外 section 进入窗口时建层
-            if (s > 20 || s < -5) {
-                player.getChunkTrackingView().forEach(cp -> {
-                    net.minecraft.world.level.chunk.ChunkAccess ca = player.serverLevel()
-                            .getChunkSource().getChunk(cp.x, cp.z, net.minecraft.world.level.chunk.status.ChunkStatus.FULL,
-                                    false);
-                    if (ca instanceof LevelChunk lc) {
-                        ExtremeLightHelper.scheduleEnsure(player.serverLevel(), lc, s);
-                    }
-                });
-            }
         }
         state.centerY = centerY;
         return true;
@@ -312,12 +288,6 @@ public class InfFarlands {
                 LevelLightEngine le = level.getChunkSource().getLightEngine();
                 DataLayer bl = le.getLayerListener(LightLayer.BLOCK).getDataLayerData(spos);
                 DataLayer sl = le.getLayerListener(LightLayer.SKY).getDataLayerData(spos);
-                // 极端 Y 光层未就绪（TTL 清后重进首 tick）→ 建层，留队列下 tick 重发
-                if ((sy > 20 || sy < -5) && (bl == null || bl.isEmpty())
-                        && (sl == null || sl.isEmpty())) {
-                    ExtremeLightHelper.scheduleEnsure(level, lc, sy);
-                    continue;
-                }
                 batch.add(new FarLandsChunkDataPacket.SectionEntry(
                         cx, cz, sy, data,
                         FarLandsChunkDataPacket.encodeLight(bl),
