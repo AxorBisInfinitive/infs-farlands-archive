@@ -104,7 +104,7 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
 
     private int propagateIncreases() {
         int i;
-        for (i = 0; !increaseQueue.isEmpty(); i++) {
+        for (i = 0; increaseQueue.size() >= 2; i++) {
             long pos = increaseQueue.dequeueLong();
             long entry = increaseQueue.dequeueLong();
             int cur = getStoredLevel(pos);
@@ -122,7 +122,7 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
 
     private int propagateDecreases() {
         int i;
-        for (i = 0; !decreaseQueue.isEmpty(); i++) {
+        for (i = 0; decreaseQueue.size() >= 2; i++) {
             long pos = decreaseQueue.dequeueLong();
             long entry = decreaseQueue.dequeueLong();
             propagateDecrease(pos, entry);
