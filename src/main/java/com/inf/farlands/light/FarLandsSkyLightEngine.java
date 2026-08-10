@@ -555,7 +555,6 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
     private void propagateLightSourcesLocked(ChunkPos pos) {
         int cx = pos.x, cz = pos.z;
 
-        // Ensure top sections of any sub-region in this chunk have DataLayer(15)
         var lc = getChunk(cx, cz);
         if (lc instanceof WindowedChunk wc) {
             for (int sy : wc.windowedAllSections().keySet()) {
@@ -576,48 +575,40 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
         ChunkSkyLightSources sE = java.util.Objects.requireNonNullElse(getChunkSources(cx + 1, cz), emptyChunkSources);
 
         int bx = cx << 4, bz = cz << 4;
-        // Iterate all sections that have data in storage
-        // Use topSections to find the range for this column
-        long zeroNode = HashUtil.hashSection((long) cx, 0, (long) cz);
-        int topSY = topSections.get(zeroNode);
-        if (topSY == Integer.MIN_VALUE) return; // no data for this column
 
-        int subRegion = topSY >> 4;
-        int bottomSY = subRegion * 16;
+        lc = getChunk(cx, cz);
+        if (lc instanceof WindowedChunk wc2) {
+            for (int sy : wc2.windowedAllSections().keySet()) {
+                long secKey = HashUtil.hashSection((long) cx, (long) sy, (long) cz);
+                DataLayer dl = storage.get(secKey);
+                if (dl == null || dl.isEmpty()) continue;
 
-        for (int sy = topSY - 1; sy >= bottomSY; sy--) {
-            long secKey = HashUtil.hashSection((long) cx, (long) sy, (long) cz);
-            DataLayer dl = storage.get(secKey);
-            if (dl == null) continue;
+                int baseY = sy << 4;
+                int maxY = baseY + 15;
 
-            int baseY = sy << 4;
-            int maxY = baseY + 15;
-            boolean anyBelowSource = false;
+                for (int rx = 0; rx < 16; rx++) {
+                    for (int rz = 0; rz < 16; rz++) {
+                        int lowest0 = s0.getLowestSourceY(rx, rz);
+                        if (lowest0 > maxY) continue;
 
-            for (int rx = 0; rx < 16; rx++) {
-                for (int rz = 0; rz < 16; rz++) {
-                    int lowest0 = s0.getLowestSourceY(rx, rz);
-                    if (lowest0 > maxY) continue;
+                        int lowestN = rx == 0 ? sN.getLowestSourceY(rz, 15) : s0.getLowestSourceY(rx - 1, rz);
+                        int lowestS = rx == 15 ? sS.getLowestSourceY(rz, 0) : s0.getLowestSourceY(rx + 1, rz);
+                        int lowestW = rz == 0 ? sW.getLowestSourceY(15, rx) : s0.getLowestSourceY(rx, rz - 1);
+                        int lowestE = rz == 15 ? sE.getLowestSourceY(0, rx) : s0.getLowestSourceY(rx, rz + 1);
+                        int neighborMin = Math.max(Math.max(lowestN, lowestS), Math.max(lowestW, lowestE));
 
-                    int lowestN = rx == 0 ? sN.getLowestSourceY(rz, 15) : s0.getLowestSourceY(rx - 1, rz);
-                    int lowestS = rx == 15 ? sS.getLowestSourceY(rz, 0) : s0.getLowestSourceY(rx + 1, rz);
-                    int lowestW = rz == 0 ? sW.getLowestSourceY(15, rx) : s0.getLowestSourceY(rx, rz - 1);
-                    int lowestE = rz == 15 ? sE.getLowestSourceY(0, rx) : s0.getLowestSourceY(rx, rz + 1);
-                    int neighborMin = Math.max(Math.max(lowestN, lowestS), Math.max(lowestW, lowestE));
-
-                    for (int by = maxY; by >= Math.max(baseY, lowest0); by--) {
-                        dl.set(rx, by - baseY, rz, 15);
-                        if (by == lowest0 || by < neighborMin) {
-                            long bKey = HashUtil.hashPos((long) (bx + rx), (long) by, (long) (bz + rz));
-                            HashUtil.putBlock(bKey, new IntBlockPos(bx + rx, by, bz + rz));
-                            enqueueIncrease(bKey, LightEngine.QueueEntry.increaseSkySourceInDirections(
-                                    by == lowest0, by < lowestN, by < lowestS, by < lowestW, by < lowestE));
+                        for (int by = maxY; by >= Math.max(baseY, lowest0); by--) {
+                            dl.set(rx, by - baseY, rz, 15);
+                            if (by == lowest0 || by < neighborMin) {
+                                long bKey = HashUtil.hashPos((long) (bx + rx), (long) by, (long) (bz + rz));
+                                HashUtil.putBlock(bKey, new IntBlockPos(bx + rx, by, bz + rz));
+                                enqueueIncrease(bKey, LightEngine.QueueEntry.increaseSkySourceInDirections(
+                                        by == lowest0, by < lowestN, by < lowestS, by < lowestW, by < lowestE));
+                            }
                         }
                     }
-                    if (lowest0 < baseY) anyBelowSource = true;
                 }
             }
-            if (!anyBelowSource) break;
         }
     }
 
