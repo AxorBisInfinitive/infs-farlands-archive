@@ -547,6 +547,12 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
     // ---- propagateLightSources (ported from SkyLightEngine L296-347) ----
 
     public void propagateLightSources(ChunkPos pos) {
+        synchronized (queueLock) {
+            propagateLightSourcesLocked(pos);
+        }
+    }
+
+    private void propagateLightSourcesLocked(ChunkPos pos) {
         int cx = pos.x, cz = pos.z;
 
         // Ensure top sections of seeded sub-regions in this chunk have DataLayer(15)

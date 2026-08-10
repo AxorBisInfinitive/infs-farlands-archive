@@ -277,13 +277,15 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
 
     @Override
     public void propagateLightSources(ChunkPos pos) {
-        LightChunk lc = getChunk(pos.x, pos.z);
+        synchronized (queueLock) {
+            LightChunk lc = getChunk(pos.x, pos.z);
         if (lc != null) {
             lc.findBlockLightSources((blockPos, state) -> {
                 int emission = state.getLightEmission(chunkSource.getLevel(), blockPos);
                 enqueueIncrease(blockPos.asLong(),
                         LightEngine.QueueEntry.increaseLightFromEmission(emission, isEmptyShape(state)));
             });
+            }
         }
     }
 
