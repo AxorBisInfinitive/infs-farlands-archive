@@ -212,8 +212,17 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
 
     // ==================== ChunkMap compatibility ====================
 
+    private boolean runningLightUpdates;
+
     public void tryScheduleUpdate() {
-        if (hasLightWork()) runLightUpdates();
+        if (!runningLightUpdates && hasLightWork()) {
+            runningLightUpdates = true;
+            try {
+                runLightUpdates();
+            } finally {
+                runningLightUpdates = false;
+            }
+        }
     }
 
     public CompletableFuture<?> waitForPendingTasks(int x, int z) {
