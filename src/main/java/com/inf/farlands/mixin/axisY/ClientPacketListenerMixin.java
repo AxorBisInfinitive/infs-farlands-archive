@@ -4,6 +4,8 @@ import com.inf.farlands.WindowedChunk;
 import com.inf.farlands.light.FarLandsLightEngine;
 import com.inf.farlands.light.FarLandsLightPacketData;
 
+import java.lang.reflect.Method;
+
 import java.util.Map;
 
 import net.minecraft.client.Minecraft;
@@ -154,11 +156,24 @@ public abstract class ClientPacketListenerMixin {
         }
     }
 
+    private static final Method FARLANDS_GET_LIGHT_DATA;
+    static {
+        try {
+            FARLANDS_GET_LIGHT_DATA = Class.forName(
+                    "com.inf.farlands.mixin.axisY.ClientboundLevelChunkWithLightPacketMixin")
+                    .getMethod("farlands$getLightData");
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
     @Inject(method = "handleLevelChunkWithLight", at = @At("RETURN"))
     private void onLevelChunkWithLight(ClientboundLevelChunkWithLightPacket packet, CallbackInfo ci) {
         if (!(this.level.getLightEngine() instanceof FarLandsLightEngine fle)) return;
-        var mixin = (ClientboundLevelChunkWithLightPacketMixin) (Object) packet;
-        FarLandsLightPacketData fd = mixin.farlands$getLightData();
-        if (fd != null) fd.apply(fle, packet.getX(), packet.getZ());
+        try {
+            FarLandsLightPacketData fd = (FarLandsLightPacketData) FARLANDS_GET_LIGHT_DATA.invoke(packet);
+            if (fd != null) fd.apply(fle, packet.getX(), packet.getZ());
+        } catch (Exception ignored) {
+        }
     }
 }
