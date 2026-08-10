@@ -3,6 +3,7 @@ package com.inf.farlands.light;
 import com.inf.farlands.HashUtil;
 import com.inf.farlands.IntBlockPos;
 import com.inf.farlands.IntSectionPos;
+import com.inf.farlands.WindowedChunk;
 
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSet;
@@ -10,10 +11,6 @@ import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.Arrays;
-
-import com.inf.farlands.HashUtil;
-import com.inf.farlands.IntBlockPos;
-import com.inf.farlands.IntSectionPos;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -124,11 +121,21 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
         if (sp.y == topSY && seededSubRegions.contains(subRegion) && dl.isEmpty()) {
             dl.fill(15);
         }
+        updateTopSection(sp);
         return dl;
     }
 
     public void setDataLayer(long sectionKey, DataLayer layer) {
         storage.put(sectionKey, layer);
+        updateTopSection(IntSectionPos.getSectionPos(sectionKey));
+    }
+
+    private void updateTopSection(IntSectionPos sp) {
+        long zeroNode = HashUtil.hashSection((long) sp.x, 0, (long) sp.z);
+        int cur = topSections.get(zeroNode);
+        if (cur < sp.y + 1) {
+            topSections.put(zeroNode, sp.y + 1);
+        }
     }
 
     // ==================== sub-region ====================
@@ -537,6 +544,19 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
 
     public void propagateLightSources(ChunkPos pos) {
         int cx = pos.x, cz = pos.z;
+
+        // Ensure top sections of seeded sub-regions in this chunk have DataLayer(15)
+        var lc = getChunk(cx, cz);
+        if (lc instanceof WindowedChunk wc) {
+            for (int sy : wc.windowedAllSections().keySet()) {
+                int subRegion = sy >> 4;
+                int topSY = subRegion * 16 + 15;
+                if (sy == topSY && seededSubRegions.contains(subRegion)) {
+                    getOrCreate(HashUtil.hashSection((long) cx, (long) sy, (long) cz));
+                }
+            }
+        }
+
         setLightEnabled(pos, true);
 
         ChunkSkyLightSources s0 = java.util.Objects.requireNonNullElse(getChunkSources(cx, cz), emptyChunkSources);
