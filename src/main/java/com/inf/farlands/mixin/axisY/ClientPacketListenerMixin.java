@@ -1,6 +1,8 @@
 package com.inf.farlands.mixin.axisY;
 
 import com.inf.farlands.WindowedChunk;
+import com.inf.farlands.light.FarLandsLightEngine;
+import com.inf.farlands.light.FarLandsLightPacketData;
 
 import java.util.Map;
 
@@ -9,6 +11,7 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.SectionPos;
 import net.minecraft.network.protocol.game.ClientboundChunksBiomesPacket;
 import net.minecraft.network.protocol.game.ClientboundForgetLevelChunkPacket;
+import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -20,6 +23,9 @@ import net.minecraft.world.level.lighting.LevelLightEngine;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import net.minecraft.network.protocol.PacketUtils;
 
 /**
@@ -146,5 +152,13 @@ public abstract class ClientPacketListenerMixin {
             lightEngine.updateSectionStatus(secPos, air);
             this.level.setSectionDirtyWithNeighbors(x, sectionY, z);
         }
+    }
+
+    @Inject(method = "handleLevelChunkWithLight", at = @At("RETURN"))
+    private void onLevelChunkWithLight(ClientboundLevelChunkWithLightPacket packet, CallbackInfo ci) {
+        if (!(this.level.getLightEngine() instanceof FarLandsLightEngine fle)) return;
+        var mixin = (ClientboundLevelChunkWithLightPacketMixin) (Object) packet;
+        FarLandsLightPacketData fd = mixin.farlands$getLightData();
+        if (fd != null) fd.apply(fle, packet.getX(), packet.getZ());
     }
 }
