@@ -4,17 +4,15 @@ import com.inf.farlands.light.FarLandsLightEngine;
 import net.minecraft.client.multiplayer.ClientChunkCache;
 import net.minecraft.world.level.chunk.LightChunkGetter;
 import net.minecraft.world.level.lighting.LevelLightEngine;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
 /**
  * Replace {@code new LevelLightEngine} in ClientChunkCache constructor
- * with {@link FarLandsLightEngine}.
+ * with {@link FarLandsLightEngine}. ClientChunkCache is client-only
+ * so this mixin is silently skipped on dedicated servers.
  */
-@OnlyIn(Dist.CLIENT)
 @Mixin(ClientChunkCache.class)
 public class ClientChunkCacheLightEngineMixin {
 
