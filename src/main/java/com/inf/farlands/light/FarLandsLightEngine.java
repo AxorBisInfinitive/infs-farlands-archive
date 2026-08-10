@@ -1,5 +1,6 @@
-package com.inf.farlands;
+package com.inf.farlands.light;
 
+import com.inf.farlands.WindowedChunk;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentLinkedQueue;

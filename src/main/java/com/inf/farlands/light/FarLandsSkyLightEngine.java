@@ -1,4 +1,8 @@
-package com.inf.farlands;
+package com.inf.farlands.light;
+
+import com.inf.farlands.HashUtil;
+import com.inf.farlands.IntBlockPos;
+import com.inf.farlands.IntSectionPos;
 
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSet;
@@ -6,6 +10,11 @@ import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.Arrays;
+
+import com.inf.farlands.HashUtil;
+import com.inf.farlands.IntBlockPos;
+import com.inf.farlands.IntSectionPos;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
