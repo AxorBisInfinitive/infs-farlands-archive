@@ -591,10 +591,10 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
                         int lowest0 = s0.getLowestSourceY(rx, rz);
                         if (lowest0 > maxY) continue;
 
-                        int lowestN = rx == 0 ? sN.getLowestSourceY(rz, 15) : s0.getLowestSourceY(rx - 1, rz);
-                        int lowestS = rx == 15 ? sS.getLowestSourceY(rz, 0) : s0.getLowestSourceY(rx + 1, rz);
-                        int lowestW = rz == 0 ? sW.getLowestSourceY(15, rx) : s0.getLowestSourceY(rx, rz - 1);
-                        int lowestE = rz == 15 ? sE.getLowestSourceY(0, rx) : s0.getLowestSourceY(rx, rz + 1);
+                        int lowestN = rz == 0 ? sN.getLowestSourceY(rx, 15) : s0.getLowestSourceY(rx, rz - 1);
+                        int lowestS = rz == 15 ? sS.getLowestSourceY(rx, 0) : s0.getLowestSourceY(rx, rz + 1);
+                        int lowestW = rx == 0 ? sW.getLowestSourceY(15, rz) : s0.getLowestSourceY(rx - 1, rz);
+                        int lowestE = rx == 15 ? sE.getLowestSourceY(0, rz) : s0.getLowestSourceY(rx + 1, rz);
                         int neighborMin = Math.max(Math.max(lowestN, lowestS), Math.max(lowestW, lowestE));
 
                         for (int by = maxY; by >= Math.max(baseY, lowest0); by--) {
