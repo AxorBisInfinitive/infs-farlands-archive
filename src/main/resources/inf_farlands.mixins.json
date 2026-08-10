@@ -17,9 +17,11 @@
 
     "axisY.ChunkAccessMixin",
     "axisY.ChunkGeneratorMixin",
+    "axisY.ChunkMapLightEngineMixin",
     "axisY.ChunkMapMixin",
     "axisY.ChunkSerializerMixin",
     "axisY.ChunkSkyLightSourcesMixin",
+    "axisY.ClientChunkCacheLightEngineMixin",
     "axisY.ClientboundChunksBiomesPacket$ChunkBiomeDataMixin",
     "axisY.ClientboundLevelChunkPacketDataMixin",
     "axisY.ClientPacketListenerMixin",

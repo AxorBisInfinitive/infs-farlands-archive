@@ -147,6 +147,15 @@ public class InfFarlands {
         if (windowChanged) {
             refreshEntitySectionStatus(server);
         }
+
+        // Light engine sub-region tracking
+        for (ServerPlayer player : players) {
+            var le = player.serverLevel().getChunkSource().getLightEngine();
+            if (le instanceof com.inf.farlands.light.FarLandsLightEngine fle) {
+                fle.updateActiveSubRegions(net.minecraft.util.Mth.floorDiv(player.getBlockY(), 16));
+            }
+        }
+
         for (ServerPlayer player : players) {
             flushPendingSections(player);
         }

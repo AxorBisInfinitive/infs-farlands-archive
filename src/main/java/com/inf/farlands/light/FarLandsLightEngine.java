@@ -3,46 +3,61 @@ package com.inf.farlands.light;
 import com.inf.farlands.WindowedChunk;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentLinkedQueue;
-import java.util.concurrent.Executor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
+import net.minecraft.server.level.ThreadedLevelLightEngine;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.LightChunkGetter;
-import net.minecraft.world.level.lighting.LevelLightEngine;
 import net.minecraft.world.level.lighting.LayerLightEventListener;
 
 /**
- * FarLands replacement for {@link LevelLightEngine} and
+ * FarLands light engine replacing vanilla {@code LevelLightEngine} and
  * {@code ThreadedLevelLightEngine}.
  *
- * <p>Wraps {@link FarLandsSkyLightEngine} and {@link FarLandsBlockLightEngine},
- * both backed by single-layer {@link DataLayerStorage}. Sky engine uses a
- * 256-block sub-region model; block engine is self-limiting by emission level.
- *
- * <p>Incremental propagation (block placement/removal) runs synchronously on
- * the server thread — no async window, no swap, no COW. Heavy initialization
- * ({@link #initializeLight}) goes to a background queue.
+ * <p>Extends {@code ThreadedLevelLightEngine} for field-type compatibility
+ * with {@code ChunkMap} and {@code ServerChunkCache}. Vanilla sky/block
+ * engines created by {@code super()} are unused — all public methods are
+ * overridden to delegate to our {@link FarLandsSkyLightEngine} and
+ * {@link FarLandsBlockLightEngine}.
  */
-public class FarLandsLightEngine extends LevelLightEngine {
+public class FarLandsLightEngine extends ThreadedLevelLightEngine {
 
     final FarLandsSkyLightEngine skyEngine;
     final FarLandsBlockLightEngine blockEngine;
     final LightChunkGetter chunkSource;
-    private final boolean hasSkyLight;
-    private final ConcurrentLinkedQueue<Runnable> asyncQueue = new ConcurrentLinkedQueue<>();
-    private final Executor asyncExecutor = run -> new Thread(run, "FarLands-Light-Init").start();
 
-    public FarLandsLightEngine(LightChunkGetter chunkSource, boolean hasSkyLight) {
-        super(chunkSource, false, false); // don't create vanilla engines
+    /** Server-side constructor called via {@code ChunkMap}. */
+    public FarLandsLightEngine(
+            LightChunkGetter chunkSource,
+            net.minecraft.server.level.ChunkMap chunkMap,
+            boolean skyLight,
+            net.minecraft.util.thread.ProcessorMailbox<Runnable> taskMailbox,
+            net.minecraft.util.thread.ProcessorHandle<
+                net.minecraft.server.level.ChunkTaskPriorityQueueSorter.Message<Runnable>> sorterMailbox) {
+        super(chunkSource, chunkMap, skyLight, taskMailbox, sorterMailbox);
         this.chunkSource = chunkSource;
-        this.hasSkyLight = hasSkyLight;
+        this.skyEngine = skyLight ? new FarLandsSkyLightEngine(chunkSource) : null;
+        this.blockEngine = new FarLandsBlockLightEngine(chunkSource);
+    }
+
+    /** Client-side constructor called via {@code ClientChunkCache}. */
+    public FarLandsLightEngine(LightChunkGetter chunkSource, boolean hasSkyLight) {
+        super(chunkSource, null, hasSkyLight,
+                net.minecraft.util.thread.ProcessorMailbox.create(
+                        net.minecraft.Util.backgroundExecutor(), "farlands-light"),
+                null);
+        this.chunkSource = chunkSource;
         this.skyEngine = hasSkyLight ? new FarLandsSkyLightEngine(chunkSource) : null;
         this.blockEngine = new FarLandsBlockLightEngine(chunkSource);
+    }
+
+    @Override
+    public void close() {
+        // no-op — vanilla engines created by super() are unused
     }
 
     // ==================== LightEventListener ====================
@@ -56,16 +71,11 @@ public class FarLandsLightEngine extends LevelLightEngine {
     @Override
     public boolean hasLightWork() {
         return (skyEngine != null && skyEngine.hasLightWork())
-                || blockEngine.hasLightWork()
-                || !asyncQueue.isEmpty();
+                || blockEngine.hasLightWork();
     }
 
     @Override
     public int runLightUpdates() {
-        // Drain async queue first (light engine thread)
-        Runnable task;
-        while ((task = asyncQueue.poll()) != null) task.run();
-
         int i = 0;
         i += blockEngine.runLightUpdates();
         if (skyEngine != null) i += skyEngine.runLightUpdates();
@@ -152,27 +162,20 @@ public class FarLandsLightEngine extends LevelLightEngine {
 
     // ==================== initializeLight (async) ====================
 
-    /**
-     * Initialize light DataLayers for a chunk. Async — runs on background
-     * thread, returns immediately. Caller should NOT wait for the future
-     * (data will be ready after next {@link #runLightUpdates}).
-     */
+    @Override
     public CompletableFuture<ChunkAccess> initializeLight(ChunkAccess chunk, boolean lightEnabled) {
         return CompletableFuture.supplyAsync(() -> {
             if (chunk instanceof WindowedChunk wc) {
                 for (var e : wc.windowedAllSections().entrySet()) {
                     LevelChunkSection s = e.getValue();
                     if (s == null || s.hasOnlyAir()) continue;
-                    int sy = e.getKey();
-                    SectionPos sp = SectionPos.of(chunk.getPos(), sy);
+                    SectionPos sp = SectionPos.of(chunk.getPos(), e.getKey());
                     blockEngine.updateSectionStatus(sp, false);
                     if (skyEngine != null) skyEngine.updateSectionStatus(sp, false);
                 }
             }
-            setLightEnabled(chunk.getPos(), lightEnabled);
-            retainData(chunk.getPos(), false);
             return chunk;
-        }, asyncExecutor);
+        });
     }
 
     public FarLandsLightPacketData buildLightPacket(ChunkPos pos) {
