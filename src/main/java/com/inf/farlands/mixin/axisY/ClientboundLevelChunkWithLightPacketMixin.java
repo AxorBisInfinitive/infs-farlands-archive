@@ -2,7 +2,7 @@ package com.inf.farlands.mixin.axisY;
 
 import com.inf.farlands.light.FarLandsLightEngine;
 import com.inf.farlands.light.FarLandsLightPacketData;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.lighting.LevelLightEngine;
@@ -34,13 +34,13 @@ public class ClientboundLevelChunkWithLightPacketMixin {
 
     /** Append our light data after the vanilla write. */
     @Inject(method = "write", at = @At("RETURN"))
-    private void onWrite(FriendlyByteBuf buf, CallbackInfo ci) {
+    private void onWrite(RegistryFriendlyByteBuf buf, CallbackInfo ci) {
         if (farlandsLightData != null) farlandsLightData.write(buf);
     }
 
     /** Client: read our light data after vanilla decode. */
-    @Inject(method = "<init>(Lnet/minecraft/network/FriendlyByteBuf;)V", at = @At("RETURN"))
-    private void onClientConstruct(FriendlyByteBuf buf, CallbackInfo ci) {
+    @Inject(method = "<init>(Lnet/minecraft/network/RegistryFriendlyByteBuf;)V", at = @At("RETURN"))
+    private void onClientConstruct(RegistryFriendlyByteBuf buf, CallbackInfo ci) {
         if (buf.readableBytes() > 0) {
             farlandsLightData = FarLandsLightPacketData.read(buf, 0, 0);
         }
