@@ -62,6 +62,7 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
     private final LongArrayFIFOQueue increaseQueue = new LongArrayFIFOQueue();
     private final LongArrayFIFOQueue decreaseQueue = new LongArrayFIFOQueue();
     final LongOpenHashSet blockNodesToCheck = new LongOpenHashSet(512, 0.5F);
+    private final Object queueLock = new Object();
 
     // ---- chunk access ----
     private final LightChunkGetter chunkSource;
@@ -104,9 +105,11 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
         return 15;
     }
 
-    public synchronized void checkBlock(BlockPos pos) {
-        blockNodesToCheck.add(HashUtil.hashPos(
-                (long) pos.getX(), (long) pos.getY(), (long) pos.getZ()));
+    public void checkBlock(BlockPos pos) {
+        synchronized (queueLock) {
+            blockNodesToCheck.add(HashUtil.hashPos(
+                    (long) pos.getX(), (long) pos.getY(), (long) pos.getZ()));
+        }
     }
 
     public DataLayer getDataLayer(long sectionKey) {
@@ -165,18 +168,20 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
     }
 
     @Override
-    public synchronized int runLightUpdates() {
-        // checkNode phase
-        var it = blockNodesToCheck.iterator();
-        while (it.hasNext()) checkNode(it.nextLong());
-        blockNodesToCheck.clear();
-        blockNodesToCheck.trim(512);
+    @Override
+    public int runLightUpdates() {
+        synchronized (queueLock) {
+            var it = blockNodesToCheck.iterator();
+            while (it.hasNext()) checkNode(it.nextLong());
+            blockNodesToCheck.clear();
+            blockNodesToCheck.trim(512);
 
-        int i = 0;
-        i += propagateDecreases();
-        i += propagateIncreases();
-        clearChunkCache();
-        return i;
+            int i = 0;
+            i += propagateDecreases();
+            i += propagateIncreases();
+            clearChunkCache();
+            return i;
+        }
     }
 
     // ==================== propagation ====================

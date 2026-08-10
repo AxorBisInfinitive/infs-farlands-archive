@@ -41,6 +41,7 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
     private final LongArrayFIFOQueue increaseQueue = new LongArrayFIFOQueue();
     private final LongArrayFIFOQueue decreaseQueue = new LongArrayFIFOQueue();
     final LongOpenHashSet blockNodesToCheck = new LongOpenHashSet(512, 0.5F);
+    private final Object queueLock = new Object();
 
     private final LightChunkGetter chunkSource;
     private final BlockPos.MutableBlockPos mutablePos = new BlockPos.MutableBlockPos();
@@ -62,9 +63,11 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
         return dl == null ? 0 : dl.get(bp.x & 15, bp.y & 15, bp.z & 15);
     }
 
-    public synchronized void checkBlock(BlockPos pos) {
-        blockNodesToCheck.add(HashUtil.hashPos(
-                (long) pos.getX(), (long) pos.getY(), (long) pos.getZ()));
+    public void checkBlock(BlockPos pos) {
+        synchronized (queueLock) {
+            blockNodesToCheck.add(HashUtil.hashPos(
+                    (long) pos.getX(), (long) pos.getY(), (long) pos.getZ()));
+        }
     }
 
     public DataLayer getDataLayer(long sectionKey) {
@@ -87,17 +90,19 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
     }
 
     @Override
-    public synchronized int runLightUpdates() {
-        var it = blockNodesToCheck.iterator();
-        while (it.hasNext()) checkNode(it.nextLong());
-        blockNodesToCheck.clear();
-        blockNodesToCheck.trim(512);
+    public int runLightUpdates() {
+        synchronized (queueLock) {
+            var it = blockNodesToCheck.iterator();
+            while (it.hasNext()) checkNode(it.nextLong());
+            blockNodesToCheck.clear();
+            blockNodesToCheck.trim(512);
 
-        int i = 0;
-        i += propagateDecreases();
-        i += propagateIncreases();
-        clearChunkCache();
-        return i;
+            int i = 0;
+            i += propagateDecreases();
+            i += propagateIncreases();
+            clearChunkCache();
+            return i;
+        }
     }
 
     // ==================== queue loops ====================
