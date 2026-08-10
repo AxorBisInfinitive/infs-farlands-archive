@@ -121,7 +121,7 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
         IntSectionPos sp = IntSectionPos.getSectionPos(sectionKey);
         int subRegion = sp.y >> 4;
         int topSY = subRegion * 16 + 15;
-        if (sp.y == topSY && seededSubRegions.contains(subRegion) && dl.isEmpty()) {
+        if (sp.y == topSY && dl.isEmpty()) {
             dl.fill(15);
         }
         updateTopSection(sp);
@@ -555,13 +555,13 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
     private void propagateLightSourcesLocked(ChunkPos pos) {
         int cx = pos.x, cz = pos.z;
 
-        // Ensure top sections of seeded sub-regions in this chunk have DataLayer(15)
+        // Ensure top sections of any sub-region in this chunk have DataLayer(15)
         var lc = getChunk(cx, cz);
         if (lc instanceof WindowedChunk wc) {
             for (int sy : wc.windowedAllSections().keySet()) {
                 int subRegion = sy >> 4;
                 int topSY = subRegion * 16 + 15;
-                if (sy == topSY && seededSubRegions.contains(subRegion)) {
+                if (sy == topSY) {
                     getOrCreate(HashUtil.hashSection((long) cx, (long) sy, (long) cz));
                 }
             }
