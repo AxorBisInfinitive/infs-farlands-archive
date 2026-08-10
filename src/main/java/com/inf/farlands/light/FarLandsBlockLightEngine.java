@@ -62,7 +62,7 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
         return dl == null ? 0 : dl.get(bp.x & 15, bp.y & 15, bp.z & 15);
     }
 
-    public void checkBlock(BlockPos pos) {
+    public synchronized void checkBlock(BlockPos pos) {
         blockNodesToCheck.add(HashUtil.hashPos(
                 (long) pos.getX(), (long) pos.getY(), (long) pos.getZ()));
     }
@@ -87,7 +87,7 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
     }
 
     @Override
-    public int runLightUpdates() {
+    public synchronized int runLightUpdates() {
         var it = blockNodesToCheck.iterator();
         while (it.hasNext()) checkNode(it.nextLong());
         blockNodesToCheck.clear();

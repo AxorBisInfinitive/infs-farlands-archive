@@ -104,7 +104,7 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
         return 15;
     }
 
-    public void checkBlock(BlockPos pos) {
+    public synchronized void checkBlock(BlockPos pos) {
         blockNodesToCheck.add(HashUtil.hashPos(
                 (long) pos.getX(), (long) pos.getY(), (long) pos.getZ()));
     }
@@ -165,7 +165,7 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
     }
 
     @Override
-    public int runLightUpdates() {
+    public synchronized int runLightUpdates() {
         // checkNode phase
         var it = blockNodesToCheck.iterator();
         while (it.hasNext()) checkNode(it.nextLong());
