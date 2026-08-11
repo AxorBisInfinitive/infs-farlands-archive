@@ -254,10 +254,7 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
             long nPos = BlockPos.offset(packedPos, dir);
             IntBlockPos nbp = IntBlockPos.getBlockPos(nPos);
             long nSec = HashUtil.hashSection((long) (nbp.x >> 4), (long) (nbp.y >> 4), (long) (nbp.z >> 4));
-            if (!storage.containsKey(nSec)) continue;
-
-            DataLayer ndl = storage.get(nSec);
-            if (ndl == null) continue;
+            DataLayer ndl = storage.getOrCreate(nSec);
             int nVal = ndl.get(nbp.x & 15, nbp.y & 15, nbp.z & 15);
 
             int reduced = lightLevel - 1;
@@ -297,10 +294,7 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
             long nPos = BlockPos.offset(packedPos, dir);
             IntBlockPos nbp = IntBlockPos.getBlockPos(nPos);
             long nSec = HashUtil.hashSection((long) (nbp.x >> 4), (long) (nbp.y >> 4), (long) (nbp.z >> 4));
-            if (!storage.containsKey(nSec)) continue;
-
-            DataLayer ndl = storage.get(nSec);
-            if (ndl == null) continue;
+            DataLayer ndl = storage.getOrCreate(nSec);
             int nVal = ndl.get(nbp.x & 15, nbp.y & 15, nbp.z & 15);
             if (nVal == 0) continue;
 
@@ -381,10 +375,7 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
 
         for (int sy = startSY; sy >= endSY; sy--) {
             long secKey = HashUtil.hashSection((long) cx, (long) sy, (long) cz);
-            if (!storage.containsKey(secKey)) continue;
-
-            DataLayer dl = storage.get(secKey);
-            if (dl == null) continue;
+            DataLayer dl = storage.getOrCreate(secKey);
             int blockY = sy << 4;
             for (int ry = 15; ry >= 0; ry--) {
                 long bPos = HashUtil.hashPos((long) x, (long) (blockY + ry), (long) z);
@@ -537,8 +528,8 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
 
         for (int sy = topSY - 1; sy >= Math.max(bottomSY, startSY); sy--) {
             long secKey = HashUtil.hashSection((long) cx, (long) sy, (long) cz);
-            DataLayer dl = storage.get(secKey);
-            if (dl != null && dl.isEmpty()) {
+            DataLayer dl = storage.getOrCreate(secKey);
+            if (dl.isEmpty()) {
                 dl.fill(15);
             }
         }

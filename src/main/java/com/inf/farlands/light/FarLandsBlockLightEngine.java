@@ -25,12 +25,14 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * Block-light engine. Propagation only — no sub-region, no sky sources.
+ * Block-light engine. Propagation ported from vanilla
+ * {@code BlockLightEngine} with mechanical renames:
+ * {@code storingLightForSection} → {@code storage.containsKey},
+ * {@code getStoredLevel} → direct {@code DataLayer.get},
+ * {@code setStoredLevel} → direct {@code DataLayer.set}.
  *
- * <p>Propagation ported from vanilla {@code BlockLightEngine} with mechanical
- * renames: {@code storingLightForSection} → {@code storage.containsKey},
- * {@code getStoredLevel} → direct {@code DataLayer.get}, {@code setStoredLevel}
- * → direct {@code DataLayer.set}.
+ * <p>Single-layer {@link DataLayerStorage} replaces vanilla's
+ * queued/updating/visible triple-buffer. No Y-range limits.
  */
 public class FarLandsBlockLightEngine implements LayerLightEventListener {
 
@@ -197,10 +199,7 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
             long nPos = BlockPos.offset(packedPos, dir);
             IntBlockPos nbp = IntBlockPos.getBlockPos(nPos);
             long nSec = HashUtil.hashSection((long) (nbp.x >> 4), (long) (nbp.y >> 4), (long) (nbp.z >> 4));
-            if (!storage.containsKey(nSec)) continue;
-
-            DataLayer ndl = storage.get(nSec);
-            if (ndl == null) continue;
+            DataLayer ndl = storage.getOrCreate(nSec);
             int nVal = ndl.get(nbp.x & 15, nbp.y & 15, nbp.z & 15);
 
             int reduced = lightLevel - 1;
@@ -237,10 +236,7 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
             long nPos = BlockPos.offset(packedPos, dir);
             IntBlockPos nbp = IntBlockPos.getBlockPos(nPos);
             long nSec = HashUtil.hashSection((long) (nbp.x >> 4), (long) (nbp.y >> 4), (long) (nbp.z >> 4));
-            if (!storage.containsKey(nSec)) continue;
-
-            DataLayer ndl = storage.get(nSec);
-            if (ndl == null) continue;
+            DataLayer ndl = storage.getOrCreate(nSec);
             int nVal = ndl.get(nbp.x & 15, nbp.y & 15, nbp.z & 15);
             if (nVal == 0) continue;
 
