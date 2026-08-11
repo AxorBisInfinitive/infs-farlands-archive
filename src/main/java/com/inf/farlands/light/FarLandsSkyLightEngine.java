@@ -294,7 +294,10 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
             long nPos = BlockPos.offset(packedPos, dir);
             IntBlockPos nbp = IntBlockPos.getBlockPos(nPos);
             long nSec = HashUtil.hashSection((long) (nbp.x >> 4), (long) (nbp.y >> 4), (long) (nbp.z >> 4));
-            DataLayer ndl = storage.getOrCreate(nSec);
+            if (!storage.containsKey(nSec)) continue;
+
+            DataLayer ndl = storage.get(nSec);
+            if (ndl == null) continue;
             int nVal = ndl.get(nbp.x & 15, nbp.y & 15, nbp.z & 15);
             if (nVal == 0) continue;
 
