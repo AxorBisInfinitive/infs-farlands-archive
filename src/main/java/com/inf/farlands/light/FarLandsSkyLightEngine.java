@@ -574,8 +574,10 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
         if (lc instanceof WindowedChunk wc2) {
             for (int sy : wc2.windowedAllSections().keySet()) {
                 long secKey = HashUtil.hashSection((long) cx, (long) sy, (long) cz);
-                DataLayer dl = storage.get(secKey);
-                if (dl == null || dl.isEmpty()) continue;
+                // vanilla 语义：getDataLayerToWrite 创建层（传播初始化必须建层，
+                // 否则地表空层被跳过 → 最低光源处永不 enqueue → 传播无源 → 全黑）。
+                // 空层（全 0）留在 storage 也无害：该位置本就被遮挡（该黑）。
+                DataLayer dl = storage.getOrCreate(secKey);
 
                 int baseY = sy << 4;
                 int maxY = baseY + 15;
