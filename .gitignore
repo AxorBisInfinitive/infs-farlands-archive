@@ -5,6 +5,9 @@ build/
 !gradle/wrapper/gradle-wrapper.jar
 !gradle/wrapper/gradle-wrapper.properties
 
+# Deploy keys
+.ssh_deploy/
+
 # IDE
 .eclipse/
 .idea/
