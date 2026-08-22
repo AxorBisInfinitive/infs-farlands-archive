@@ -357,9 +357,12 @@ public class InfFarlands {
                         {
                             int idx5 = lc.getSectionIndexFromSectionY(e.sectionY());
                             LevelChunkSection[] arr5 = lc.getSections();
-                            InfFarlands.LOGGER.info("SECTION5 chunk={},{} sy={} idx={} len={} synced={}",
-                                    e.chunkX(), e.chunkZ(), e.sectionY(), idx5, arr5.length,
-                                    idx5 >= 0 && idx5 < arr5.length);
+                            if (!(idx5 >= 0 && idx5 < arr5.length)) {
+                                InfFarlands.LOGGER.info("SECTION5 chunk={},{} sy={} idx={} len={} win=[{},{}]",
+                                        e.chunkX(), e.chunkZ(), e.sectionY(), idx5, arr5.length,
+                                        ((WindowedChunk) lc).getWindowMinY(),
+                                        ((WindowedChunk) lc).getWindowMaxY());
+                            }
                         }
                         DataLayer bl = FarLandsChunkDataPacket.decodeLight(e.blockLight());
                         if (bl != null) {

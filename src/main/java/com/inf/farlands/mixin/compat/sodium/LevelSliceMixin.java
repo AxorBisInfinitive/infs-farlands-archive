@@ -51,8 +51,9 @@ public abstract class LevelSliceMixin {
         LevelChunkSection section = chunk.getSections()[idx];
         if (section == null || section.hasOnlyAir()) {
             LevelChunkSection all = ((com.inf.farlands.WindowedChunk) chunk).windowedAllSections().get(y);
-            InfFarlands.LOGGER.info("SLICE AIR pos={},{},{} sy={} idx={} sec={} all={}",
+            InfFarlands.LOGGER.info("SLICE AIR pos={},{},{} sy={} idx={} len={} sec={} all={}",
                     pos.getX(), pos.getY(), pos.getZ(), y, idx,
+                    chunk.getSections().length,
                     section == null ? "null" : "air",
                     all == null ? "null" : (all.hasOnlyAir() ? "air" : "data"));
         }
