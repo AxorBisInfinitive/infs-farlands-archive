@@ -1,5 +1,6 @@
 package com.inf.farlands.light;
 
+import com.inf.farlands.InfFarlands;
 import com.inf.farlands.IntSectionPos;
 import com.inf.farlands.WindowedChunk;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
@@ -192,7 +193,21 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
         var sky = new Int2ObjectOpenHashMap<byte[]>();
         var block = new Int2ObjectOpenHashMap<byte[]>();
         var lc = chunkSource.getChunkForLighting(pos.x, pos.z);
+        // ★ 诊断（B1）：只打极端 Y chunk
+        boolean diag = Math.abs(pos.x) > 134217000 && Math.abs(pos.z) > 134217000;
+        if (diag) {
+            InfFarlands.LOGGER.info("FLPKT build pos={},{} lc={} windowed={}",
+                    pos.x, pos.z,
+                    lc == null ? "null" : lc.getClass().getSimpleName(),
+                    lc instanceof WindowedChunk);
+        }
         if (!(lc instanceof WindowedChunk wc)) return new FarLandsLightPacketData(sky, block);
+        // ★ 诊断（B2）：allSections 状态
+        if (diag) {
+            InfFarlands.LOGGER.info("FLPKT build sections={} hasPlayerSy={}",
+                    wc.windowedAllSections().size(),
+                    wc.windowedAllSections().containsKey(134217726));
+        }
         for (var e : wc.windowedAllSections().entrySet()) {
             int sy = e.getKey();
             LevelChunkSection sec = e.getValue();
@@ -200,6 +215,11 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
             SectionPos sp = SectionPos.of(pos, sy);
             if (skyEngine != null) {
                 DataLayer sl = skyEngine.getDataLayer(sp.asLong());
+                // ★ 诊断（B3）：玩家 section 的光照层状态
+                if (diag && sy == 134217726) {
+                    InfFarlands.LOGGER.info("FLPKT build sy={} skyLayer={}",
+                            sy, sl == null ? "null" : (sl.isEmpty() ? "empty" : "data"));
+                }
                 if (sl != null && !sl.isEmpty()) sky.put(sy, sl.copy().getData());
             }
             DataLayer bl = blockEngine.getDataLayer(sp.asLong());
