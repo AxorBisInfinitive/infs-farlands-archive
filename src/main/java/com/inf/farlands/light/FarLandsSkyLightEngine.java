@@ -518,11 +518,13 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
             int baseY = sy << 4;
             int topY = baseY + 15;
 
-            for (int by = Math.max(baseY, effectiveMax); by <= topY; by++) {
-                long bKey = HashUtil.hashPos((long) x, (long) by, (long) z);
-                HashUtil.putBlock(bKey, new IntBlockPos(x, by, z));
-                if (isSourceLevel(dl.get(x & 15, by - baseY, z & 15))) return;
-                dl.set(x & 15, by - baseY, z & 15, 15);
+            // long 化防溢出：topY = baseY + 15 在 2.14B（sy=MAX_CHUNK）时 = Integer.MAX_VALUE，
+            // int by++ 溢出为负 → 无限循环 → DataLayer.get 越界 CTD（#24/#36/#38 同族）。
+            for (long by = Math.max((long) baseY, (long) effectiveMax); by <= topY; by++) {
+                long bKey = HashUtil.hashPos((long) x, by, (long) z);
+                HashUtil.putBlock(bKey, new IntBlockPos(x, (int) by, z));
+                if (isSourceLevel(dl.get(x & 15, (int) by - baseY, z & 15))) return;
+                dl.set(x & 15, (int) by - baseY, z & 15, 15);
                 if (by < neighMin || by == maxY) {
                     enqueueIncrease(bKey, ADD_SKY_SOURCE_ENTRY);
                 }
