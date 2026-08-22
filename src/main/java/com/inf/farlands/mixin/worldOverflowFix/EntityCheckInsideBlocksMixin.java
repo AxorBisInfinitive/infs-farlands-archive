@@ -42,6 +42,7 @@ public abstract class EntityCheckInsideBlocksMixin {
     @Shadow
     protected abstract void onInsideBlock(BlockState state);
 
+    @SuppressWarnings({ "null", "deprecation" })
     @Overwrite
     protected void checkInsideBlocks() {
         AABB aabb = this.getBoundingBox();

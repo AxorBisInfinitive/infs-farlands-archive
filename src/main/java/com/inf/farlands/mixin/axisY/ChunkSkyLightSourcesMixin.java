@@ -103,6 +103,7 @@ public class ChunkSkyLightSourcesMixin {
      * 负 Y pos < minY → 循环天然不执行。cap 后 512 格内无遮挡 → 返回 minY（保守，
      * 该列近似无光源——比 OOM 好；后续再放置恢复正常）。
      */
+    @SuppressWarnings({ "null" })
     @Overwrite
     private int findLowestSourceBelow(BlockGetter level, BlockPos pos, BlockState state) {
         BlockPos.MutableBlockPos mp1 = new BlockPos.MutableBlockPos().set(pos);

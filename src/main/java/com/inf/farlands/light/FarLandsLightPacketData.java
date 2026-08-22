@@ -18,6 +18,7 @@ import net.minecraft.world.level.chunk.DataLayer;
  * <p>Encodes absolute section Y per layer (VarInt + 2048-byte array)
  * instead of vanilla's {@code getMinLightSection() + index} scheme.
  */
+@SuppressWarnings({ "null" })
 public class FarLandsLightPacketData {
 
     final Int2ObjectMap<byte[]> skyLayers;   // sectionY → encoded DataLayer bytes

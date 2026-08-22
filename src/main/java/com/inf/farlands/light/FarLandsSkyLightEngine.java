@@ -38,6 +38,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * The top section of each active sub-region is seeded with
  * {@code DataLayer(15)}. Propagation stops at sub-region boundaries.
  */
+@SuppressWarnings({ "null" })
 public class FarLandsSkyLightEngine implements LayerLightEventListener {
 
     // ---- static constants (from vanilla SkyLightEngine) ----
@@ -457,7 +458,6 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
     }
 
     private void updateSourcesInColumn(int x, int z, int lowestY) {
-        int cx = x >> 4, cz = z >> 4;
         int subRegion = (lowestY >> 4) >> 4;
         int bottomSY = subRegion * 16;
         removeSourcesBelow(x, z, lowestY, bottomSY);

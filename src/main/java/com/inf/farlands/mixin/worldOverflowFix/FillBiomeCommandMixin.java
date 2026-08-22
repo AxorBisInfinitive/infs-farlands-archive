@@ -34,6 +34,7 @@ public abstract class FillBiomeCommandMixin {
     @Shadow
     private static Dynamic2CommandExceptionType ERROR_VOLUME_TOO_LARGE;
 
+    @SuppressWarnings({ "null" })
     @Inject(method = "fill(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Holder;Ljava/util/function/Predicate;Ljava/util/function/Consumer;)Lcom/mojang/datafixers/util/Either;", at = @At("HEAD"), cancellable = true)
     private static void rejectHugeSpan(ServerLevel level, BlockPos from, BlockPos to,
             Holder<Biome> biome, Predicate<Holder<Biome>> filter,

@@ -48,6 +48,7 @@ public record FarLandsLightUpdatePacket(
         writeLayer(buffer, pkt.block());
     }
 
+    @SuppressWarnings("null")
     private static void writeLayer(FriendlyByteBuf buffer, List<SectionLight> entries) {
         buffer.writeVarInt(entries.size());
         for (SectionLight e : entries) {

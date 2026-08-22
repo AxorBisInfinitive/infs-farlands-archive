@@ -26,6 +26,7 @@ import net.minecraft.world.level.lighting.LayerLightEventListener;
  * overridden to delegate to our {@link FarLandsSkyLightEngine} and
  * {@link FarLandsBlockLightEngine}.
  */
+@SuppressWarnings({ "null"})
 public class FarLandsLightEngine extends ThreadedLevelLightEngine {
 
     final FarLandsSkyLightEngine skyEngine;

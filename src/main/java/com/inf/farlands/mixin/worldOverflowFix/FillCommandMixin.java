@@ -6,6 +6,7 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.commands.FillCommand;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -31,6 +32,7 @@ public abstract class FillCommandMixin {
     @Shadow
     private static Dynamic2CommandExceptionType ERROR_AREA_TOO_LARGE;
 
+    @SuppressWarnings({ "null" })
     @Redirect(method = "fillBlocks", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/GameRules;getInt(Lnet/minecraft/world/level/GameRules$Key;)I"))
     private static int safeGetInt(GameRules rules, GameRules.Key<GameRules.IntegerValue> key,
             CommandSourceStack source, BoundingBox area) throws CommandSyntaxException {

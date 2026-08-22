@@ -33,6 +33,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * <p>Single-layer {@link FarLandsDataLayerStorage} replaces vanilla's
  * queued/updating/visible triple-buffer. No Y-range limits.
  */
+@SuppressWarnings({ "null" })
 public class FarLandsBlockLightEngine implements LayerLightEventListener {
 
     private static final long PULL_LIGHT_IN_ENTRY = LightEngine.QueueEntry.decreaseAllDirections(1);

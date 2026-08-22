@@ -27,6 +27,7 @@ public abstract class CloneCommandsMixin {
     @Shadow
     private static Dynamic2CommandExceptionType ERROR_AREA_TOO_LARGE;
 
+    @SuppressWarnings({ "null" })
     @Redirect(method = "clone", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/levelgen/structure/BoundingBox;fromCorners(Lnet/minecraft/core/Vec3i;Lnet/minecraft/core/Vec3i;)Lnet/minecraft/world/level/levelgen/structure/BoundingBox;"))
     private static BoundingBox safeFromCorners(Vec3i first, Vec3i second, CommandSourceStack source)
             throws CommandSyntaxException {

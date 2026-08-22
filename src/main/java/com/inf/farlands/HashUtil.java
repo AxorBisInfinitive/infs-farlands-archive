@@ -13,6 +13,7 @@ import net.minecraft.world.level.lighting.LightEngine;
 import net.minecraft.world.level.lighting.SkyLightEngine;
 import net.minecraft.world.level.lighting.SkyLightSectionStorage;
 
+@SuppressWarnings({ "rawtypes", "unchecked" })
 public class HashUtil {
     public static long hashPos(long x, long y, long z) {
         long xb = ((y & 0xFFFFFFFFL) << 32) | (z & 0xFFFFFFFFL);
@@ -172,7 +173,6 @@ public class HashUtil {
     }
 
     // ============ Light Engine helpers (Light Engine windowing) ============
-
     private static final Field F_STORAGE;
     private static final Method M_ENQUEUE_INC;
     private static final Method M_ENQUEUE_DEC;
@@ -208,6 +208,7 @@ public class HashUtil {
             // ThreadedLevelLightEngine task scheduling
             Class<?> taskTypeClass = Class
                     .forName("net.minecraft.server.level.ThreadedLevelLightEngine$TaskType");
+
             PRE_UPDATE = Enum.valueOf((Class) taskTypeClass, "PRE_UPDATE");
             M_ADD_TASK = ThreadedLevelLightEngine.class.getDeclaredMethod(
                     "addTask", int.class, int.class, taskTypeClass, Runnable.class);
@@ -296,7 +297,6 @@ public class HashUtil {
     // ---- ThreadedLevelLightEngine ----
 
     /**入队 PRE_UPDATE 任务（直写 lightTasks + tryScheduleUpdate 触发调度） */
-    @SuppressWarnings({ "unchecked", "rawtypes" })
     public static void enqueuePreUpdateTask(ThreadedLevelLightEngine engine, int cx, int cz, Runnable task) {
         try {
             it.unimi.dsi.fastutil.objects.ObjectList lightTasks =

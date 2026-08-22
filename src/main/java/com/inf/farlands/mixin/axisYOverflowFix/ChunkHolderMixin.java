@@ -208,7 +208,7 @@ public class ChunkHolderMixin {
         List<FarLandsLightUpdatePacket.SectionLight> block = buildLightLayer(cpos, LightLayer.BLOCK, this.affectedBlockSections);
         return new FarLandsLightUpdatePacket(cpos.x, cpos.z, sky, block);
     }
-
+    @SuppressWarnings({ "null" })
     @Unique
     private List<FarLandsLightUpdatePacket.SectionLight> buildLightLayer(
             ChunkPos cpos, LightLayer layer, LongOpenHashSet affected) {
