@@ -50,9 +50,11 @@ public abstract class LevelSliceMixin {
         // ★ 诊断：编译读到空气（数据未到/窗口数组未同步——编译成空 → 消失）
         LevelChunkSection section = chunk.getSections()[idx];
         if (section == null || section.hasOnlyAir()) {
-            InfFarlands.LOGGER.info("SLICE AIR pos={},{},{} sy={} idx={} sec={}",
+            LevelChunkSection all = ((com.inf.farlands.WindowedChunk) chunk).windowedAllSections().get(y);
+            InfFarlands.LOGGER.info("SLICE AIR pos={},{},{} sy={} idx={} sec={} all={}",
                     pos.getX(), pos.getY(), pos.getZ(), y, idx,
-                    section == null ? "null" : "air");
+                    section == null ? "null" : "air",
+                    all == null ? "null" : (all.hasOnlyAir() ? "air" : "data"));
         }
         return idx;
     }
