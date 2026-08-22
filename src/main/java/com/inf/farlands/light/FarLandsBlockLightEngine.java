@@ -226,8 +226,8 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
             long nPos = BlockPos.offset(packedPos, dir);
             IntBlockPos nbp = IntBlockPos.getBlockPos(nPos);
             long nSec = HashUtil.hashSection((long) (nbp.x >> 4), (long) (nbp.y >> 4), (long) (nbp.z >> 4));
-            DataLayer ndl = storage.getOrCreate(nSec);
-            int nVal = ndl.get(nbp.x & 15, nbp.y & 15, nbp.z & 15);
+            DataLayer ndl = storage.get(nSec); // 按需建层：先 get，需要写时才 getOrCreate（消除传播白建空层积累）
+            int nVal = ndl == null ? 0 : ndl.get(nbp.x & 15, nbp.y & 15, nbp.z & 15);
 
             int reduced = lightLevel - 1;
             if (reduced <= nVal) continue;
@@ -244,6 +244,9 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
             }
             if (shapeOccludes(packedPos, blockstate, nPos, bs1, dir)) continue;
 
+            if (ndl == null) {
+                ndl = storage.getOrCreate(nSec);
+            }
             ndl.set(nbp.x & 15, nbp.y & 15, nbp.z & 15, afterOpacity);
             markAffected(nPos);
             if (afterOpacity > 1) {
