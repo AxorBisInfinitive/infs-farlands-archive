@@ -30,7 +30,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * {@code getStoredLevel} → direct {@code DataLayer.get},
  * {@code setStoredLevel} → direct {@code DataLayer.set}.
  *
- * <p>Single-layer {@link DataLayerStorage} replaces vanilla's
+ * <p>Single-layer {@link FarLandsDataLayerStorage} replaces vanilla's
  * queued/updating/visible triple-buffer. No Y-range limits.
  */
 public class FarLandsBlockLightEngine implements LayerLightEventListener {
@@ -38,7 +38,7 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
     private static final long PULL_LIGHT_IN_ENTRY = LightEngine.QueueEntry.decreaseAllDirections(1);
     private static final Direction[] PROPAGATION_DIRECTIONS = Direction.values();
 
-    final DataLayerStorage storage;
+    final FarLandsDataLayerStorage storage;
     private final LongArrayFIFOQueue increaseQueue = new LongArrayFIFOQueue();
     private final LongArrayFIFOQueue decreaseQueue = new LongArrayFIFOQueue();
     final LongOpenHashSet blockNodesToCheck = new LongOpenHashSet(512, 0.5F);
@@ -54,7 +54,7 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
 
     public FarLandsBlockLightEngine(LightChunkGetter chunkSource) {
         this.chunkSource = chunkSource;
-        this.storage = new DataLayerStorage();
+        this.storage = new FarLandsDataLayerStorage();
         Arrays.fill(lastChunkKeys, ChunkPos.INVALID_CHUNK_POS);
     }
 

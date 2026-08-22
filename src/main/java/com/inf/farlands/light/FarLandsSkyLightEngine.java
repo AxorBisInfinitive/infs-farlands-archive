@@ -48,7 +48,7 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
     private static final Direction[] PROPAGATION_DIRECTIONS = Direction.values();
 
     // ---- storage ----
-    final DataLayerStorage storage;
+    final FarLandsDataLayerStorage storage;
     /** Column-key → highest section Y that has a non-null DataLayer in storage. */
     private final Long2IntOpenHashMap topSections;
 
@@ -72,7 +72,7 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
 
     public FarLandsSkyLightEngine(LightChunkGetter chunkSource) {
         this.chunkSource = chunkSource;
-        this.storage = new DataLayerStorage();
+        this.storage = new FarLandsDataLayerStorage();
         this.topSections = new Long2IntOpenHashMap();
         this.topSections.defaultReturnValue(Integer.MIN_VALUE);
         this.emptyChunkSources = new ChunkSkyLightSources(chunkSource.getLevel());

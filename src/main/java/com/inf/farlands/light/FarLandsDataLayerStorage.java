@@ -19,7 +19,7 @@ import net.minecraft.world.level.chunk.DataLayer;
  * may return a just-removed reference — a transient snapshot, corrected on
  * the next frame, harmless.
  */
-public class DataLayerStorage {
+public class FarLandsDataLayerStorage {
     private final ConcurrentHashMap<Long, DataLayer> map = new ConcurrentHashMap<>();
 
     public DataLayer get(long key) {
