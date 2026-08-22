@@ -102,7 +102,7 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
         int topSY = subRegion * 16 + 15;
         for (int s = sy + 1; s <= topSY; s++) {
             dl = storage.get(HashUtil.hashSection((long) cx, (long) s, (long) cz));
-            if (dl != null) return dl.get(rx, 15, rz);
+            if (dl != null) return dl.get(rx, 0, rz); // 读层底部行（对齐 vanilla flatIndex y=0——遮挡列读 0 防幽灵亮）
         }
 
         // Above all data or inactive sub-region — virtual sky ceiling
@@ -202,7 +202,10 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
             return;
         }
         for (long key : affectedSections) {
-            IntSectionPos sp = IntSectionPos.getSectionPos(key);
+            IntSectionPos sp = HashUtil.getSection(key);
+            if (sp == null) {
+                continue; // 无 side-channel 条目（标记点漏 putSection）→ 跳过防垃圾坐标
+            }
             chunkSource.onLightUpdate(LightLayer.SKY, SectionPos.of(sp.x, sp.y, sp.z));
         }
         affectedSections.clear();
@@ -479,6 +482,7 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
 
             DataLayer dl = storage.get(secKey);
             if (dl == null) continue;
+            affectedSections.add(SectionPos.asLong(cx, sy, cz)); // 进入即标记（含提前 return 分支）
             int baseY = sy << 4;
             int topY = Math.min(baseY + 15, limitY);
 
@@ -510,6 +514,7 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
 
             DataLayer dl = storage.get(secKey);
             if (dl == null) continue;
+            affectedSections.add(SectionPos.asLong(cx, sy, cz)); // 进入即标记（含提前 return 分支）
             int baseY = sy << 4;
             int topY = baseY + 15;
 
@@ -608,6 +613,7 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
                 // 否则地表空层被跳过 → 最低光源处永不 enqueue → 传播无源 → 全黑）。
                 // 空层（全 0）留在 storage 也无害：该位置本就被遮挡（该黑）。
                 DataLayer dl = storage.getOrCreate(secKey);
+                affectedSections.add(SectionPos.asLong(cx, sy, cz)); // 每 section 一次（渲染刷新粒度）
 
                 int baseY = sy << 4;
                 int maxY = baseY + 15;

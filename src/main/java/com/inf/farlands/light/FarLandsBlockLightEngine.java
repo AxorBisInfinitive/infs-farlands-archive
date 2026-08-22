@@ -124,7 +124,10 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
             return;
         }
         for (long key : affectedSections) {
-            IntSectionPos sp = IntSectionPos.getSectionPos(key);
+            IntSectionPos sp = HashUtil.getSection(key);
+            if (sp == null) {
+                continue; // 无 side-channel 条目（标记点漏 putSection）→ 跳过防垃圾坐标
+            }
             chunkSource.onLightUpdate(LightLayer.BLOCK, SectionPos.of(sp.x, sp.y, sp.z));
         }
         affectedSections.clear();
