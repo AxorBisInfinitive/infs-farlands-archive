@@ -26,9 +26,10 @@ public class ClientboundLevelChunkWithLightPacketMixin {
     /**
      * ★ 日志点B：构造器是否被调（<init> 无描述符匹配所有构造器——绕开可能的运行时
      * 描述符不匹配）。线程区分：Server thread = 服务端发包构造；Netty/Render = 客户端反序列化。
+     * 注意：构造器 HEAD（super() 前）的 handler 必须是 static（Mixin 规则）。
      */
     @Inject(method = "<init>", at = @At("HEAD"))
-    private void onCtorHead(CallbackInfo ci) {
+    private static void onCtorHead(CallbackInfo ci) {
         InfFarlands.LOGGER.info("FLPKT ctor HEAD");
     }
 
