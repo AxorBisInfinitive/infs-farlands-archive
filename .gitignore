@@ -44,4 +44,5 @@ nul
 the_log.txt
 stderr.txt
 
-src/.main/prod_logs/
+src/.main/
+prod_logs/
