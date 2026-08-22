@@ -1,8 +1,13 @@
 package com.inf.farlands.mixin.axisY;
 
+import com.inf.farlands.Config;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.util.BitStorage;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.LevelHeightAccessor;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.lighting.ChunkSkyLightSources;
 
@@ -83,5 +88,36 @@ public class ChunkSkyLightSourcesMixin {
         } else {
             sourceMap.replaceAll((k, v) -> value);
         }
+    }
+
+    @Shadow
+    private static boolean isEdgeOccluded(BlockGetter level, BlockPos pos1, BlockState state1,
+            BlockPos pos2, BlockState state2) {
+        return false;
+    }
+
+    /**
+     * cap 512 格（Config.maxCapIter）：vanilla while 循环从 pos 向下到 minY(-65)——
+     * 侧信道开启后破坏 2.14B 方块（update 的 i == k 触发）且下方无遮挡时，从 2.14B
+     * 扫到 -65 = 21 亿次（每格读方块）→ OOM。正常高度 limitY = minY（行为不变）；
+     * 负 Y pos < minY → 循环天然不执行。cap 后 512 格内无遮挡 → 返回 minY（保守，
+     * 该列近似无光源——比 OOM 好；后续再放置恢复正常）。
+     */
+    @Overwrite
+    private int findLowestSourceBelow(BlockGetter level, BlockPos pos, BlockState state) {
+        BlockPos.MutableBlockPos mp1 = new BlockPos.MutableBlockPos().set(pos);
+        BlockPos.MutableBlockPos mp2 = new BlockPos.MutableBlockPos().setWithOffset(pos, Direction.DOWN);
+        BlockState blockstate = state;
+        int limitY = (int) Math.max((long) pos.getY() - Config.maxCapIter, (long) this.minY);
+        while (mp2.getY() >= limitY) {
+            BlockState blockstate1 = level.getBlockState(mp2);
+            if (isEdgeOccluded(level, mp1, blockstate, mp2, blockstate1)) {
+                return mp1.getY();
+            }
+            blockstate = blockstate1;
+            mp1.set(mp2);
+            mp2.move(Direction.DOWN);
+        }
+        return this.minY;
     }
 }
