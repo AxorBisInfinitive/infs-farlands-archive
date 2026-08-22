@@ -2,7 +2,6 @@ package com.inf.farlands.mixin.axisY;
 
 import com.inf.farlands.HashUtil;
 import com.inf.farlands.WindowedChunk;
-import com.inf.farlands.light.FarLandsLightEngine;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -233,17 +232,5 @@ public class ChunkSerializerMixin {
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
-    }
-
-    @Redirect(method = "write", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/world/level/lighting/LevelLightEngine;getMinLightSection()I"))
-    private static int redirectGetMinLightSection(LevelLightEngine engine) {
-        return engine instanceof FarLandsLightEngine ? 0 : engine.getMinLightSection();
-    }
-
-    @Redirect(method = "write", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/world/level/lighting/LevelLightEngine;getMaxLightSection()I"))
-    private static int redirectGetMaxLightSection(LevelLightEngine engine) {
-        return engine instanceof FarLandsLightEngine ? 0 : engine.getMaxLightSection();
     }
 }
