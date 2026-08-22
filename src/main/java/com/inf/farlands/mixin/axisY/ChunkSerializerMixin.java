@@ -191,6 +191,14 @@ public class ChunkSerializerMixin {
 
             ListTag list = tag.getList("sections", 10);
 
+            LevelLightEngine le = level.getChunkSource().getLightEngine();
+            // 清理 vanilla read 的 -128 错位污染：极端 Y entry 的 Y 被 redirectGetY 截断成
+            // Byte.MIN_VALUE（-128）→ vanilla read 的光照恢复（L146/L150，在范围检查外）把
+            // 极端 Y 光照恢复到 SectionPos.of(pos,-128)——正确位置由下面 queueSectionData 恢复，
+            // 这里先清错位层（-128 在维度最低之下，无正常数据，remove 幂等无害）。
+            le.queueSectionData(LightLayer.BLOCK, SectionPos.of(pos, -128), null);
+            le.queueSectionData(LightLayer.SKY, SectionPos.of(pos, -128), null);
+
             for (int i = 0; i < list.size(); i++) {
                 CompoundTag entry = list.getCompound(i);
                 int sy = entry.contains("Y", 3) ? entry.getInt("Y") : entry.getByte("Y");
@@ -208,24 +216,21 @@ public class ChunkSerializerMixin {
                             (PalettedContainerRO<Holder<Biome>>) bios);
                     all.put(sy, s);
                 }
-                // 恢复范围外光照（直写 storage，绕过 TTLE 异步任务队列——否则
-                // ThreadedLevelLightEngine.queueSectionData 入 PRE_UPDATE 队列，
-                // 同 tick §5 flush 读 getDataLayerData 会 miss）
-                LevelLightEngine le = level.getChunkSource().getLightEngine();
+                // 恢复范围外光照：直调 FarLandsLightEngine.queueSectionData（public @Override，
+                // data 非 null → setDataLayer 同步写 storage——绕过 vanilla TTLE 异步队列，同 tick
+                // §5 flush 读 getDataLayerData 不 miss）。不能用 instanceof BlockLightEngine/SkyLightEngine
+                // （vanilla 类）——引擎替换后 getLayerListener 返回 FarLands 引擎，instanceof 恒 false
+                // → 极端 Y 光照持久化恢复失效（重进黑）。
                 if (entry.contains("BlockLight", 7)) {
                     DataLayer bl = new DataLayer(entry.getByteArray("BlockLight"));
-                    if (!bl.isEmpty()
-                            && le.getLayerListener(LightLayer.BLOCK) instanceof BlockLightEngine ble) {
-                        HashUtil.callQueueSectionData(HashUtil.blockStorage(ble),
-                                SectionPos.asLong(pos.x, sy, pos.z), bl);
+                    if (!bl.isEmpty()) {
+                        le.queueSectionData(LightLayer.BLOCK, SectionPos.of(pos, sy), bl);
                     }
                 }
                 if (entry.contains("SkyLight", 7)) {
                     DataLayer sl = new DataLayer(entry.getByteArray("SkyLight"));
-                    if (!sl.isEmpty()
-                            && le.getLayerListener(LightLayer.SKY) instanceof SkyLightEngine sle) {
-                        HashUtil.callQueueSectionData(HashUtil.skyStorage(sle),
-                                SectionPos.asLong(pos.x, sy, pos.z), sl);
+                    if (!sl.isEmpty()) {
+                        le.queueSectionData(LightLayer.SKY, SectionPos.of(pos, sy), sl);
                     }
                 }
             }
