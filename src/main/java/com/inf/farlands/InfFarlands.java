@@ -1,6 +1,7 @@
 package com.inf.farlands;
 
 import com.inf.farlands.network.FarLandsChunkDataPacket;
+import com.inf.farlands.network.FarLandsLightUpdatePacket;
 import com.inf.farlands.network.FarLandsSectionBlocksUpdatePacket;
 import com.inf.farlands.terrain.BetaTerrain;
 
@@ -371,6 +372,35 @@ public class InfFarlands {
                         level.setSectionDirtyWithNeighbors(e.chunkX(), e.sectionY(), e.chunkZ());
                     }
                 });
+
+        // 光照增量包（自定义，绝对 sectionY 无范围限制）：queueSectionData 写入/清空 + 标记渲染重编译。
+        registrar.playToClient(
+                FarLandsLightUpdatePacket.TYPE,
+                FarLandsLightUpdatePacket.STREAM_CODEC,
+                (payload, context) -> {
+                    ClientLevel level = Minecraft.getInstance().level;
+                    if (level == null) {
+                        return;
+                    }
+                    LevelLightEngine le = level.getLightEngine();
+                    for (FarLandsLightUpdatePacket.SectionLight e : payload.sky()) {
+                        applyLight(le, LightLayer.SKY, payload.chunkX(), payload.chunkZ(), e);
+                    }
+                    for (FarLandsLightUpdatePacket.SectionLight e : payload.block()) {
+                        applyLight(le, LightLayer.BLOCK, payload.chunkX(), payload.chunkZ(), e);
+                    }
+                });
+    }
+
+    /** 光照增量应用：data=null → 清空该 section 层（getLightValue 恢复搜索）；非 null → 覆盖。 */
+    @SuppressWarnings("null")
+    private static void applyLight(LevelLightEngine le, LightLayer layer, int cx, int cz,
+            FarLandsLightUpdatePacket.SectionLight e) {
+        le.queueSectionData(layer, SectionPos.of(cx, e.sectionY(), cz), FarLandsLightUpdatePacket.decodeSectionLight(e.data()));
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.levelRenderer != null) {
+            mc.levelRenderer.setSectionDirty(cx, e.sectionY(), cz);
+        }
     }
 
 }

@@ -16,6 +16,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.DataLayer;
@@ -63,6 +64,9 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
     private final LongArrayFIFOQueue decreaseQueue = new LongArrayFIFOQueue();
     final LongOpenHashSet blockNodesToCheck = new LongOpenHashSet(512, 0.5F);
     private final Object queueLock = new Object();
+
+    /** 传播写入影响的 section（对齐 vanilla sectionsAffectedByLightUpdates）——runLightUpdates 末尾通知。 */
+    private final LongOpenHashSet affectedSections = new LongOpenHashSet();
 
     // ---- chunk access ----
     private final LightChunkGetter chunkSource;
@@ -179,8 +183,29 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
             i += propagateDecreases();
             i += propagateIncreases();
             clearChunkCache();
+            notifyLightChanges();
             return i;
         }
+    }
+
+    // ==================== affected-section 通知（对齐 vanilla swapSectionMap → onLightUpdate）====================
+
+    /** 写入影响 block 周围所有 section（对齐 vanilla setStoredLevel 的 aroundAndAtBlockPos）。 */
+    private void markAffected(long packedPos) {
+        IntBlockPos bp = IntBlockPos.getBlockPos(packedPos);
+        SectionPos.aroundAndAtBlockPos(new BlockPos(bp.x, bp.y, bp.z), affectedSections::add);
+    }
+
+    /** 传播后通知（服务端 → sectionLightChanged → 增量包；客户端 → setSectionDirty 渲染刷新）。 */
+    private void notifyLightChanges() {
+        if (affectedSections.isEmpty()) {
+            return;
+        }
+        for (long key : affectedSections) {
+            IntSectionPos sp = IntSectionPos.getSectionPos(key);
+            chunkSource.onLightUpdate(LightLayer.SKY, SectionPos.of(sp.x, sp.y, sp.z));
+        }
+        affectedSections.clear();
     }
 
     // ==================== propagation ====================
@@ -239,6 +264,7 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
         long sec = HashUtil.hashSection((long) (bp.x >> 4), (long) (bp.y >> 4), (long) (bp.z >> 4));
         DataLayer dl = storage.getOrCreate(sec);
         dl.set(bp.x & 15, bp.y & 15, bp.z & 15, level);
+        markAffected(packedPos);
     }
 
     // ---- propagateIncrease (ported from SkyLightEngine L139-175) ----
@@ -274,6 +300,7 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
             if (shapeOccludes(packedPos, blockstate, nPos, bs1, dir)) continue;
 
             ndl.set(nbp.x & 15, nbp.y & 15, nbp.z & 15, afterOpacity);
+            markAffected(nPos);
             if (afterOpacity > 1) {
                 enqueueIncrease(nPos, LightEngine.QueueEntry.increaseSkipOneDirection(
                         afterOpacity, isEmptyShape(bs1), dir.getOpposite()));
@@ -303,6 +330,7 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
 
             if (nVal <= fromLevel - 1) {
                 ndl.set(nbp.x & 15, nbp.y & 15, nbp.z & 15, 0);
+                markAffected(nPos);
                 enqueueDecrease(nPos, LightEngine.QueueEntry.decreaseSkipOneDirection(nVal, dir.getOpposite()));
                 propagateFromEmptySections(nPos, dir, nVal, false, emptyBelow);
             } else {
@@ -385,12 +413,14 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
                 HashUtil.putBlock(bPos, new IntBlockPos(x, blockY + ry, z));
                 if (increase) {
                     dl.set(x & 15, ry, z & 15, level);
+                    markAffected(bPos);
                     if (level > 1) {
                         enqueueIncrease(bPos, LightEngine.QueueEntry.increaseSkipOneDirection(
                                 level, true, dir.getOpposite()));
                     }
                 } else {
                     dl.set(x & 15, ry, z & 15, 0);
+                    markAffected(bPos);
                     enqueueDecrease(bPos, LightEngine.QueueEntry.decreaseSkipOneDirection(
                             level, dir.getOpposite()));
                 }
