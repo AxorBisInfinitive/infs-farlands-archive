@@ -1,40 +1,43 @@
 package com.inf.farlands.light;
 
-import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import java.util.concurrent.ConcurrentHashMap;
+
 import net.minecraft.world.level.chunk.DataLayer;
 
 /**
  * Single-layer light storage replacing vanilla's queued/updating/visible
- * triple-buffer + swap + COW. One {@code Long2ObjectOpenHashMap<DataLayer>}
- * per engine. All methods are synchronized because the async
- * {@code initializeLight} path runs on a background thread while propagation
- * and reads run on the server thread.
+ * triple-buffer + swap + COW. One {@code ConcurrentHashMap<Long, DataLayer>}
+ * per engine.
+ *
+ * <p>ConcurrentHashMap (JDK) gives lock-free reads on the hot query path
+ * ({@code getLightValue} runs on the render thread every frame while
+ * propagation writes run on the server thread and {@code initializeLight}
+ * on a background thread). All call sites are single-method operations
+ * (no cross-method compound dependency), so per-method atomicity is
+ * sufficient. Weak consistency: a {@code get} concurrent with {@code remove}
+ * may return a just-removed reference — a transient snapshot, corrected on
+ * the next frame, harmless.
  */
 public class DataLayerStorage {
-    private final Long2ObjectOpenHashMap<DataLayer> map = new Long2ObjectOpenHashMap<>();
+    private final ConcurrentHashMap<Long, DataLayer> map = new ConcurrentHashMap<>();
 
-    public synchronized DataLayer get(long key) {
+    public DataLayer get(long key) {
         return map.get(key);
     }
 
-    public synchronized DataLayer getOrCreate(long key) {
-        DataLayer dl = map.get(key);
-        if (dl == null) {
-            dl = new DataLayer();
-            map.put(key, dl);
-        }
-        return dl;
+    public DataLayer getOrCreate(long key) {
+        return map.computeIfAbsent(key, k -> new DataLayer());
     }
 
-    public synchronized void put(long key, DataLayer layer) {
+    public void put(long key, DataLayer layer) {
         map.put(key, layer);
     }
 
-    public synchronized DataLayer remove(long key) {
+    public DataLayer remove(long key) {
         return map.remove(key);
     }
 
-    public synchronized boolean containsKey(long key) {
+    public boolean containsKey(long key) {
         return map.containsKey(key);
     }
 }
