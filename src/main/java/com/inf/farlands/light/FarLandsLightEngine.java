@@ -12,6 +12,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.DataLayer;
+import net.minecraft.world.level.chunk.ImposterProtoChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.LightChunkGetter;
 import net.minecraft.world.level.lighting.LayerLightEventListener;
@@ -200,6 +201,13 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
                     pos.x, pos.z,
                     lc == null ? "null" : lc.getClass().getSimpleName(),
                     lc instanceof WindowedChunk);
+        }
+        // ★ 修复：getChunkForLighting 可能返回 ChunkSerializer.read 的 ImposterProtoChunk——
+        // 它的 allSections 只含窗口 section（构造时从窗口视图转移），极端 Y section 数据在
+        // wrapped LevelChunk（loadWindowSections 写入 ipc.getWrapped()）——必须解包取真实数据，
+        // 否则打包 0 层（重进极端 Y 光照黑）。
+        if (lc instanceof ImposterProtoChunk ipc) {
+            lc = ipc.getWrapped();
         }
         if (!(lc instanceof WindowedChunk wc)) return new FarLandsLightPacketData(sky, block);
         // ★ 诊断（B2）：allSections 状态
