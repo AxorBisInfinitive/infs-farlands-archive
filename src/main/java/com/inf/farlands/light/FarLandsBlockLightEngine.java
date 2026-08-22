@@ -115,7 +115,7 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
     /** 写入影响 block 周围所有 section（对齐 vanilla setStoredLevel 的 aroundAndAtBlockPos）。 */
     private void markAffected(long packedPos) {
         IntBlockPos bp = IntBlockPos.getBlockPos(packedPos);
-        SectionPos.aroundAndAtBlockPos(new BlockPos(bp.x, bp.y, bp.z), affectedSections::add);
+        SectionPos.aroundAndAtBlockPos(bp.x, bp.y, bp.z, affectedSections::add);
     }
 
     /** 传播后通知（服务端 → sectionLightChanged → 增量包；客户端 → setSectionDirty 渲染刷新）。 */
