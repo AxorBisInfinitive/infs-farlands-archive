@@ -139,6 +139,17 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
         return dl;
     }
 
+    /** 服务端 chunk 卸载清理：side-channel 反查移除该 chunk 全部光照层（storage 不再随卸载增长）。 */
+    public void removeChunk(ChunkPos pos) {
+        int cx = pos.x, cz = pos.z;
+        storage.removeIf(key -> {
+            IntSectionPos sp = HashUtil.getSection(key);
+            return sp != null && sp.x == cx && sp.z == cz;
+        });
+        // topSections 故意不清：stale 偏高 → O1 快速失败不触发（安全），且避免对非线程安全
+        // Long2IntOpenHashMap 的并发写（卸载在异步线程）。
+    }
+
     public void setDataLayer(long sectionKey, DataLayer layer) {
         storage.put(sectionKey, layer);
         updateTopSection(IntSectionPos.getSectionPos(sectionKey));

@@ -63,7 +63,11 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
 
     @Override
     protected void updateChunkStatus(ChunkPos pos) {
-        // no-op
+        // 服务端 chunk 卸载（ChunkMap L552，唯一调用点）：清理该 chunk 全部光照层。
+        // 同步直调（不走 vanilla addTask——任务会入 lightTasks 无人消费，24cca1b4 启动挂起教训）；
+        // 卸载在 thenRunAsync 异步线程，storage 为 ConcurrentHashMap 线程安全。
+        blockEngine.removeChunk(pos);
+        if (skyEngine != null) skyEngine.removeChunk(pos);
     }
 
     @Override

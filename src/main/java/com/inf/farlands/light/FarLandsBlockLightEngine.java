@@ -86,6 +86,15 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
         storage.put(sectionKey, layer);
     }
 
+    /** 服务端 chunk 卸载清理：side-channel 反查移除该 chunk 全部光照层（storage 不再随卸载增长）。 */
+    public void removeChunk(ChunkPos pos) {
+        int cx = pos.x, cz = pos.z;
+        storage.removeIf(key -> {
+            IntSectionPos sp = HashUtil.getSection(key);
+            return sp != null && sp.x == cx && sp.z == cz;
+        });
+    }
+
     // ==================== runLightUpdates ====================
 
     @Override
