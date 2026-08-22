@@ -35,6 +35,15 @@ public class FarLandsLightPacketData {
         blockLayers = readLayerMap(buf);
     }
 
+    /** 诊断计数（FLPKT 日志）。 */
+    public int skyLayerCount() {
+        return skyLayers.size();
+    }
+
+    public int blockLayerCount() {
+        return blockLayers.size();
+    }
+
     // ==================== wire format ====================
 
     /**
