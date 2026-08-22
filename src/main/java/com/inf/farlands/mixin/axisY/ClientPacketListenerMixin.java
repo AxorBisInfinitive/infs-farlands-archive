@@ -171,15 +171,9 @@ public abstract class ClientPacketListenerMixin {
         if (!(this.level.getLightEngine() instanceof FarLandsLightEngine fle)) return;
         try {
             FarLandsLightPacketData fd = (FarLandsLightPacketData) FARLANDS_LIGHT_FIELD.get(packet);
-            // ★ 日志点3：应用前 fd 状态
-            InfFarlands.LOGGER.info("FLPKT apply chunk={},{} fd={} sky={} block={}",
-                    packet.getX(), packet.getZ(),
-                    fd == null ? "null" : "ok",
-                    fd == null ? -1 : fd.skyLayerCount(),
-                    fd == null ? -1 : fd.blockLayerCount());
             if (fd != null) fd.apply(fle, packet.getX(), packet.getZ());
         } catch (Exception e) {
-            // ★ 日志点3：catch ignored 的真相（之前静默吞错）
+            // 不静默吞错（历史教训：catch ignored 掩盖 farlandsLightData 应用失败）
             InfFarlands.LOGGER.error("FLPKT apply EXCEPTION chunk={},{}", packet.getX(), packet.getZ(), e);
         }
     }

@@ -1,6 +1,5 @@
 package com.inf.farlands.mixin.server;
 
-import com.inf.farlands.InfFarlands;
 import com.inf.farlands.WindowSendState;
 import com.inf.farlands.WindowedChunk;
 
@@ -30,8 +29,6 @@ public class PlayerChunkSenderMixin {
     @Inject(method = "sendChunk", at = @At("HEAD"))
     private static void captureWindow(ServerGamePacketListenerImpl packetListener, ServerLevel level, LevelChunk chunk,
             CallbackInfo ci) {
-        // ★ 日志点A：服务端发包路径确认（sendChunk 每 chunk 一次）
-        InfFarlands.LOGGER.info("FLPKT sendChunk chunk={},{}", chunk.getPos().x, chunk.getPos().z);
         ServerPlayer player = packetListener.player;
         int centerY = Mth.floorDiv(player.getBlockY(), 16);
         WindowSendState.setWindowMinY(centerY - WindowedChunk.WINDOW_HALF_BELOW);
