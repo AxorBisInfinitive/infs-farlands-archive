@@ -23,6 +23,15 @@ public class ClientboundLevelChunkWithLightPacketMixin {
     @Unique
     private FarLandsLightPacketData farlandsLightData;
 
+    /**
+     * ★ 日志点B：构造器是否被调（<init> 无描述符匹配所有构造器——绕开可能的运行时
+     * 描述符不匹配）。线程区分：Server thread = 服务端发包构造；Netty/Render = 客户端反序列化。
+     */
+    @Inject(method = "<init>", at = @At("HEAD"))
+    private void onCtorHead(CallbackInfo ci) {
+        InfFarlands.LOGGER.info("FLPKT ctor HEAD");
+    }
+
     /** Server: capture our light data after vanilla construction. */
     @Inject(method = "<init>(Lnet/minecraft/world/level/chunk/LevelChunk;Lnet/minecraft/world/level/lighting/LevelLightEngine;Ljava/util/BitSet;Ljava/util/BitSet;)V",
             at = @At("RETURN"))
