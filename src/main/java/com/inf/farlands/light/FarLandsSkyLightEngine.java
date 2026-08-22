@@ -97,6 +97,13 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
         DataLayer dl = storage.get(secKey);
         if (dl != null) return dl.get(rx, ry, rz);
 
+        // 快速失败：该列最高有层 section ≤ 当前 → 区内（sy+1..topSY）必无层 → 搜索必返回 15。
+        // topSections 只增不减（updateTopSection 的 if (cur < sp.y+1) put）、初始 MIN_VALUE，
+        // stale（remove 不更新）时只偏高不偏低 → 快速失败结果与搜索严格一致，绝不误判。
+        if (topSections.get(HashUtil.hashSection((long) cx, 0, (long) cz)) <= sy) {
+            return 15;
+        }
+
         // Search upward within sub-region
         int subRegion = sy >> 4;
         int topSY = subRegion * 16 + 15;
