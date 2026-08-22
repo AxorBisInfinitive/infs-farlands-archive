@@ -170,16 +170,6 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
         return blockEngine.getDataLayer(pos.asLong());
     }
 
-    /**
-     * Update active sub-regions based on player section Y.
-     * Called from {@code InfFarlands.onServerTick}.
-     */
-    public void updateActiveSubRegions(int playerSectionY) {
-        if (skyEngine == null) return;
-        int center = playerSectionY >> 4;
-        skyEngine.setActiveRange(center - 1, center + 1);
-    }
-
     // ==================== initializeLight (async) ====================
 
     @Override

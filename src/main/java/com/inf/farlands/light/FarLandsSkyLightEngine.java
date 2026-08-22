@@ -5,8 +5,6 @@ import com.inf.farlands.IntBlockPos;
 import com.inf.farlands.IntSectionPos;
 import com.inf.farlands.WindowedChunk;
 
-import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
-import it.unimi.dsi.fastutil.ints.IntSet;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -53,11 +51,6 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
     final DataLayerStorage storage;
     /** Column-key → highest section Y that has a non-null DataLayer in storage. */
     private final Long2IntOpenHashMap topSections;
-
-    // ---- sub-region ----
-    private int activeMinSubRegion = Integer.MAX_VALUE;
-    private int activeMaxSubRegion = Integer.MIN_VALUE;
-    private final IntSet seededSubRegions = new IntOpenHashSet();
 
     // ---- propagation queues ----
     private final LongArrayFIFOQueue increaseQueue = new LongArrayFIFOQueue();
@@ -161,25 +154,6 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
         if (cur < sp.y + 1) {
             topSections.put(zeroNode, sp.y + 1);
         }
-    }
-
-    // ==================== sub-region ====================
-
-    void setActiveRange(int minSubRegion, int maxSubRegion) {
-        for (int k = minSubRegion; k <= maxSubRegion; k++) {
-            if (k < activeMinSubRegion || k > activeMaxSubRegion) {
-                seedSubRegion(k);
-            }
-        }
-        activeMinSubRegion = minSubRegion;
-        activeMaxSubRegion = maxSubRegion;
-    }
-
-    private void seedSubRegion(int subRegion) {
-        if (!seededSubRegions.add(subRegion)) return;
-        // Lazy: top-section DataLayer(15) is created in getOrCreate when
-        // the top section is first accessed. The propagation (propagateLightSources)
-        // fills the sky light gradient from the top down.
     }
 
     // ==================== runLightUpdates support ====================
