@@ -353,17 +353,6 @@ public class InfFarlands {
                         ns.read(new FriendlyByteBuf(Unpooled.wrappedBuffer(e.sectionData())));
                         ((WindowedChunk) lc).windowedAllSections().put(e.sectionY(), ns);
                         lc.getSection(lc.getSectionIndexFromSectionY(e.sectionY())); // 数组同步（get 内部 arr[idx]=s）
-                        // ★ 诊断 B：数据到达时窗口数组是否覆盖该 sy（synced=false = 数组同步跳过）
-                        {
-                            int idx5 = lc.getSectionIndexFromSectionY(e.sectionY());
-                            LevelChunkSection[] arr5 = lc.getSections();
-                            if (!(idx5 >= 0 && idx5 < arr5.length)) {
-                                InfFarlands.LOGGER.info("SECTION5 chunk={},{} sy={} idx={} len={} win=[{},{}]",
-                                        e.chunkX(), e.chunkZ(), e.sectionY(), idx5, arr5.length,
-                                        ((WindowedChunk) lc).getWindowMinY(),
-                                        ((WindowedChunk) lc).getWindowMaxY());
-                            }
-                        }
                         DataLayer bl = FarLandsChunkDataPacket.decodeLight(e.blockLight());
                         if (bl != null) {
                             le.queueSectionData(LightLayer.BLOCK, SectionPos.of(lc.getPos(), e.sectionY()), bl);

@@ -56,7 +56,6 @@ public final class SodiumWindowSync {
     private static Class<?> swrClass;
     private static Method mInstanceNullable;
     private static Field fRenderSectionManager;
-    private static Field fSectionByPosition;
     private static Method mOnChunkAdded;
     private static Method mOnSectionRemoved;
 
@@ -152,31 +151,11 @@ public final class SodiumWindowSync {
                 if (lastMinY != null && lastMinY == minY) {
                     continue; // 窗口未变
                 }
-                // ★ L1：窗口变化检测
-                InfFarlands.LOGGER.info("SYNC win chunk={},{} oldMin={} newMin={}",
-                        cpos.x, cpos.z, lastMinY == null ? -1 : lastMinY, minY);
                 // 窗口变化：补齐新窗口集合 + 清理滑出 section
                 try {
                     Object rsm = renderSectionManager();
                     if (rsm != null) {
-                        // ★ L2：onChunkAdded 调用 + 当时窗口范围
-                        InfFarlands.LOGGER.info("SYNC add chunk={},{} win=[{},{}]",
-                                cx, cz, wc.getWindowMinY(), wc.getWindowMaxY());
                         mOnChunkAdded.invoke(rsm, cx, cz);
-                        // ★ L5：玩家所在 chunk 的玩家 sectionY 是否已进 sectionByPosition
-                        if (cpos.x == chunkX && cpos.z == chunkZ) {
-                            try {
-                                int playerSy = Mth.floorDiv(player.getBlockY(), 16);
-                                Object map = fSectionByPosition.get(rsm);
-                                boolean exists = map != null
-                                        && ((it.unimi.dsi.fastutil.longs.Long2ReferenceMap<?>) map)
-                                                .containsKey(SectionPos.asLong(cpos.x, playerSy, cpos.z));
-                                InfFarlands.LOGGER.info("SYNC exist chunk={},{} sy={} exists={}",
-                                        cpos.x, cpos.z, playerSy, exists);
-                            } catch (Exception e) {
-                                InfFarlands.LOGGER.warn("SodiumWindowSync: sectionByPosition check failed", e);
-                            }
-                        }
                         if (lastMinY != null) {
                             removeSectionsOutsideWindow(rsm, cx, cz, lastMinY, minY);
                         }
@@ -203,10 +182,6 @@ public final class SodiumWindowSync {
             throws Exception {
         int oldMax = oldMin + WindowedChunk.WINDOW_HALF_BELOW + WindowedChunk.WINDOW_HALF_ABOVE;
         int newMax = newMin + WindowedChunk.WINDOW_HALF_BELOW + WindowedChunk.WINDOW_HALF_ABOVE;
-        // ★ L3：删除段（lower = 下边界滑出，upper = 上边界滑出）
-        InfFarlands.LOGGER.info("SYNC rm chunk={},{} lower=[{},{}] upper=[{},{}]",
-                cx, cz, oldMin, Math.min(newMin - 1, oldMax),
-                Math.max(newMax + 1, oldMin), oldMax);
         // 下边界滑出（玩家上移）
         for (int sy = oldMin; sy < newMin && sy <= oldMax; sy++) {
             mOnSectionRemoved.invoke(rsm, cx, sy, cz);
@@ -240,8 +215,6 @@ public final class SodiumWindowSync {
         }
         ChunkPos cpos = chunk.getPos();
         ClientLevel level = Minecraft.getInstance().level;
-        int discardCount = 0;
-        int[] firstSy = new int[3];
         Iterator<Map.Entry<Integer, LevelChunkSection>> it = wc.windowedAllSections().entrySet().iterator();
         while (it.hasNext()) {
             Map.Entry<Integer, LevelChunkSection> e = it.next();
@@ -249,10 +222,6 @@ public final class SodiumWindowSync {
             LevelChunkSection s = e.getValue();
             if (s != null && !s.hasOnlyAir() && (sy < dropBelow || sy > dropAbove)) {
                 it.remove();
-                if (discardCount < 3) {
-                    firstSy[discardCount] = sy;
-                }
-                discardCount++;
                 if (level != null) {
                     SectionPos spos = SectionPos.of(cpos, sy);
                     LevelLightEngine le = level.getLightEngine();
@@ -262,11 +231,6 @@ public final class SodiumWindowSync {
                 }
                 sodiumOnSectionRemoved(chunk, sy);
             }
-        }
-        // ★ L4：丢弃统计
-        if (discardCount > 0) {
-            InfFarlands.LOGGER.info("SYNC discard chunk={},{} n={} firstSy={},{},{}",
-                    cpos.x, cpos.z, discardCount, firstSy[0], firstSy[1], firstSy[2]);
         }
     }
 
@@ -289,8 +253,6 @@ public final class SodiumWindowSync {
             fRenderSectionManager = swrClass.getDeclaredField("renderSectionManager");
             fRenderSectionManager.setAccessible(true);
             Class<?> rsmClass = Class.forName("net.caffeinemc.mods.sodium.client.render.chunk.RenderSectionManager");
-            fSectionByPosition = rsmClass.getDeclaredField("sectionByPosition");
-            fSectionByPosition.setAccessible(true);
             mOnChunkAdded = rsmClass.getMethod("onChunkAdded", int.class, int.class);
             mOnSectionRemoved = rsmClass.getMethod("onSectionRemoved", int.class, int.class, int.class);
         }
