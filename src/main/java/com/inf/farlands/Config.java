@@ -66,10 +66,12 @@ public class Config {
 
     private static final ModConfigSpec.IntValue PARALLEL_LIGHT_THREADS = BUILDER.comment(
             "Light propagation thread count (server-side parallel light, Scheme 1).",
+            "0 (default): auto = half of the CPU's logical processors (max(1, availableProcessors() / 2)).",
+            "1: serialized on a single background thread (TPS offload only, no parallelism).",
+            "N (2..64): exactly N propagation threads.",
             "Multiple engines share the same storage; per-chunk radius-2 locks keep adjacent",
-            "chunk tasks from writing the same section concurrently. Client stays synchronous.",
-            "Set to 1 to serialize propagation on a single background thread (TPS offload only).")
-            .defineInRange("parallelLightThreads", 4, 1, 64);
+            "chunk tasks from writing the same section concurrently. Client stays synchronous.")
+            .defineInRange("parallelLightThreads", 0, 0, 64);
 
     private static final ModConfigSpec.IntValue MAX_LIGHT_TASKS_PER_TICK = BUILDER.comment(
             "Max light tasks scheduled per tick (backpressure against generation storms).")
@@ -86,7 +88,7 @@ public class Config {
     public static int sectionSendBytesPerTick = 131072;
     public static boolean outside = false;
     public static int maxCapIter = 512;
-    public static int parallelLightThreads = 4;
+    public static int parallelLightThreads = 0;
     public static int maxLightTasksPerTick = 4;
 
     static void onLoad(final ModConfigEvent event) {

@@ -78,7 +78,11 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
         this.skyEngine = skyLight ? new FarLandsSkyLightEngine(chunkSource, sharedSkyStorage, sharedSkyTopSections) : null;
         this.queue = new FarLandsLightQueue();
         this.taskLock = new LightTaskLock();
-        int parallelism = Math.max(1, Config.parallelLightThreads);
+        int parallelism = Config.parallelLightThreads;
+        if (parallelism <= 0) {
+            // 0 = 自动：CPU 逻辑线程数的一半（min 1）
+            parallelism = Math.max(1, Runtime.getRuntime().availableProcessors() / 2);
+        }
         this.lightPool = Executors.newFixedThreadPool(parallelism, r -> {
             Thread t = new Thread(r, "farlands-light");
             t.setDaemon(true);
