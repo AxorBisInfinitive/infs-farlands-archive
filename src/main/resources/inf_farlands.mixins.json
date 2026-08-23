@@ -99,6 +99,7 @@
     "worldOverflowFix.ClientPacketListenerMixin",
     "worldOverflowFix.CloneCommandsMixin",
     "worldOverflowFix.EntityCheckInsideBlocksMixin",
+    "worldOverflowFix.EntityRenderDispatcherMixin",
     "worldOverflowFix.ExecuteCommandMixin",
     "worldOverflowFix.FallingBlockMixin",
     "worldOverflowFix.FillBiomeCommandMixin",
