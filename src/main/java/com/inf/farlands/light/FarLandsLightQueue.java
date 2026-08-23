@@ -24,12 +24,12 @@ import net.minecraft.world.level.ChunkPos;
 /**
  * 服务端光照传播任务队列（方案 1：per-chunk 并行）。
  *
- * 方块变化/section 变化/chunk 点亮按 chunk 合并为 {@link ChunkTasks}，主线程只入队，
+ * 方块变化/section 变化/chunk 点亮按 chunk 合并为 {@link ChunkWork}，主线程只入队，
  * 后台传播线程池按 chunk 取任务执行。{@code onComplete} 供生成管线/发送前等待。
  *
- * 线程安全：{@code chunkTasks} 用 ConcurrentHashMap（computeIfAbsent 原子创建），
- * 每个 ChunkTasks 的状态（isQueued/isExecuting）用该任务对象自身同步；
- * {@code dirtyPos} 用 fastutil synchronized 队列。入队/取可在任意线程。
+ * 线程安全：{@code workMap} 用 ConcurrentHashMap（computeIfAbsent 原子创建），
+ * 每个 ChunkWork 的状态（isQueued/isExecuting）用该任务对象自身同步；
+ * {@code pendingWork} 用 fastutil synchronized 队列。入队/取可在任意线程。
  */
 public final class FarLandsLightQueue {
 
@@ -38,55 +38,55 @@ public final class FarLandsLightQueue {
             TicketType.create("inf_farlands_light", (a, b) -> 0, 0);
 
     /** chunk key → 未完成任务。任务执行时被 takeTask 移除；重新入队经 requeue 放回。 */
-    private final ConcurrentHashMap<Long, ChunkTasks> chunkTasks = new ConcurrentHashMap<>();
-    private final LongPriorityQueue dirtyPos = LongPriorityQueues.synchronize(new LongArrayFIFOQueue());
+    private final ConcurrentHashMap<Long, ChunkWork> workMap = new ConcurrentHashMap<>();
+    private final LongPriorityQueue pendingWork = LongPriorityQueues.synchronize(new LongArrayFIFOQueue());
     /** chunk key → 未完成 light 任务引用计数（决定 ticket 生命周期，见 addWorkRef/removeWorkRef）。 */
     private final ConcurrentHashMap<Long, AtomicInteger> workRefs = new ConcurrentHashMap<>();
 
     public boolean isEmpty() {
-        return chunkTasks.isEmpty();
+        return workMap.isEmpty();
     }
 
     public boolean hasWork() {
-        return !dirtyPos.isEmpty();
+        return !pendingWork.isEmpty();
     }
 
     // ==================== enqueue（任意线程，线程安全） ====================
 
-    public ChunkTasks queueBlockChange(BlockPos pos) {
-        return enqueueImpl(ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4),
-                tasks -> tasks.changedPositions.add(pos.immutable()));
+    public ChunkWork queueBlockChange(BlockPos pos) {
+        return mergeWork(ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4),
+                tasks -> tasks.blockChanges.add(pos.immutable()));
     }
 
-    public ChunkTasks queueSectionChange(SectionPos pos, boolean isEmpty) {
-        return enqueueImpl(ChunkPos.asLong(pos.x(), pos.z()), tasks -> {
-            if (tasks.changedSectionSet == null) {
-                tasks.changedSectionSet = new HashMap<>();
+    public ChunkWork queueSectionChange(SectionPos pos, boolean isEmpty) {
+        return mergeWork(ChunkPos.asLong(pos.x(), pos.z()), tasks -> {
+            if (tasks.sectionChanges == null) {
+                tasks.sectionChanges = new HashMap<>();
             }
-            tasks.changedSectionSet.put(pos.y(), isEmpty);
+            tasks.sectionChanges.put(pos.y(), isEmpty);
         });
     }
 
-    public ChunkTasks queueChunkLighting(ChunkPos pos, Runnable lightTask) {
-        return enqueueImpl(ChunkPos.asLong(pos.x, pos.z), tasks -> {
-            if (tasks.lightTasks == null) {
-                tasks.lightTasks = new ArrayList<>();
+    public ChunkWork queueChunkLighting(ChunkPos pos, Runnable lightTask) {
+        return mergeWork(ChunkPos.asLong(pos.x, pos.z), tasks -> {
+            if (tasks.seedTasks == null) {
+                tasks.seedTasks = new ArrayList<>();
             }
-            tasks.lightTasks.add(lightTask);
+            tasks.seedTasks.add(lightTask);
         });
     }
 
-    public ChunkTasks queueChunkUnload(ChunkPos pos) {
-        return enqueueImpl(ChunkPos.asLong(pos.x, pos.z), tasks -> tasks.isUnload = true);
+    public ChunkWork queueChunkUnload(ChunkPos pos) {
+        return mergeWork(ChunkPos.asLong(pos.x, pos.z), tasks -> tasks.isUnload = true);
     }
 
     /**
      * 合并入队：同 chunk 已存在任务则并入。正在执行的任务已被 takeTask 移除，
      * computeIfAbsent 会新建——retry 循环不冲突（旧任务 isExecuting 时重试取到新任务）。
      */
-    private ChunkTasks enqueueImpl(long key, Consumer<ChunkTasks> action) {
+    private ChunkWork mergeWork(long key, Consumer<ChunkWork> action) {
         while (true) {
-            ChunkTasks tasks = chunkTasks.computeIfAbsent(key, ChunkTasks::new);
+            ChunkWork tasks = workMap.computeIfAbsent(key, ChunkWork::new);
             synchronized (tasks) {
                 if (tasks.isExecuting) {
                     continue;
@@ -94,7 +94,7 @@ public final class FarLandsLightQueue {
                 action.accept(tasks);
                 if (!tasks.isQueued) {
                     tasks.isQueued = true;
-                    dirtyPos.enqueue(key);
+                    pendingWork.enqueue(key);
                 }
                 return tasks;
             }
@@ -105,14 +105,14 @@ public final class FarLandsLightQueue {
 
     /** 取下一个有任务的 chunk key；无则 Long.MIN_VALUE。 */
     public long nextDirty() {
-        synchronized (dirtyPos) {
-            return dirtyPos.isEmpty() ? Long.MIN_VALUE : dirtyPos.dequeueLong();
+        synchronized (pendingWork) {
+            return pendingWork.isEmpty() ? Long.MIN_VALUE : pendingWork.dequeueLong();
         }
     }
 
     /** 从 map 取走任务并标记执行中。 */
-    public ChunkTasks takeTask(long key) {
-        ChunkTasks tasks = chunkTasks.remove(key);
+    public ChunkWork takeTask(long key) {
+        ChunkWork tasks = workMap.remove(key);
         if (tasks == null) {
             return null;
         }
@@ -123,41 +123,41 @@ public final class FarLandsLightQueue {
     }
 
     /** 锁冲突时放回队列（下轮重试）。若执行期间已有同 chunk 新任务，合并内容，不覆盖。 */
-    public void requeue(ChunkTasks tasks) {
+    public void requeue(ChunkWork tasks) {
         synchronized (tasks) {
             tasks.isExecuting = false;
             tasks.isQueued = true;
         }
-        ChunkTasks existing = chunkTasks.putIfAbsent(tasks.chunkCoordinate, tasks);
+        ChunkWork existing = workMap.putIfAbsent(tasks.chunkKey, tasks);
         if (existing != null) {
             synchronized (existing) {
-                existing.changedPositions.addAll(tasks.changedPositions);
-                if (tasks.changedSectionSet != null) {
-                    if (existing.changedSectionSet == null) {
-                        existing.changedSectionSet = new HashMap<>();
+                existing.blockChanges.addAll(tasks.blockChanges);
+                if (tasks.sectionChanges != null) {
+                    if (existing.sectionChanges == null) {
+                        existing.sectionChanges = new HashMap<>();
                     }
-                    existing.changedSectionSet.putAll(tasks.changedSectionSet);
+                    existing.sectionChanges.putAll(tasks.sectionChanges);
                 }
-                if (tasks.lightTasks != null) {
-                    if (existing.lightTasks == null) {
-                        existing.lightTasks = new ArrayList<>();
+                if (tasks.seedTasks != null) {
+                    if (existing.seedTasks == null) {
+                        existing.seedTasks = new ArrayList<>();
                     }
-                    existing.lightTasks.addAll(tasks.lightTasks);
+                    existing.seedTasks.addAll(tasks.seedTasks);
                 }
                 existing.isUnload |= tasks.isUnload;
                 if (!existing.isQueued) {
                     existing.isQueued = true;
-                    dirtyPos.enqueue(existing.chunkCoordinate);
+                    pendingWork.enqueue(existing.chunkKey);
                 }
             }
         } else {
-            dirtyPos.enqueue(tasks.chunkCoordinate);
+            pendingWork.enqueue(tasks.chunkKey);
         }
     }
 
     /** 按 chunk 查询未完成任务（发送前等待光照完成用）。 */
     public CompletableFuture<Void> getChunkSyncFuture(int chunkX, int chunkZ) {
-        ChunkTasks tasks = chunkTasks.get(ChunkPos.asLong(chunkX, chunkZ));
+        ChunkWork tasks = workMap.get(ChunkPos.asLong(chunkX, chunkZ));
         return tasks == null ? CompletableFuture.completedFuture(null) : tasks.onComplete;
     }
 
@@ -181,30 +181,30 @@ public final class FarLandsLightQueue {
         return v;
     }
 
-    // ==================== ChunkTasks ====================
+    // ==================== ChunkWork ====================
 
-    public static final class ChunkTasks {
-        public final long chunkCoordinate;
-        public final Set<BlockPos> changedPositions = new ObjectOpenHashSet<>();
+    public static final class ChunkWork {
+        public final long chunkKey;
+        public final Set<BlockPos> blockChanges = new ObjectOpenHashSet<>();
         /** 绝对 sectionY → 是否空。null = 无变化。 */
-        public Map<Integer, Boolean> changedSectionSet;
-        public List<Runnable> lightTasks;
+        public Map<Integer, Boolean> sectionChanges;
+        public List<Runnable> seedTasks;
         public boolean isUnload;
         public boolean isQueued;
         public boolean isExecuting;
         public boolean isTicketAdded;
         public final CompletableFuture<Void> onComplete = new CompletableFuture<>();
 
-        public ChunkTasks(long chunkCoordinate) {
-            this.chunkCoordinate = chunkCoordinate;
+        public ChunkWork(long chunkKey) {
+            this.chunkKey = chunkKey;
         }
 
         public int chunkX() {
-            return ChunkPos.getX(this.chunkCoordinate);
+            return ChunkPos.getX(this.chunkKey);
         }
 
         public int chunkZ() {
-            return ChunkPos.getZ(this.chunkCoordinate);
+            return ChunkPos.getZ(this.chunkKey);
         }
     }
 }

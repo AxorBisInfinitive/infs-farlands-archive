@@ -133,7 +133,7 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
                 return CompletableFuture.completedFuture(chunk);
             }
             CompletableFuture<ChunkAccess> result = new CompletableFuture<>();
-            FarLandsLightQueue.ChunkTasks tasks = queue.queueChunkLighting(pos, () -> {
+            FarLandsLightQueue.ChunkWork tasks = queue.queueChunkLighting(pos, () -> {
                 // 播种（后台传播线程）
                 FarLandsSkyLightEngine sky = getSkyForTask();
                 FarLandsBlockLightEngine blk = getBlockForTask();
@@ -372,7 +372,7 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
     }
 
     /**
-     * 后台调度循环（池线程，单例）。poll dirtyPos → takeTask → tryLock →
+     * 后台调度循环（池线程，单例）。poll pendingWork → takeTask → tryLock →
      * submit executeTask（执行仍在池线程，并行传播不退化）。循环到队列空；
      * 退出时 finally 重检 hasWork 再唤醒，闭合"退出瞬间入队"竞态。
      * 锁冲突 requeue 回 FIFO 队尾（自然延迟）+ yield 防自旋。
@@ -384,7 +384,7 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
                 if (key == Long.MIN_VALUE) {
                     break;
                 }
-                FarLandsLightQueue.ChunkTasks tasks = queue.takeTask(key);
+                FarLandsLightQueue.ChunkWork tasks = queue.takeTask(key);
                 if (tasks == null) {
                     continue; // 已被并发取走（takeTask 原子 remove），空转一次
                 }
@@ -413,7 +413,7 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
         wakeConsumer();
     }
 
-    private void executeTask(FarLandsLightQueue.ChunkTasks tasks, int cx, int cz) {
+    private void executeTask(FarLandsLightQueue.ChunkWork tasks, int cx, int cz) {
         try {
             if (tasks.isUnload) {
                 blockEngine.removeChunk(new ChunkPos(cx, cz));
@@ -422,15 +422,15 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
                 FarLandsSkyLightEngine sky = getSkyForTask();
                 FarLandsBlockLightEngine blk = getBlockForTask();
                 try {
-                    if (tasks.lightTasks != null) {
-                        for (Runnable r : tasks.lightTasks) {
+                    if (tasks.seedTasks != null) {
+                        for (Runnable r : tasks.seedTasks) {
                             r.run();
                         }
                     }
-                    if (!tasks.changedPositions.isEmpty() || tasks.changedSectionSet != null) {
-                        blk.processBlocksChanged(cx, cz, tasks.changedPositions, tasks.changedSectionSet);
+                    if (!tasks.blockChanges.isEmpty() || tasks.sectionChanges != null) {
+                        blk.processBlocksChanged(cx, cz, tasks.blockChanges, tasks.sectionChanges);
                         if (skyEngine != null) {
-                            sky.processBlocksChanged(cx, cz, tasks.changedPositions, tasks.changedSectionSet);
+                            sky.processBlocksChanged(cx, cz, tasks.blockChanges, tasks.sectionChanges);
                         }
                     }
                 } finally {
@@ -445,7 +445,7 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
             tasks.onComplete.complete(null);
             // ticket 移除必须主线程（ScalableLux：ticket 操作非线程安全）
             mainExecutor().execute(() -> {
-                if (queue.removeWorkRef(tasks.chunkCoordinate) <= 0) {
+                if (queue.removeWorkRef(tasks.chunkKey) <= 0) {
                     ServerLevel level = (ServerLevel) chunkSource.getLevel();
                     level.getChunkSource().removeRegionTicket(
                             FarLandsLightQueue.CHUNK_WORK_TICKET,
@@ -456,7 +456,7 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
     }
 
     /** 入队后加 light ticket（必须主线程；非主线程调用点如生成线程先回主线程）。 */
-    private void onEnqueued(FarLandsLightQueue.ChunkTasks tasks) {
+    private void onEnqueued(FarLandsLightQueue.ChunkWork tasks) {
         wakeConsumer(); // 方案 D：入队即唤醒后台调度，不依赖主线程下一 tick
         if (tasks.isTicketAdded) {
             return;
@@ -469,8 +469,8 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
         }
     }
 
-    private void addTicketFor(FarLandsLightQueue.ChunkTasks tasks) {
-        long key = tasks.chunkCoordinate;
+    private void addTicketFor(FarLandsLightQueue.ChunkWork tasks) {
+        long key = tasks.chunkKey;
         if (queue.addWorkRef(key) == 1) {
             ServerLevel level = (ServerLevel) chunkSource.getLevel();
             level.getChunkSource().addRegionTicket(
