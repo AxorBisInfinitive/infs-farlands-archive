@@ -32,25 +32,29 @@ import org.spongepowered.asm.mixin.Overwrite;
  * getMinSection/getMaxSection 运行时值一致——LevelHeightAccessorMixin 固定）。
  *
  * getOrLoad 是 SectionStorage 的 protected 继承方法——@Shadow 不解析继承方法
- * （note.md #11 教训）→ 反射（低频：村民查 POI 每 tick 几次 × 每 chunk 24+9 section）。
+ * （note.md #11 教训）→ 反射。**不能用 getOrLoad**：它对无条目 section（极端 Y
+ * 未预填充）readColumn 读磁盘后仍无 → 抛 IllegalStateException（vanilla 假设
+ * 维度范围内必有条目）。改用 **get**（storage 直查，无条目返回 null 不抛）：
+ * 正常 Y 等价（readColumn 预填充维度范围 empty）；极端 Y 覆盖内存 POI（刚 add
+ * 的必在 storage）。
  */
 @Mixin(PoiManager.class)
 public class PoiManagerMixin {
 
-    private static final Method M_GET_OR_LOAD;
+    private static final Method M_GET;
     static {
         try {
-            M_GET_OR_LOAD = SectionStorage.class.getDeclaredMethod("getOrLoad", long.class);
-            M_GET_OR_LOAD.setAccessible(true);
+            M_GET = SectionStorage.class.getDeclaredMethod("get", long.class);
+            M_GET.setAccessible(true);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
     }
 
     @SuppressWarnings({ "unchecked", "null" })
-    private static Optional<PoiSection> reflectGetOrLoad(PoiManager self, long sectionKey) {
+    private static Optional<PoiSection> reflectGet(PoiManager self, long sectionKey) {
         try {
-            return (Optional<PoiSection>) M_GET_OR_LOAD.invoke(self, sectionKey);
+            return (Optional<PoiSection>) M_GET.invoke(self, sectionKey);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
@@ -66,7 +70,8 @@ public class PoiManagerMixin {
         return ChunkPos.rangeClosed(new ChunkPos(pos), i).flatMap(posChunk ->
                 IntStream.concat(IntStream.range(-4, 20), IntStream.range(posMin, posMax))
                         .distinct()
-                        .mapToObj(sy -> reflectGetOrLoad((PoiManager) (Object) this, SectionPos.of(posChunk, sy).asLong()))
+                        .mapToObj(sy -> reflectGet((PoiManager) (Object) this, SectionPos.of(posChunk, sy).asLong()))
+                        .filter(java.util.Objects::nonNull)
                         .filter(Optional::isPresent)
                         .flatMap(o -> o.get().getRecords(typePredicate, status)))
                 .filter(p_217971_ -> {
