@@ -629,7 +629,11 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
         int cx = pos.x, cz = pos.z;
         ChunkSkyLightSources sources = java.util.Objects.requireNonNullElse(
                 getChunkSources(cx, cz), emptyChunkSources);
-        int highestLowest = sources.getHighestLowestSourceY() - 1;
+        // 无光源（getHighestLowestSourceY 返回 MIN_VALUE，如未 fillFrom 的 LevelChunk）
+        // → 无区顶 15——否则 MIN_VALUE-1 溢出成 int max → 遍历垃圾 section 建层 fill 15。
+        int highestLowest = sources.getHighestLowestSourceY();
+        if (highestLowest == Integer.MIN_VALUE) return;
+        highestLowest -= 1;
         int startSY = (highestLowest >> 4) + 1;
 
         int subRegion = startSY >> 4;
@@ -693,7 +697,9 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
                 for (int rx = 0; rx < 16; rx++) {
                     for (int rz = 0; rz < 16; rz++) {
                         int lowest0 = s0.getLowestSourceY(rx, rz);
-                        if (lowest0 > maxY) continue;
+                        // 无光源列（MIN_VALUE，如未 fillFrom 的 LevelChunk）→ 不播种——
+                        // 否则 for 循环 max(baseY, MIN_VALUE)=baseY 填整个 section 15。
+                        if (lowest0 == Integer.MIN_VALUE || lowest0 > maxY) continue;
 
                         int lowestN = rz == 0 ? sN.getLowestSourceY(rx, 15) : s0.getLowestSourceY(rx, rz - 1);
                         int lowestS = rz == 15 ? sS.getLowestSourceY(rx, 0) : s0.getLowestSourceY(rx, rz + 1);
