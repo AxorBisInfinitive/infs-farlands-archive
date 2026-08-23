@@ -348,7 +348,13 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
                         : getState(mutablePos.set(src.x, src.y, src.z));
             }
 
-            if (shapeOccludes(packedPos, blockstate, nPos, bs1, dir)) continue;
+            // 形状检查跳过（方向 A）：仅当两方块都 isEmptyShape（getOcclusionShape 都返回
+            // empty，faceShapeOccludes=false）才跳过。注意不能只跳过来源空形状——目标
+            // 的真实面（台阶/条件方块 getFaceOcclusionShape 非空）会让 faceShapeOccludes
+            // 返回 true（遮挡），来源空形状跳过会错误放行（光穿过台阶）。
+            if (!(isEmptyShape(blockstate) && isEmptyShape(bs1))) {
+                if (shapeOccludes(packedPos, blockstate, nPos, bs1, dir)) continue;
+            }
 
             if (ndl == null) {
                 ndl = storage.getOrCreate(nSec);

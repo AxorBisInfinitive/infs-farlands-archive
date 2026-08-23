@@ -292,7 +292,10 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
                         ? Blocks.AIR.defaultBlockState()
                         : getState(mutablePos.set(src.x, src.y, src.z));
             }
-            if (shapeOccludes(packedPos, blockstate, nPos, bs1, dir)) continue;
+            // 形状检查跳过（方向 A）：仅当两方块都 isEmptyShape 才跳过（见 Sky 引擎注释）。
+            if (!(isEmptyShape(blockstate) && isEmptyShape(bs1))) {
+                if (shapeOccludes(packedPos, blockstate, nPos, bs1, dir)) continue;
+            }
 
             if (ndl == null) {
                 ndl = storage.getOrCreate(nSec);
