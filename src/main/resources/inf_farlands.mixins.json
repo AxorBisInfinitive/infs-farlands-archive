@@ -41,6 +41,7 @@
     "axisYOverflowFix.DimensionTypeMixin",
     "axisYOverflowFix.EntityMixin",
     "axisYOverflowFix.HeightmapMixin",
+    "axisYOverflowFix.PoiManagerMixin",
     "axisYOverflowFix.ServerGamePacketListenerImplMixin",
     "axisYOverflowFix.TheEndGatewayBlockEntityMixin",
 
