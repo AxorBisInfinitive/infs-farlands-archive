@@ -51,7 +51,7 @@ public class PoiManagerMixin {
         }
     }
 
-    @SuppressWarnings({ "unchecked", "null" })
+    @SuppressWarnings({ "unchecked" })
     private static Optional<PoiSection> reflectGet(PoiManager self, long sectionKey) {
         try {
             return (Optional<PoiSection>) M_GET.invoke(self, sectionKey);

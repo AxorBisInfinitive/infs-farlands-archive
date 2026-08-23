@@ -145,6 +145,7 @@ public class ChunkSkyLightSourcesMixin {
 
     /** 复刻 vanilla findLowestSourceY，但用 allSections（绝对 section Y）逐格向下找遮挡。 */
     @Unique
+    @SuppressWarnings("null")
     private int findLowestSourceYAll(net.minecraft.world.level.chunk.ChunkAccess chunk,
             Map<Integer, LevelChunkSection> all, int highestSection, int lowestSection, int x, int z) {
         this.mutablePos1.set(x, highestSection * 16 + 16, z);

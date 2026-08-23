@@ -84,6 +84,7 @@ public final class FarLandsLightQueue {
      * 合并入队：同 chunk 已存在任务则并入。正在执行的任务已被 takeTask 移除，
      * computeIfAbsent 会新建——retry 循环不冲突（旧任务 isExecuting 时重试取到新任务）。
      */
+    @SuppressWarnings("null")
     private ChunkWork mergeWork(long key, Consumer<ChunkWork> action) {
         while (true) {
             ChunkWork tasks = workMap.computeIfAbsent(key, ChunkWork::new);

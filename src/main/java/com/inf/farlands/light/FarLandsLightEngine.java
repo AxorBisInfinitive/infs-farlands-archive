@@ -12,6 +12,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ChunkMap;
@@ -489,6 +490,7 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
         }
     }
 
+    @SuppressWarnings({"resource", "unchecked"})
     private net.minecraft.util.thread.BlockableEventLoop<Runnable> mainExecutor() {
         ServerLevel level = (ServerLevel) chunkSource.getLevel();
         try {
