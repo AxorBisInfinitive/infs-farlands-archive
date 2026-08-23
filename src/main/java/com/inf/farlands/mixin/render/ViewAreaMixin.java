@@ -23,6 +23,7 @@ import net.minecraft.world.level.lighting.LevelLightEngine;
 
 import com.inf.farlands.Config;
 import com.inf.farlands.WindowedChunk;
+import com.inf.farlands.WorldBounds;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
@@ -74,19 +75,22 @@ public abstract class ViewAreaMixin {
         long baseZ = (long) iz - 8 - spanZ / 2;
 
         for (int kx = 0; kx < this.sectionGridSizeX; kx++) {
-            long originX = baseX + Math.floorMod((long) kx * 16 - baseX, spanX);
+            // clamp 到可玩范围（WorldBounds）：origin 超界（缓冲带/虚空，无方块数据）折叠到边界，
+            // 防止 setOrigin 的 AABB(x, x+16) 与 relativeOrigins(origin±16) 的 int 溢出
+            // （origin ≥ 2147483632 时 +16 溢出为负 → 遮挡图射线距离 4.3e9 → 亿级步进冻结）
+            int originX = WorldBounds.clampBlockCoord(baseX + Math.floorMod((long) kx * 16 - baseX, spanX));
 
             for (int kz = 0; kz < this.sectionGridSizeZ; kz++) {
-                long originZ = baseZ + Math.floorMod((long) kz * 16 - baseZ, spanZ);
+                int originZ = WorldBounds.clampBlockCoord(baseZ + Math.floorMod((long) kz * 16 - baseZ, spanZ));
 
                 for (int ky = 0; ky < this.sectionGridSizeY; ky++) {
-                    long originY = baseY + Math.floorMod((long) ky * 16 - baseY, spanY);
+                    int originY = WorldBounds.clampBlockCoord(baseY + Math.floorMod((long) ky * 16 - baseY, spanY));
 
                     SectionRenderDispatcher.RenderSection section = this.sections[gridIndex(kx, ky, kz)];
                     BlockPos origin = section.getOrigin();
-                    if ((int) originX != origin.getX() || (int) originY != origin.getY()
-                            || (int) originZ != origin.getZ()) {
-                        section.setOrigin((int) originX, (int) originY, (int) originZ);
+                    if (originX != origin.getX() || originY != origin.getY()
+                            || originZ != origin.getZ()) {
+                        section.setOrigin(originX, originY, originZ);
                     }
                 }
             }
