@@ -273,16 +273,20 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
         for (Direction dir : PROPAGATION_DIRECTIONS) {
             if (!LightEngine.QueueEntry.shouldPropagateInDirection(queueEntry, dir)) continue;
 
-            long nPos = BlockPos.offset(packedPos, dir);
-            IntBlockPos nbp = IntBlockPos.getBlockPos(nPos);
-            long nSec = HashUtil.hashSection((long) (nbp.x >> 4), (long) (nbp.y >> 4), (long) (nbp.z >> 4));
+            // C2：内联 BlockPos.offset——复用 src（省 offset 内部反查 + 反查 nPos 两次 CHM.get）
+            int nbpX = src.x + dir.getStepX();
+            int nbpY = src.y + dir.getStepY();
+            int nbpZ = src.z + dir.getStepZ();
+            long nPos = HashUtil.hashPos((long) nbpX, (long) nbpY, (long) nbpZ);
+            HashUtil.putBlock(nPos, new IntBlockPos(nbpX, nbpY, nbpZ));
+            long nSec = HashUtil.hashSection((long) (nbpX >> 4), (long) (nbpY >> 4), (long) (nbpZ >> 4));
             DataLayer ndl = storage.get(nSec); // 按需建层：先 get，需要写时才 getOrCreate（消除传播白建空层积累）
-            int nVal = ndl == null ? 0 : ndl.get(nbp.x & 15, nbp.y & 15, nbp.z & 15);
+            int nVal = ndl == null ? 0 : ndl.get(nbpX & 15, nbpY & 15, nbpZ & 15);
 
             int reduced = lightLevel - 1;
             if (reduced <= nVal) continue;
 
-            mutablePos.set(nbp.x, nbp.y, nbp.z);
+            mutablePos.set(nbpX, nbpY, nbpZ);
             BlockState bs1 = getState(mutablePos);
             int afterOpacity = lightLevel - getOpacity(bs1, mutablePos);
             if (afterOpacity <= nVal) continue;
@@ -300,7 +304,7 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
             if (ndl == null) {
                 ndl = storage.getOrCreate(nSec);
             }
-            ndl.set(nbp.x & 15, nbp.y & 15, nbp.z & 15, afterOpacity);
+            ndl.set(nbpX & 15, nbpY & 15, nbpZ & 15, afterOpacity);
             markAffected(nPos);
             if (afterOpacity > 1) {
                 enqueueIncrease(nPos, LightEngine.QueueEntry.increaseSkipOneDirection(
@@ -313,25 +317,30 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
 
     private void propagateDecrease(long packedPos, long lightLevel) {
         int fromLevel = LightEngine.QueueEntry.getFromLevel(lightLevel);
+        IntBlockPos src = IntBlockPos.getBlockPos(packedPos);
 
         for (Direction dir : PROPAGATION_DIRECTIONS) {
             if (!LightEngine.QueueEntry.shouldPropagateInDirection(lightLevel, dir)) continue;
 
-            long nPos = BlockPos.offset(packedPos, dir);
-            IntBlockPos nbp = IntBlockPos.getBlockPos(nPos);
-            long nSec = HashUtil.hashSection((long) (nbp.x >> 4), (long) (nbp.y >> 4), (long) (nbp.z >> 4));
+            // C2：内联 BlockPos.offset——复用 src（省 offset 内部反查 + 反查 nPos 两次 CHM.get）
+            int nbpX = src.x + dir.getStepX();
+            int nbpY = src.y + dir.getStepY();
+            int nbpZ = src.z + dir.getStepZ();
+            long nPos = HashUtil.hashPos((long) nbpX, (long) nbpY, (long) nbpZ);
+            HashUtil.putBlock(nPos, new IntBlockPos(nbpX, nbpY, nbpZ));
+            long nSec = HashUtil.hashSection((long) (nbpX >> 4), (long) (nbpY >> 4), (long) (nbpZ >> 4));
             if (!storage.containsKey(nSec)) continue;
 
             DataLayer ndl = storage.get(nSec);
             if (ndl == null) continue;
-            int nVal = ndl.get(nbp.x & 15, nbp.y & 15, nbp.z & 15);
+            int nVal = ndl.get(nbpX & 15, nbpY & 15, nbpZ & 15);
             if (nVal == 0) continue;
 
             if (nVal <= fromLevel - 1) {
-                mutablePos.set(nbp.x, nbp.y, nbp.z);
+                mutablePos.set(nbpX, nbpY, nbpZ);
                 BlockState state = getState(mutablePos);
                 int emission = getEmission(nPos, state);
-                ndl.set(nbp.x & 15, nbp.y & 15, nbp.z & 15, 0);
+                ndl.set(nbpX & 15, nbpY & 15, nbpZ & 15, 0);
                 markAffected(nPos);
                 if (emission < nVal) {
                     enqueueDecrease(nPos,
