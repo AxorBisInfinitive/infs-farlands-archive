@@ -120,6 +120,7 @@
     "worldOverflowFix.PistonBaseBlockMixin",
     "worldOverflowFix.PlacedFeatureMixin",
     "worldOverflowFix.RenderChunkRegionMixin",
+    "worldOverflowFix.RenderSectionSetOriginMixin",
     "worldOverflowFix.StructureBlockEntityMixin",
     "worldOverflowFix.VineBlockMixin",
     "worldOverflowFix.VoxelShapeMixin",
