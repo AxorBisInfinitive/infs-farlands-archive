@@ -123,6 +123,7 @@
     "worldOverflowFix.PlacedFeatureMixin",
     "worldOverflowFix.RenderChunkRegionMixin",
     "worldOverflowFix.RenderSectionSetOriginMixin",
+    "worldOverflowFix.ScatteredFeaturePieceMixin",
     "worldOverflowFix.StructureBlockEntityMixin",
     "worldOverflowFix.VineBlockMixin",
     "worldOverflowFix.VoxelShapeMixin",
