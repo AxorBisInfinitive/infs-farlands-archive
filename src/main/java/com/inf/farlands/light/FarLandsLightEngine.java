@@ -11,6 +11,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ChunkMap;
@@ -355,29 +356,61 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
 
     // ==================== 方案 1：调度 / 池 / ticket ====================
 
-    /** 每 tick 限量消费 dirtyPos 并提交后台线程池（防生成风暴堆积）。 */
+    /**
+     * 方案 D：后台调度激活标志——保证同时只有一个 drainLight 调度循环。
+     * 入队即唤醒（onEnqueued），任务完成不依赖主线程下一 tick（退出/保存等
+     * 主线程忙循环场景下在途任务仍会完成，lightChunk future 落地，genRef 归零，
+     * scheduleUnload 递归自愈）。
+     */
+    private final AtomicBoolean consumerActive = new AtomicBoolean();
+
+    /** 唤醒后台调度循环（CAS 单例；已在跑则跳过）。 */
+    private void wakeConsumer() {
+        if (consumerActive.compareAndSet(false, true)) {
+            lightPool.submit(this::drainLight);
+        }
+    }
+
+    /**
+     * 后台调度循环（池线程，单例）。poll dirtyPos → takeTask → tryLock →
+     * submit executeTask（执行仍在池线程，并行传播不退化）。循环到队列空；
+     * 退出时 finally 重检 hasWork 再唤醒，闭合"退出瞬间入队"竞态。
+     * 锁冲突 requeue 回 FIFO 队尾（自然延迟）+ yield 防自旋。
+     */
+    private void drainLight() {
+        try {
+            while (true) {
+                long key = queue.nextDirty();
+                if (key == Long.MIN_VALUE) {
+                    break;
+                }
+                FarLandsLightQueue.ChunkTasks tasks = queue.takeTask(key);
+                if (tasks == null) {
+                    continue; // 已被并发取走（takeTask 原子 remove），空转一次
+                }
+                int cx = tasks.chunkX();
+                int cz = tasks.chunkZ();
+                if (!taskLock.tryLock(cx, cz)) {
+                    queue.requeue(tasks); // 相邻任务占用，重排队尾下轮重试
+                    Thread.yield();
+                    continue;
+                }
+                lightPool.submit(() -> executeTask(tasks, cx, cz));
+            }
+        } finally {
+            consumerActive.set(false);
+            if (queue.hasWork() && consumerActive.compareAndSet(false, true)) {
+                lightPool.submit(this::drainLight);
+            }
+        }
+    }
+
+    /** 每 tick 调度入口：唤醒后台调度（限量 maxLightTasksPerTick 由后台消费替代）。 */
     private void scheduleTasks() {
         if (queue == null) {
             return;
         }
-        int budget = Config.maxLightTasksPerTick;
-        for (int n = 0; n < budget; n++) {
-            long key = queue.nextDirty();
-            if (key == Long.MIN_VALUE) {
-                break;
-            }
-            FarLandsLightQueue.ChunkTasks tasks = queue.takeTask(key);
-            if (tasks == null) {
-                continue;
-            }
-            int cx = tasks.chunkX();
-            int cz = tasks.chunkZ();
-            if (!taskLock.tryLock(cx, cz)) {
-                queue.requeue(tasks); // 相邻任务占用，下轮重试
-                continue;
-            }
-            lightPool.submit(() -> executeTask(tasks, cx, cz));
-        }
+        wakeConsumer();
     }
 
     private void executeTask(FarLandsLightQueue.ChunkTasks tasks, int cx, int cz) {
@@ -424,6 +457,7 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
 
     /** 入队后加 light ticket（必须主线程；非主线程调用点如生成线程先回主线程）。 */
     private void onEnqueued(FarLandsLightQueue.ChunkTasks tasks) {
+        wakeConsumer(); // 方案 D：入队即唤醒后台调度，不依赖主线程下一 tick
         if (tasks.isTicketAdded) {
             return;
         }
