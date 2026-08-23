@@ -1,12 +1,22 @@
 package com.inf.farlands.light;
 
+import com.inf.farlands.Config;
+import com.inf.farlands.InfFarlands;
 import com.inf.farlands.IntSectionPos;
 import com.inf.farlands.WindowedChunk;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import java.lang.reflect.Field;
+import java.util.ArrayDeque;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
+import net.minecraft.server.level.ChunkMap;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ThreadedLevelLightEngine;
+import net.minecraft.util.Unit;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -25,13 +35,30 @@ import net.minecraft.world.level.lighting.LayerLightEventListener;
  * engines created by {@code super()} are unused — all public methods are
  * overridden to delegate to our {@link FarLandsSkyLightEngine} and
  * {@link FarLandsBlockLightEngine}.
+ *
+ * <p>方案 1（服务端并行）：服务端构造（ChunkMap 版）启用 per-chunk 任务队列 +
+ * 后台传播线程池 + per-chunk 锁（半径 2）+ light ticket（任务期间 chunk 不卸载）。
+ * 主线程/生成线程只入队；客户端构造保持同步直调（渲染线程每帧 runLightUpdates）。
+ * 双路径通过 {@code serverSide} 区分，客户端不受影响（#31 双端隔离）。
  */
-@SuppressWarnings({ "null"})
+@SuppressWarnings({ "null" })
 public class FarLandsLightEngine extends ThreadedLevelLightEngine {
 
     final FarLandsSkyLightEngine skyEngine;
     final FarLandsBlockLightEngine blockEngine;
     final LightChunkGetter chunkSource;
+
+    // ---- 方案 1：服务端并行（客户端为 null）----
+
+    private final boolean serverSide;
+    private final FarLandsLightQueue queue;
+    private final LightTaskLock taskLock;
+    private final ExecutorService lightPool;
+    private final ArrayDeque<FarLandsSkyLightEngine> skyPool = new ArrayDeque<>();
+    private final ArrayDeque<FarLandsBlockLightEngine> blockPool = new ArrayDeque<>();
+    private final FarLandsDataLayerStorage sharedSkyStorage;
+    private final FarLandsDataLayerStorage sharedBlockStorage;
+    private final ConcurrentHashMap<Long, Integer> sharedSkyTopSections;
 
     /** Server-side constructor called via {@code ChunkMap}. */
     public FarLandsLightEngine(
@@ -43,8 +70,20 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
                 net.minecraft.server.level.ChunkTaskPriorityQueueSorter.Message<Runnable>> sorterMailbox) {
         super(chunkSource, chunkMap, skyLight, taskMailbox, sorterMailbox);
         this.chunkSource = chunkSource;
-        this.skyEngine = skyLight ? new FarLandsSkyLightEngine(chunkSource) : null;
-        this.blockEngine = new FarLandsBlockLightEngine(chunkSource);
+        this.serverSide = true;
+        this.sharedBlockStorage = new FarLandsDataLayerStorage();
+        this.sharedSkyStorage = new FarLandsDataLayerStorage();
+        this.sharedSkyTopSections = new ConcurrentHashMap<>();
+        this.blockEngine = new FarLandsBlockLightEngine(chunkSource, sharedBlockStorage);
+        this.skyEngine = skyLight ? new FarLandsSkyLightEngine(chunkSource, sharedSkyStorage, sharedSkyTopSections) : null;
+        this.queue = new FarLandsLightQueue();
+        this.taskLock = new LightTaskLock();
+        int parallelism = Math.max(1, Config.parallelLightThreads);
+        this.lightPool = Executors.newFixedThreadPool(parallelism, r -> {
+            Thread t = new Thread(r, "farlands-light");
+            t.setDaemon(true);
+            return t;
+        });
     }
 
     /** Client-side constructor called via {@code ClientChunkCache}. */
@@ -54,27 +93,75 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
                         net.minecraft.Util.backgroundExecutor(), "farlands-light"),
                 null);
         this.chunkSource = chunkSource;
-        this.skyEngine = hasSkyLight ? new FarLandsSkyLightEngine(chunkSource) : null;
+        this.serverSide = false;
         this.blockEngine = new FarLandsBlockLightEngine(chunkSource);
+        this.skyEngine = hasSkyLight ? new FarLandsSkyLightEngine(chunkSource) : null;
+        this.queue = null;
+        this.taskLock = null;
+        this.lightPool = null;
+        this.sharedSkyStorage = null;
+        this.sharedBlockStorage = null;
+        this.sharedSkyTopSections = null;
     }
 
     @Override
     public void close() {
-        // no-op — vanilla engines created by super() are unused
+        if (lightPool != null) {
+            lightPool.shutdown();
+        }
     }
 
     @Override
     protected void updateChunkStatus(ChunkPos pos) {
-        // 服务端 chunk 卸载（ChunkMap L552，唯一调用点）：清理该 chunk 全部光照层。
-        // 同步直调（不走 vanilla addTask——任务会入 lightTasks 无人消费，24cca1b4 启动挂起教训）；
-        // 卸载在 thenRunAsync 异步线程，storage 为 ConcurrentHashMap 线程安全。
+        // 服务端/客户端一致：同步清理该 chunk 光照层（CHM 线程安全；与传播并发为
+        // 弱一致瞬态，重载/下次任务修正）。卸载不排队——chunk 即将卸载，ticket 无意义。
         blockEngine.removeChunk(pos);
         if (skyEngine != null) skyEngine.removeChunk(pos);
     }
 
     @Override
     public CompletableFuture<ChunkAccess> lightChunk(ChunkAccess chunk, boolean isLighted) {
-        if (chunk != null && !isLighted) propagateLightSources(chunk.getPos());
+        if (serverSide) {
+            ChunkPos pos = chunk.getPos();
+            if (isLighted) {
+                chunk.setLightCorrect(true);
+                return CompletableFuture.completedFuture(chunk);
+            }
+            CompletableFuture<ChunkAccess> result = new CompletableFuture<>();
+            FarLandsLightQueue.ChunkTasks tasks = queue.queueChunkLighting(pos, () -> {
+                // 播种（后台传播线程）
+                FarLandsSkyLightEngine sky = getSkyForTask();
+                FarLandsBlockLightEngine blk = getBlockForTask();
+                try {
+                    blk.propagateLightSources(pos);
+                    if (skyEngine != null) {
+                        sky.propagateLightSources(pos);
+                    }
+                    // 播种只 enqueue 光源，必须 propagate 才扩散（原同步模型靠每 tick
+                    // runLightUpdates 处理队列；任务模型里播种任务结束后无人处理）。
+                    blk.runPropagation();
+                    if (skyEngine != null) {
+                        sky.runPropagation();
+                    }
+                } finally {
+                    releaseSky(sky);
+                    releaseBlock(blk);
+                }
+                chunk.setLightCorrect(true);
+            });
+            tasks.onComplete.whenComplete((v, t) -> {
+                if (t != null) {
+                    result.completeExceptionally(t);
+                } else if (!result.isDone()) {
+                    result.complete(chunk);
+                }
+            });
+            onEnqueued(tasks);
+            return result;
+        }
+        if (chunk != null && !isLighted) {
+            propagateLightSources(chunk.getPos());
+        }
         chunk.setLightCorrect(true);
         return CompletableFuture.completedFuture(chunk);
     }
@@ -83,28 +170,43 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
 
     @Override
     public void checkBlock(BlockPos pos) {
+        if (serverSide) {
+            onEnqueued(queue.queueBlockChange(pos));
+            return;
+        }
         blockEngine.checkBlock(pos);
         if (skyEngine != null) skyEngine.checkBlock(pos);
     }
 
     @Override
+    public void updateSectionStatus(SectionPos pos, boolean isEmpty) {
+        if (serverSide) {
+            onEnqueued(queue.queueSectionChange(pos, isEmpty));
+            return;
+        }
+        blockEngine.updateSectionStatus(pos, isEmpty);
+        if (skyEngine != null) skyEngine.updateSectionStatus(pos, isEmpty);
+    }
+
+    @Override
     public boolean hasLightWork() {
+        if (serverSide) {
+            return queue.hasWork();
+        }
         return (skyEngine != null && skyEngine.hasLightWork())
                 || blockEngine.hasLightWork();
     }
 
     @Override
     public int runLightUpdates() {
+        if (serverSide) {
+            scheduleTasks();
+            return 0;
+        }
         int i = 0;
         i += blockEngine.runLightUpdates();
         if (skyEngine != null) i += skyEngine.runLightUpdates();
         return i;
-    }
-
-    @Override
-    public void updateSectionStatus(SectionPos pos, boolean isEmpty) {
-        blockEngine.updateSectionStatus(pos, isEmpty);
-        if (skyEngine != null) skyEngine.updateSectionStatus(pos, isEmpty);
     }
 
     @Override
@@ -209,10 +311,12 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
             SectionPos sp = SectionPos.of(pos, sy);
             if (skyEngine != null) {
                 DataLayer sl = skyEngine.getDataLayer(sp.asLong());
-                if (sl != null && !sl.isEmpty()) sky.put(sy, sl.copy().getData());
+                // 层存在就发（含全 0 遮挡层）——只发非空层会让客户端无层，
+                // sky.getLightValue 无层返回 15 → 深地下（遮挡 0）全亮。
+                if (sl != null) sky.put(sy, sl.copy().getData());
             }
             DataLayer bl = blockEngine.getDataLayer(sp.asLong());
-            if (bl != null && !bl.isEmpty()) block.put(sy, bl.copy().getData());
+            if (bl != null) block.put(sy, bl.copy().getData());
         }
         return new FarLandsLightPacketData(sky, block);
     }
@@ -221,7 +325,12 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
 
     private boolean runningLightUpdates;
 
+    @Override
     public void tryScheduleUpdate() {
+        if (serverSide) {
+            scheduleTasks();
+            return;
+        }
         if (!runningLightUpdates && hasLightWork()) {
             runningLightUpdates = true;
             try {
@@ -232,7 +341,156 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
         }
     }
 
+    @Override
     public CompletableFuture<?> waitForPendingTasks(int x, int z) {
+        if (serverSide) {
+            return queue.getChunkSyncFuture(x, z);
+        }
         return CompletableFuture.completedFuture(null);
+    }
+
+    // ==================== 方案 1：调度 / 池 / ticket ====================
+
+    /** 每 tick 限量消费 dirtyPos 并提交后台线程池（防生成风暴堆积）。 */
+    private void scheduleTasks() {
+        if (queue == null) {
+            return;
+        }
+        int budget = Config.maxLightTasksPerTick;
+        for (int n = 0; n < budget; n++) {
+            long key = queue.nextDirty();
+            if (key == Long.MIN_VALUE) {
+                break;
+            }
+            FarLandsLightQueue.ChunkTasks tasks = queue.takeTask(key);
+            if (tasks == null) {
+                continue;
+            }
+            int cx = tasks.chunkX();
+            int cz = tasks.chunkZ();
+            if (!taskLock.tryLock(cx, cz)) {
+                queue.requeue(tasks); // 相邻任务占用，下轮重试
+                continue;
+            }
+            lightPool.submit(() -> executeTask(tasks, cx, cz));
+        }
+    }
+
+    private void executeTask(FarLandsLightQueue.ChunkTasks tasks, int cx, int cz) {
+        try {
+            if (tasks.isUnload) {
+                blockEngine.removeChunk(new ChunkPos(cx, cz));
+                if (skyEngine != null) skyEngine.removeChunk(new ChunkPos(cx, cz));
+            } else {
+                FarLandsSkyLightEngine sky = getSkyForTask();
+                FarLandsBlockLightEngine blk = getBlockForTask();
+                try {
+                    if (tasks.lightTasks != null) {
+                        for (Runnable r : tasks.lightTasks) {
+                            r.run();
+                        }
+                    }
+                    if (!tasks.changedPositions.isEmpty() || tasks.changedSectionSet != null) {
+                        blk.processBlocksChanged(cx, cz, tasks.changedPositions, tasks.changedSectionSet);
+                        if (skyEngine != null) {
+                            sky.processBlocksChanged(cx, cz, tasks.changedPositions, tasks.changedSectionSet);
+                        }
+                    }
+                } finally {
+                    releaseSky(sky);
+                    releaseBlock(blk);
+                }
+            }
+        } catch (Throwable t) {
+            InfFarlands.LOGGER.error("Light task exception chunk={},{}", cx, cz, t);
+        } finally {
+            taskLock.unlock(cx, cz);
+            tasks.onComplete.complete(null);
+            // ticket 移除必须主线程（ScalableLux：ticket 操作非线程安全）
+            mainExecutor().execute(() -> {
+                if (queue.removeWorkRef(tasks.chunkCoordinate) <= 0) {
+                    ServerLevel level = (ServerLevel) chunkSource.getLevel();
+                    level.getChunkSource().removeRegionTicket(
+                            FarLandsLightQueue.CHUNK_WORK_TICKET,
+                            new ChunkPos(cx, cz), 0, Unit.INSTANCE);
+                }
+            });
+        }
+    }
+
+    /** 入队后加 light ticket（必须主线程；非主线程调用点如生成线程先回主线程）。 */
+    private void onEnqueued(FarLandsLightQueue.ChunkTasks tasks) {
+        if (tasks.isTicketAdded) {
+            return;
+        }
+        tasks.isTicketAdded = true;
+        if (mainExecutor().isSameThread()) {
+            addTicketFor(tasks);
+        } else {
+            mainExecutor().execute(() -> addTicketFor(tasks));
+        }
+    }
+
+    private void addTicketFor(FarLandsLightQueue.ChunkTasks tasks) {
+        long key = tasks.chunkCoordinate;
+        if (queue.addWorkRef(key) == 1) {
+            ServerLevel level = (ServerLevel) chunkSource.getLevel();
+            level.getChunkSource().addRegionTicket(
+                    FarLandsLightQueue.CHUNK_WORK_TICKET,
+                    new ChunkPos(tasks.chunkX(), tasks.chunkZ()), 0, Unit.INSTANCE);
+        }
+    }
+
+    private static final Field F_MAIN_EXECUTOR;
+    static {
+        try {
+            F_MAIN_EXECUTOR = ChunkMap.class.getDeclaredField("mainThreadExecutor");
+            F_MAIN_EXECUTOR.setAccessible(true);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private net.minecraft.util.thread.BlockableEventLoop<Runnable> mainExecutor() {
+        ServerLevel level = (ServerLevel) chunkSource.getLevel();
+        try {
+            return (net.minecraft.util.thread.BlockableEventLoop<Runnable>) F_MAIN_EXECUTOR.get(level.getChunkSource().chunkMap);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    // ---- 引擎池（一任务一实例，共享 storage）----
+
+    private FarLandsSkyLightEngine getSkyForTask() {
+        synchronized (skyPool) {
+            FarLandsSkyLightEngine e = skyPool.pollFirst();
+            if (e != null) {
+                return e;
+            }
+        }
+        return new FarLandsSkyLightEngine(chunkSource, sharedSkyStorage, sharedSkyTopSections);
+    }
+
+    private void releaseSky(FarLandsSkyLightEngine e) {
+        synchronized (skyPool) {
+            skyPool.addFirst(e);
+        }
+    }
+
+    private FarLandsBlockLightEngine getBlockForTask() {
+        synchronized (blockPool) {
+            FarLandsBlockLightEngine e = blockPool.pollFirst();
+            if (e != null) {
+                return e;
+            }
+        }
+        return new FarLandsBlockLightEngine(chunkSource, sharedBlockStorage);
+    }
+
+    private void releaseBlock(FarLandsBlockLightEngine e) {
+        synchronized (blockPool) {
+            blockPool.addFirst(e);
+        }
     }
 }

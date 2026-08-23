@@ -8,6 +8,8 @@ import com.inf.farlands.WindowedChunk;
 import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.Arrays;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 import net.minecraft.core.BlockPos;
@@ -72,9 +74,15 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
     private final ChunkSkyLightSources emptyChunkSources;
 
     public FarLandsSkyLightEngine(LightChunkGetter chunkSource) {
+        this(chunkSource, new FarLandsDataLayerStorage(), new ConcurrentHashMap<>());
+    }
+
+    /** 服务端共享 storage/topSections 构造（多个引擎实例共享同一仓库，供并行任务池化复用）。 */
+    FarLandsSkyLightEngine(LightChunkGetter chunkSource, FarLandsDataLayerStorage storage,
+            ConcurrentHashMap<Long, Integer> topSections) {
         this.chunkSource = chunkSource;
-        this.storage = new FarLandsDataLayerStorage();
-        this.topSections = new ConcurrentHashMap<>();
+        this.storage = storage;
+        this.topSections = topSections;
         this.emptyChunkSources = new ChunkSkyLightSources(chunkSource.getLevel());
         Arrays.fill(lastChunkKeys, ChunkPos.INVALID_CHUNK_POS);
     }
@@ -128,7 +136,19 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
         int subRegion = sp.y >> 4;
         int topSY = subRegion * 16 + 15;
         if (sp.y == topSY && dl.isEmpty()) {
-            dl.fill(15);
+            // 区顶虚拟天穹：仅当该列最低光源 <= 区顶底（露天透光到区顶）才 fill 15。
+            // 最低光源在区顶之上（该区顶被上方遮挡）→ 不 fill——深地下实心区顶被填
+            // 15 → 客户端 getLightValue 向上搜索命中区顶 15 → 全亮（破坏出现 15 光束）。
+            ChunkSkyLightSources src = getChunkSources(sp.x, sp.z);
+            if (src == null) {
+                dl.fill(15);
+            } else {
+                int lowest = src.getLowestSourceY(sp.x & 15, sp.z & 15);
+                int topBase = topSY * 16;
+                if (lowest != Integer.MIN_VALUE && lowest <= topBase) {
+                    dl.fill(15);
+                }
+            }
         }
         updateTopSection(sp);
         return dl;
@@ -156,6 +176,40 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
         long zeroNode = HashUtil.hashSection((long) sp.x, 0, (long) sp.z);
         // 原子"只增不减"：absent → sp.y+1；present → max（原 if (cur < sp.y+1) put）
         topSections.merge(zeroNode, sp.y + 1, (a, b) -> Math.max(a.intValue(), b.intValue()));
+    }
+
+    // ==================== 服务端 per-chunk 任务入口（方案 1） ====================
+
+    /**
+     * 处理一个 chunk 的方块变化 + section 变化。任务独占本引擎实例（单线程），
+     * 队列/affectedSections 在任务内消耗。先建层（section 变化）再 checkNode
+     * （方块变化）——checkNode 依赖所在 section 已建层。
+     */
+    public void processBlocksChanged(int chunkX, int chunkZ, Set<BlockPos> positions,
+            Map<Integer, Boolean> sectionChanges) {
+        blockNodesToCheck.clear(); // 防池化复用残留（任务路径不经 blockNodesToCheck）
+        if (sectionChanges != null) {
+            for (Map.Entry<Integer, Boolean> e : sectionChanges.entrySet()) {
+                updateSectionStatus(SectionPos.of(chunkX, e.getKey(), chunkZ), e.getValue());
+            }
+        }
+        for (BlockPos pos : positions) {
+            // 必须用 asLong()（会 putBlock 注册 side-channel）——直接 hashPos 会 miss，
+            // 传播链反查位解码垃圾坐标 → 光照写错位置 → 损坏。
+            checkNode(pos.asLong());
+        }
+        runPropagation();
+    }
+
+    /**
+     * 处理传播队列 + 通知。方块变化任务与播种任务共用——propagateLightSources 只
+     * enqueue 光源，必须经本方法 propagate 才扩散（原同步模型靠每 tick runLightUpdates）。
+     */
+    public void runPropagation() {
+        propagateDecreases();
+        propagateIncreases();
+        clearChunkCache();
+        notifyLightChanges();
     }
 
     // ==================== runLightUpdates support ====================
@@ -347,13 +401,18 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
         int x = bp.x, y = bp.y, z = bp.z;
         long secKey = HashUtil.hashSection((long) (x >> 4), (long) (y >> 4), (long) (z >> 4));
 
+        // vanilla 用 storage.lightOnInSection 门：无光源列（getLowestSourceY 返回
+        // MIN_VALUE）不 updateSourcesInColumn、按清光分支处理。我们无 columnsWithSources，
+        // 用 hasSource（!= MIN_VALUE）等价判断——否则 MIN_VALUE 会被 updateSourcesInColumn
+        // 传给 addSourcesAbove 从 int 边界填 15（全亮火把样）。
         int lowestY = getLowestSourceY(x, z);
-        if (lowestY != Integer.MAX_VALUE) {
+        boolean hasSource = lowestY != Integer.MIN_VALUE;
+        if (hasSource) {
             updateSourcesInColumn(x, z, lowestY);
         }
 
         if (storage.containsKey(secKey)) {
-            if (y >= lowestY) {
+            if (hasSource && y >= lowestY) {
                 enqueueDecrease(levelPos, REMOVE_SKY_SOURCE_ENTRY);
                 enqueueIncrease(levelPos, ADD_SKY_SOURCE_ENTRY);
             } else {

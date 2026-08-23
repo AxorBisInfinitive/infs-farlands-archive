@@ -64,6 +64,17 @@ public class Config {
             "When false (default), all six faces enforce the boundary like vanilla XZ does.")
             .define("outside", false);
 
+    private static final ModConfigSpec.IntValue PARALLEL_LIGHT_THREADS = BUILDER.comment(
+            "Light propagation thread count (server-side parallel light, Scheme 1).",
+            "Multiple engines share the same storage; per-chunk radius-2 locks keep adjacent",
+            "chunk tasks from writing the same section concurrently. Client stays synchronous.",
+            "Set to 1 to serialize propagation on a single background thread (TPS offload only).")
+            .defineInRange("parallelLightThreads", 4, 1, 64);
+
+    private static final ModConfigSpec.IntValue MAX_LIGHT_TASKS_PER_TICK = BUILDER.comment(
+            "Max light tasks scheduled per tick (backpressure against generation storms).")
+            .defineInRange("maxLightTasksPerTick", 4, 1, 64);
+
     static final ModConfigSpec SPEC = BUILDER.build();
 
     public static int borderAbsoluteMax = Integer.MAX_VALUE;
@@ -75,6 +86,8 @@ public class Config {
     public static int sectionSendBytesPerTick = 131072;
     public static boolean outside = false;
     public static int maxCapIter = 512;
+    public static int parallelLightThreads = 4;
+    public static int maxLightTasksPerTick = 4;
 
     static void onLoad(final ModConfigEvent event) {
         borderAbsoluteMax = BORDER_ABSOLUTE_MAX.get();
@@ -86,5 +99,7 @@ public class Config {
         sectionSendBytesPerTick = SECTION_SEND_BYTES_PER_TICK.get();
         outside = OUTSIDE.get();
         maxCapIter = MAX_CAP_ITER.get();
+        parallelLightThreads = PARALLEL_LIGHT_THREADS.get();
+        maxLightTasksPerTick = MAX_LIGHT_TASKS_PER_TICK.get();
     }
 }

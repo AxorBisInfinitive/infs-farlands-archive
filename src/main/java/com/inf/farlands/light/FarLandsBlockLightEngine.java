@@ -7,6 +7,8 @@ import com.inf.farlands.IntSectionPos;
 import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.Arrays;
+import java.util.Map;
+import java.util.Set;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -54,8 +56,13 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
     private final LightChunk[] lastChunks = new LightChunk[2];
 
     public FarLandsBlockLightEngine(LightChunkGetter chunkSource) {
+        this(chunkSource, new FarLandsDataLayerStorage());
+    }
+
+    /** 服务端共享 storage 构造（多个引擎实例共享同一仓库，供并行任务池化复用）。 */
+    FarLandsBlockLightEngine(LightChunkGetter chunkSource, FarLandsDataLayerStorage storage) {
         this.chunkSource = chunkSource;
-        this.storage = new FarLandsDataLayerStorage();
+        this.storage = storage;
         Arrays.fill(lastChunkKeys, ChunkPos.INVALID_CHUNK_POS);
     }
 
@@ -85,6 +92,39 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
 
     public void setDataLayer(long sectionKey, DataLayer layer) {
         storage.put(sectionKey, layer);
+    }
+
+    // ==================== 服务端 per-chunk 任务入口（方案 1） ====================
+
+    /**
+     * 处理一个 chunk 的方块变化 + section 变化。任务独占本引擎实例（单线程），
+     * 队列/affectedSections 在任务内消耗。先建层（section 变化）再 checkNode。
+     */
+    public void processBlocksChanged(int chunkX, int chunkZ, Set<BlockPos> positions,
+            Map<Integer, Boolean> sectionChanges) {
+        blockNodesToCheck.clear(); // 防池化复用残留（任务路径不经 blockNodesToCheck）
+        if (sectionChanges != null) {
+            for (Map.Entry<Integer, Boolean> e : sectionChanges.entrySet()) {
+                updateSectionStatus(SectionPos.of(chunkX, e.getKey(), chunkZ), e.getValue());
+            }
+        }
+        for (BlockPos pos : positions) {
+            // 必须用 asLong()（会 putBlock 注册 side-channel）——直接 hashPos 会 miss，
+            // 传播链反查位解码垃圾坐标 → 光照写错位置 → 损坏。
+            checkNode(pos.asLong());
+        }
+        runPropagation();
+    }
+
+    /**
+     * 处理传播队列 + 通知。方块变化任务与播种任务共用——propagateLightSources 只
+     * enqueue 光源，必须经本方法 propagate 才扩散（原同步模型靠每 tick runLightUpdates）。
+     */
+    public void runPropagation() {
+        propagateDecreases();
+        propagateIncreases();
+        clearChunkCache();
+        notifyLightChanges();
     }
 
     /** 服务端 chunk 卸载清理：side-channel 反查移除该 chunk 全部光照层（storage 不再随卸载增长）。 */
