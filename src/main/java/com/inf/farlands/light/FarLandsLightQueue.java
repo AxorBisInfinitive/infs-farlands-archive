@@ -22,7 +22,7 @@ import net.minecraft.util.Unit;
 import net.minecraft.world.level.ChunkPos;
 
 /**
- * 服务端光照传播任务队列（方案 1：per-chunk 并行）。
+ * 服务端光照传播任务队列（per-chunk 并行）。
  *
  * 方块变化/section 变化/chunk 点亮按 chunk 合并为 {@link ChunkWork}，主线程只入队，
  * 后台传播线程池按 chunk 取任务执行。{@code onComplete} 供生成管线/发送前等待。

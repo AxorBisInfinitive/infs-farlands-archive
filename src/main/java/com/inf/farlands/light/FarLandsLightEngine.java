@@ -29,19 +29,18 @@ import net.minecraft.world.level.chunk.LightChunkGetter;
 import net.minecraft.world.level.lighting.LayerLightEventListener;
 
 /**
- * FarLands light engine replacing vanilla {@code LevelLightEngine} and
- * {@code ThreadedLevelLightEngine}.
+ * FarLands 光照引擎，替代 vanilla 的 {@code LevelLightEngine} 与
+ * {@code ThreadedLevelLightEngine}。
  *
- * <p>Extends {@code ThreadedLevelLightEngine} for field-type compatibility
- * with {@code ChunkMap} and {@code ServerChunkCache}. Vanilla sky/block
- * engines created by {@code super()} are unused — all public methods are
- * overridden to delegate to our {@link FarLandsSkyLightEngine} and
- * {@link FarLandsBlockLightEngine}.
+ * <p>继承 {@code ThreadedLevelLightEngine} 以与 {@code ChunkMap} 和
+ * {@code ServerChunkCache} 字段类型兼容。{@code super()} 创建的 vanilla sky/block
+ * 引擎不使用——所有 public 方法都被覆写，委托给 {@link FarLandsSkyLightEngine} 与
+ * {@link FarLandsBlockLightEngine}。
  *
- * <p>方案 1（服务端并行）：服务端构造（ChunkMap 版）启用 per-chunk 任务队列 +
+ * <p>服务端并行：服务端构造（ChunkMap 版）启用 per-chunk 任务队列 +
  * 后台传播线程池 + per-chunk 锁（半径 2）+ light ticket（任务期间 chunk 不卸载）。
  * 主线程/生成线程只入队；客户端构造保持同步直调（渲染线程每帧 runLightUpdates）。
- * 双路径通过 {@code serverSide} 区分，客户端不受影响（#31 双端隔离）。
+ * 双路径通过 {@code serverSide} 区分，客户端不受影响。
  */
 @SuppressWarnings({ "null" })
 public class FarLandsLightEngine extends ThreadedLevelLightEngine {
@@ -50,7 +49,7 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
     final FarLandsBlockLightEngine blockEngine;
     final LightChunkGetter chunkSource;
 
-    // ---- 方案 1：服务端并行（客户端为 null）----
+    // ---- 服务端并行（客户端为 null）----
 
     private final boolean serverSide;
     private final FarLandsLightQueue queue;
@@ -227,7 +226,7 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
         if (skyEngine != null) skyEngine.propagateLightSources(pos);
     }
 
-    // ==================== LevelLightEngine overrides ====================
+    // ==================== LevelLightEngine 覆写 ====================
 
     @Override
     public int getRawBrightness(BlockPos pos, int skyDarken) {
@@ -258,17 +257,17 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
         long key = pos.asLong();
         if (blockEngine.getDataLayer(key) != null) return true;
         if (skyEngine != null && skyEngine.getDataLayer(key) != null) return true;
-        // Fallback: chunk loaded = compilable (phantom block fix)
+        // 兜底：chunk 已加载 = 可编译（幽灵块修复）
         IntSectionPos sp = IntSectionPos.getSectionPos(key);
         return chunkSource.getChunkForLighting(sp.x, sp.z) != null;
     }
 
     @Override
     public void retainData(ChunkPos pos, boolean retain) {
-        // no-op — single-layer storage has no retention concept
+        // 无操作 —— 单层存储无保留概念
     }
 
-    // ==================== new public API ====================
+    // ==================== 新增公共 API ====================
 
     /** Direct access for persistence (§5 packets, ChunkSerializer). */
     public DataLayer getSkyDataLayer(SectionPos pos) {
@@ -280,7 +279,7 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
         return blockEngine.getDataLayer(pos.asLong());
     }
 
-    // ==================== initializeLight (async) ====================
+    // ==================== initializeLight（异步）====================
 
     @Override
     public CompletableFuture<ChunkAccess> initializeLight(ChunkAccess chunk, boolean lightEnabled) {
@@ -327,7 +326,7 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
         return new FarLandsLightPacketData(sky, block);
     }
 
-    // ==================== ChunkMap compatibility ====================
+    // ==================== ChunkMap 兼容 ====================
 
     private boolean runningLightUpdates;
 
@@ -355,10 +354,10 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
         return CompletableFuture.completedFuture(null);
     }
 
-    // ==================== 方案 1：调度 / 池 / ticket ====================
+    // ==================== 调度 / 池 / ticket ====================
 
     /**
-     * 方案 D：后台调度激活标志——保证同时只有一个 drainLight 调度循环。
+     * 后台调度激活标志——保证同时只有一个 drainLight 调度循环。
      * 入队即唤醒（onEnqueued），任务完成不依赖主线程下一 tick（退出/保存等
      * 主线程忙循环场景下在途任务仍会完成，lightChunk future 落地，genRef 归零，
      * scheduleUnload 递归自愈）。
@@ -458,7 +457,7 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
 
     /** 入队后加 light ticket（必须主线程；非主线程调用点如生成线程先回主线程）。 */
     private void onEnqueued(FarLandsLightQueue.ChunkWork tasks) {
-        wakeConsumer(); // 方案 D：入队即唤醒后台调度，不依赖主线程下一 tick
+        wakeConsumer(); // 入队即唤醒后台调度，不依赖主线程下一 tick
         if (tasks.isTicketAdded) {
             return;
         }

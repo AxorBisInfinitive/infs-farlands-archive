@@ -1,7 +1,7 @@
 package com.inf.farlands.mixin.axisY;
 
+import com.inf.farlands.Config;
 import com.inf.farlands.WindowSendState;
-import com.inf.farlands.WindowedChunk;
 
 import it.unimi.dsi.fastutil.longs.Long2ByteMap;
 import it.unimi.dsi.fastutil.longs.Long2LongMap;
@@ -94,7 +94,7 @@ public abstract class ChunkMapMixin {
     @Shadow
     protected abstract List<ServerPlayer> getPlayers(ChunkPos chunkPos, boolean onlyPlayersWithChunkTracked);
 
-    // ---- G1：退出卡"保存世界中"修复（反射读 MinecraftServer.isSaving，无 public getter）----
+    // ---- 退出卡"保存世界中"修复（反射读 MinecraftServer.isSaving，无 public getter）----
 
     private static final Field F_IS_SAVING;
     static {
@@ -106,7 +106,7 @@ public abstract class ChunkMapMixin {
         }
     }
 
-    /** 保存关闭中（stopServer 置 isSaving=true）——G1 在该模式下强制卸载保存，不无限等待生成完成。 */
+    /** 保存关闭中（stopServer 置 isSaving=true）——该模式下强制卸载保存，不无限等待生成完成。 */
     @Unique
     private static boolean isSavingMode(ServerLevel level) {
         try {
@@ -117,7 +117,7 @@ public abstract class ChunkMapMixin {
     }
 
     /**
-     * G1：scheduleUnload 原版在 genRef 归零前无限递归重投 unloadQueue——genRef 归零依赖
+     * scheduleUnload 原版在 genRef 归零前无限递归重投 unloadQueue——genRef 归零依赖
      * light/worldgen 完成链，退出时该链断（light 异步化后 worldgen 不再驱动挂起任务）→
      * 主线程 100% CPU 卡"保存世界中"。isSaving（退出）模式下 genRef!=0 直接强制保存，
      * 不递归；正常游戏 isSaving=false 行为不变。
@@ -182,7 +182,7 @@ public abstract class ChunkMapMixin {
 
         map.forEach((serverplayer, list) -> {
             int centerY = Mth.floorDiv(serverplayer.getBlockY(), 16);
-            WindowSendState.setWindowMinY(centerY - WindowedChunk.WINDOW_HALF_BELOW);
+            WindowSendState.setWindowMinY(centerY - Config.verticalSimulationDistance);
             try {
                 serverplayer.connection.send(ClientboundChunksBiomesPacket.forChunks(list));
             } finally {

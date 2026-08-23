@@ -30,16 +30,15 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * Sky-light engine with sub-region model. No Y-range assumptions.
+ * 天空光引擎，子区域模型。无 Y 范围假设。
  *
- * <p>Propagation algorithm ported from vanilla {@code SkyLightEngine} with
- * three mechanical renames: {@code storingLightForSection} → {@code
- * storage.containsKey}, {@code getStoredLevel} → direct {@code DataLayer.get},
- * {@code setStoredLevel} → direct {@code DataLayer.set}.
+ * <p>传播算法移植自 vanilla {@code SkyLightEngine}，三处机械改名：
+ * {@code storingLightForSection} → {@code storage.containsKey}，
+ * {@code getStoredLevel} → 直接 {@code DataLayer.get}，
+ * {@code setStoredLevel} → 直接 {@code DataLayer.set}。
  *
- * <p>Sky light is partitioned into 256-block sub-regions (16 sections each).
- * The top section of each active sub-region is seeded with
- * {@code DataLayer(15)}. Propagation stops at sub-region boundaries.
+ * <p>天空光按 256 格子区域划分（每区 16 个 section）。每个活跃子区域的顶部
+ * section 以 {@code DataLayer(15)} 播种。传播在子区域边界停止。
  */
 @SuppressWarnings({ "null" })
 public class FarLandsSkyLightEngine implements LayerLightEventListener {
@@ -71,7 +70,7 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
     private final long[] lastChunkKeys = new long[2];
     private final LightChunk[] lastChunks = new LightChunk[2];
 
-    // ---- 传播批次局部缓存（方向 D）：引用共享（传播 set DataLayer 数组 = 改 CHM），
+    // ---- 传播批次局部缓存：引用共享（传播 set DataLayer 数组 = 改 CHM），
     // 纯读加速（省 CHM.get 的 Long 装箱 + volatile）。任务内单线程，批次入口 clear。----
     private final Long2ObjectOpenHashMap<DataLayer> taskLocal = new Long2ObjectOpenHashMap<>();
 
@@ -114,7 +113,7 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
         Arrays.fill(lastChunkKeys, ChunkPos.INVALID_CHUNK_POS);
     }
 
-    // ==================== public API ====================
+    // ==================== 公共 API ====================
 
     public int getLightValue(long packedPos) {
         IntBlockPos bp = IntBlockPos.getBlockPos(packedPos);
@@ -134,7 +133,7 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
             return 15;
         }
 
-        // Search upward within sub-region
+        // 在子区域内向上搜索
         int subRegion = sy >> 4;
         int topSY = subRegion * 16 + 15;
         for (int s = sy + 1; s <= topSY; s++) {
@@ -142,7 +141,7 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
             if (dl != null) return dl.get(rx, 0, rz); // 读层底部行（对齐 vanilla flatIndex y=0——遮挡列读 0 防幽灵亮）
         }
 
-        // Above all data or inactive sub-region — virtual sky ceiling
+        // 在所有数据之上或子区域未激活 —— 虚拟天空顶
         return 15;
     }
 
@@ -205,7 +204,7 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
         topSections.merge(zeroNode, sp.y + 1, (a, b) -> Math.max(a.intValue(), b.intValue()));
     }
 
-    // ==================== 服务端 per-chunk 任务入口（方案 1） ====================
+    // ==================== 服务端 per-chunk 任务入口 ====================
 
     /**
      * 处理一个 chunk 的方块变化 + section 变化。任务独占本引擎实例（单线程），
@@ -214,7 +213,7 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
      */
     public void processBlocksChanged(int chunkX, int chunkZ, Set<BlockPos> positions,
             Map<Integer, Boolean> sectionChanges) {
-        taskLocal.clear(); // 批次入口（方向 D）
+        taskLocal.clear(); // 批次入口
         blockNodesToCheck.clear(); // 防池化复用残留（任务路径不经 blockNodesToCheck）
         if (sectionChanges != null) {
             for (Map.Entry<Integer, Boolean> e : sectionChanges.entrySet()) {
@@ -234,14 +233,14 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
      * enqueue 光源，必须经本方法 propagate 才扩散（原同步模型靠每 tick runLightUpdates）。
      */
     public void runPropagation() {
-        taskLocal.clear(); // 批次入口（方向 D；播种后传播）
+        taskLocal.clear(); // 批次入口；播种后传播
         propagateDecreases();
         propagateIncreases();
         clearChunkCache();
         notifyLightChanges();
     }
 
-    // ==================== runLightUpdates support ====================
+    // ==================== runLightUpdates 支持 ====================
 
     @Override
     public boolean hasLightWork() {
@@ -251,7 +250,7 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
     @Override
     public int runLightUpdates() {
         synchronized (queueLock) {
-            taskLocal.clear(); // 批次入口（方向 D）
+taskLocal.clear(); // 批次入口
             var it = blockNodesToCheck.iterator();
             while (it.hasNext()) checkNode(it.nextLong());
             blockNodesToCheck.clear();
@@ -289,9 +288,9 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
         affectedSections.clear();
     }
 
-    // ==================== propagation ====================
+    // ==================== 传播 ====================
 
-    // ported from LightEngine L164-181
+    // 移植自 LightEngine L164-181
     private int propagateIncreases() {
         int i;
         for (i = 0; increaseQueue.size() >= 2; i++) {
@@ -310,7 +309,7 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
         return i;
     }
 
-    // ported from LightEngine L184-193
+    // 移植自 LightEngine L184-193
     private int propagateDecreases() {
         int i;
         for (i = 0; decreaseQueue.size() >= 2; i++) {
@@ -382,7 +381,7 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
                         : getState(mutablePos.set(src.x, src.y, src.z));
             }
 
-            // 形状检查跳过（方向 A）：仅当两方块都 isEmptyShape（getOcclusionShape 都返回
+            // 形状检查跳过：仅当两方块都 isEmptyShape（getOcclusionShape 都返回
             // empty，faceShapeOccludes=false）才跳过。注意不能只跳过来源空形状——目标
             // 的真实面（台阶/条件方块 getFaceOcclusionShape 非空）会让 faceShapeOccludes
             // 返回 true（遮挡），来源空形状跳过会错误放行（光穿过台阶）。
@@ -550,7 +549,7 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
         return !state.canOcclude() || !state.useShapeForLightOcclusion();
     }
 
-    // ==================== sky sources ====================
+    // ==================== 天空光源 ====================
 
     private int getLowestSourceY(int x, int z) {
         ChunkSkyLightSources src = getChunkSources(x >> 4, z >> 4);
@@ -619,7 +618,7 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
             int topY = baseY + 15;
 
             // long 化防溢出：topY = baseY + 15 在 2.14B（sy=MAX_CHUNK）时 = Integer.MAX_VALUE，
-            // int by++ 溢出为负 → 无限循环 → DataLayer.get 越界 CTD（#24/#36/#38 同族）。
+            // int by++ 溢出为负 → 无限循环 → DataLayer.get 越界 CTD。
             for (long by = Math.max((long) baseY, (long) effectiveMax); by <= topY; by++) {
                 long bKey = HashUtil.hashPos((long) x, by, (long) z);
                 HashUtil.putBlock(bKey, new IntBlockPos(x, (int) by, z));
@@ -752,7 +751,7 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
         }
     }
 
-    // ==================== chunk cache ====================
+    // ==================== chunk 缓存 ====================
 
     private LightChunk getChunk(int cx, int cz) {
         long key = ChunkPos.asLong(cx, cz);
@@ -772,7 +771,7 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
         Arrays.fill(lastChunks, null);
     }
 
-    // ==================== block access ====================
+    // ==================== 方块访问 ====================
 
     private BlockState getState(BlockPos pos) {
         int cx = pos.getX() >> 4;

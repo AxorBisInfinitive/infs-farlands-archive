@@ -11,8 +11,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
 /**
- * Replace {@code new ThreadedLevelLightEngine} in ChunkMap constructor
- * with {@link FarLandsLightEngine}.
+ * 将 ChunkMap 构造中的 {@code new ThreadedLevelLightEngine}
+ * 替换为 {@link FarLandsLightEngine}。
  */
 @Mixin(ChunkMap.class)
 public class ChunkMapLightEngineMixin {
