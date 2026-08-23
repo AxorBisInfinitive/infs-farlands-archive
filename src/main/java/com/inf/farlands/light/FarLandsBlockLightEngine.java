@@ -4,6 +4,7 @@ import com.inf.farlands.HashUtil;
 import com.inf.farlands.IntBlockPos;
 import com.inf.farlands.IntSectionPos;
 
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.Arrays;
@@ -55,6 +56,31 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
     private final long[] lastChunkKeys = new long[2];
     private final LightChunk[] lastChunks = new LightChunk[2];
 
+    // ---- 传播批次局部缓存（方向 D）：引用共享，纯读加速（省 CHM 装箱）。任务内单线程。----
+    private final Long2ObjectOpenHashMap<DataLayer> taskLocal = new Long2ObjectOpenHashMap<>();
+
+    private DataLayer localGet(long sec) {
+        DataLayer dl = taskLocal.get(sec);
+        if (dl == null) {
+            dl = storage.get(sec);
+            if (dl != null) taskLocal.put(sec, dl);
+        }
+        return dl;
+    }
+
+    private DataLayer localGetOrCreate(long sec) {
+        DataLayer dl = taskLocal.get(sec);
+        if (dl == null) {
+            dl = storage.getOrCreate(sec);
+            taskLocal.put(sec, dl);
+        }
+        return dl;
+    }
+
+    private boolean localContains(long sec) {
+        return taskLocal.containsKey(sec) || storage.containsKey(sec);
+    }
+
     public FarLandsBlockLightEngine(LightChunkGetter chunkSource) {
         this(chunkSource, new FarLandsDataLayerStorage());
     }
@@ -102,6 +128,7 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
      */
     public void processBlocksChanged(int chunkX, int chunkZ, Set<BlockPos> positions,
             Map<Integer, Boolean> sectionChanges) {
+        taskLocal.clear(); // 批次入口（方向 D）
         blockNodesToCheck.clear(); // 防池化复用残留（任务路径不经 blockNodesToCheck）
         if (sectionChanges != null) {
             for (Map.Entry<Integer, Boolean> e : sectionChanges.entrySet()) {
@@ -121,6 +148,7 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
      * enqueue 光源，必须经本方法 propagate 才扩散（原同步模型靠每 tick runLightUpdates）。
      */
     public void runPropagation() {
+        taskLocal.clear(); // 批次入口（方向 D；播种后传播）
         propagateDecreases();
         propagateIncreases();
         clearChunkCache();
@@ -146,6 +174,7 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
     @Override
     public int runLightUpdates() {
         synchronized (queueLock) {
+            taskLocal.clear(); // 批次入口（方向 D）
             var it = blockNodesToCheck.iterator();
             while (it.hasNext()) checkNode(it.nextLong());
             blockNodesToCheck.clear();
@@ -228,14 +257,14 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
     private int getStoredLevel(long packedPos) {
         IntBlockPos bp = IntBlockPos.getBlockPos(packedPos);
         long sec = HashUtil.hashSection((long) (bp.x >> 4), (long) (bp.y >> 4), (long) (bp.z >> 4));
-        DataLayer dl = storage.get(sec);
+        DataLayer dl = localGet(sec);
         return dl == null ? 0 : dl.get(bp.x & 15, bp.y & 15, bp.z & 15);
     }
 
     private void setStoredLevel(long packedPos, int level) {
         IntBlockPos bp = IntBlockPos.getBlockPos(packedPos);
         long sec = HashUtil.hashSection((long) (bp.x >> 4), (long) (bp.y >> 4), (long) (bp.z >> 4));
-        DataLayer dl = storage.getOrCreate(sec);
+        DataLayer dl = localGetOrCreate(sec);
         dl.set(bp.x & 15, bp.y & 15, bp.z & 15, level);
         markAffected(packedPos);
     }
@@ -245,7 +274,7 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
     private void checkNode(long packedPos) {
         IntBlockPos bp = IntBlockPos.getBlockPos(packedPos);
         long sec = HashUtil.hashSection((long) (bp.x >> 4), (long) (bp.y >> 4), (long) (bp.z >> 4));
-        if (!storage.containsKey(sec)) return;
+        if (!localContains(sec)) return;
 
         mutablePos.set(bp.x, bp.y, bp.z);
         BlockState state = getState(mutablePos);
@@ -280,7 +309,7 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
             long nPos = HashUtil.hashPos((long) nbpX, (long) nbpY, (long) nbpZ);
             HashUtil.putBlock(nPos, new IntBlockPos(nbpX, nbpY, nbpZ));
             long nSec = HashUtil.hashSection((long) (nbpX >> 4), (long) (nbpY >> 4), (long) (nbpZ >> 4));
-            DataLayer ndl = storage.get(nSec); // 按需建层：先 get，需要写时才 getOrCreate（消除传播白建空层积累）
+            DataLayer ndl = localGet(nSec); // 按需建层：先 get，需要写时才 getOrCreate（消除传播白建空层积累）
             int nVal = ndl == null ? 0 : ndl.get(nbpX & 15, nbpY & 15, nbpZ & 15);
 
             int reduced = lightLevel - 1;
@@ -302,7 +331,7 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
             }
 
             if (ndl == null) {
-                ndl = storage.getOrCreate(nSec);
+                ndl = localGetOrCreate(nSec);
             }
             ndl.set(nbpX & 15, nbpY & 15, nbpZ & 15, afterOpacity);
             markAffected(nPos);
@@ -329,9 +358,9 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
             long nPos = HashUtil.hashPos((long) nbpX, (long) nbpY, (long) nbpZ);
             HashUtil.putBlock(nPos, new IntBlockPos(nbpX, nbpY, nbpZ));
             long nSec = HashUtil.hashSection((long) (nbpX >> 4), (long) (nbpY >> 4), (long) (nbpZ >> 4));
-            if (!storage.containsKey(nSec)) continue;
+            if (!localContains(nSec)) continue;
 
-            DataLayer ndl = storage.get(nSec);
+            DataLayer ndl = localGet(nSec);
             if (ndl == null) continue;
             int nVal = ndl.get(nbpX & 15, nbpY & 15, nbpZ & 15);
             if (nVal == 0) continue;
@@ -363,7 +392,7 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
         int emission = state.getLightEmission(chunkSource.getLevel(), mutablePos);
         IntBlockPos bp = IntBlockPos.getBlockPos(packedPos);
         long sec = HashUtil.hashSection((long) (bp.x >> 4), (long) (bp.y >> 4), (long) (bp.z >> 4));
-        return emission > 0 && storage.containsKey(sec) ? emission : 0;
+        return emission > 0 && localContains(sec) ? emission : 0;
     }
 
     // ==================== propagateLightSources (ported from BlockLightEngine L117-126) ====================
