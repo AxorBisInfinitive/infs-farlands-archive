@@ -310,12 +310,12 @@ if (s != null) {
                 result = s.getNoiseBiome(x & 3, y & 3, z & 3);
             } else {
                 result = this.biomeRegistry != null
-                        ? this.biomeRegistry.getHolderOrThrow(Biomes.PLAINS)
+                        ? this.biomeRegistry.getHolderOrThrow(Biomes.THE_VOID)
                         : ((ChunkAccess) (Object) this)
                                 .getLevel()
                                 .registryAccess()
                                 .registryOrThrow(Registries.BIOME)
-                                .getHolderOrThrow(Biomes.PLAINS);
+                                .getHolderOrThrow(Biomes.THE_VOID);
             }
             return result;
 

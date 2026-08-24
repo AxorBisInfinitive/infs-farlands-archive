@@ -43,7 +43,25 @@ public final class GenQueue {
     /** 每 chunk 光照在途标志（chunkKey → CAS；卸载残留接受，量小）。 */
     private static final ConcurrentHashMap<Long, AtomicBoolean> LIGHT_IN_FLIGHT = new ConcurrentHashMap<>();
 
+    /** NoiseFiller 惰性缓存（per JVM 一个，settings/fluidPicker 从第一个 level 拿）。 */
+    private static volatile NoiseFiller noiseFiller;
+
     private GenQueue() {
+    }
+
+    /** 惰性取 NoiseFiller（from 第一个 ServerLevel）。 */
+    static NoiseFiller filler(ServerLevel level) {
+        NoiseFiller f = noiseFiller;
+        if (f == null) {
+            synchronized (GenQueue.class) {
+                f = noiseFiller;
+                if (f == null) {
+                    f = NoiseFiller.of(level);
+                    noiseFiller = f;
+                }
+            }
+        }
+        return f;
     }
 
     // ---- 触发入队（主线程） ----
