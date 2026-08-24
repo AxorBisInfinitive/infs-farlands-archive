@@ -98,6 +98,11 @@ public final class FarLandsGenState {
         return chunk.getData(SECTION_STATE).getOrDefault(sectionY, UNPROCESSED) >= stage;
     }
 
+    /** 该 chunk 全部 GEN 升 LIGHTED（光照完成回调；CHM.replaceAll 线程安全）。 */
+    public static void promoteAllGenToLighted(ChunkAccess chunk) {
+        chunk.getData(SECTION_STATE).replaceAll((k, v) -> v == GEN ? LIGHTED : v);
+    }
+
     /** 遍历该 chunk 的 section 状态（诊断命令用）。 */
     public static void forEachStage(ChunkAccess chunk, java.util.function.BiConsumer<Integer, Integer> consumer) {
         chunk.getData(SECTION_STATE).forEach(consumer);
