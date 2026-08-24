@@ -193,6 +193,7 @@ public final class NoiseFiller {
             BlockPos.MutableBlockPos mpos,
             ChunkPos cpos) throws Exception {
         int blocks = 0;
+        boolean sampled = false;
         int cyStart = Math.max(0, minSection * 16 / ch - minCellY);
         int cyEnd = Math.min(cellCountY - 1, (maxSection * 16 + 15) / ch - minCellY);
         if (cyStart > cyEnd) {
@@ -223,6 +224,11 @@ public final class NoiseFiller {
                         BlockState bs = (BlockState) M_GET_INTERP_STATE.invoke(noisechunk);
                         if (bs == null) {
                             bs = settings.defaultBlock();
+                        }
+                        if (!sampled) {
+                            sampled = true;
+                            InfFarlands.LOGGER.info("FILLCELL blockY={} secIdx={} secY={} air={}", blockY, secIdx,
+                                    chunk.getSectionYFromSectionIndex(secIdx), bs == Blocks.AIR.defaultBlockState());
                         }
                         if (bs != Blocks.AIR.defaultBlockState() && !net.minecraft.SharedConstants.debugVoidTerrain(cpos)) {
                             section.setBlockState(rx, ry, rz, bs, false);

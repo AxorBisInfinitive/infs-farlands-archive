@@ -2,6 +2,9 @@ package com.inf.farlands.terrainPipeline;
 
 import com.inf.farlands.InfFarlands;
 
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -19,6 +22,9 @@ import net.minecraft.world.level.chunk.LevelChunk;
  */
 public final class GenTask {
 
+    /** 诊断：已打 GENFILLSECCALL 的 secY（每 secY 首次打一次，定位"只 secY=0"）。 */
+    private static final Set<Integer> LOGGED_SECYS = ConcurrentHashMap.newKeySet();
+
     private final LevelChunk chunk;
     private final int sectionY;
 
@@ -30,6 +36,9 @@ public final class GenTask {
     public void execute() {
         if (FarLandsGenState.isOrAfter(chunk, sectionY, FarLandsGenState.GEN)) {
             return; // 幂等：入队到执行间重复触发，已生成跳过
+        }
+        if (LOGGED_SECYS.add(sectionY)) {
+            InfFarlands.LOGGER.info("GENFILLSECCALL chunk={} secY={}", chunk.getPos(), sectionY);
         }
         Level level = chunk.getLevel();
         if (level instanceof ServerLevel serverLevel) {
