@@ -9,9 +9,6 @@ public final class BetaTerrainFormula {
     // = 1/256。Beta 用 noise/512（=1/512）适配其 128 格世界；现代 MC 有 384 格，
     // 比例相应加倍。
     private static final double heightScale = 256.0 / 65536.0;
-    // Beta 将顶部 4 个 cell（顶部 32 格）钳制为空气。现代 384 格世界从 y=288 开始钳制。
-    private static final double CLAMP_START_CELL = 35.0;
-    private static final double CLAMP_RANGE = 4.0;
 
     private BetaTerrainFormula() {
     }
@@ -62,12 +59,6 @@ public final class BetaTerrainFormula {
             bias *= 4.0;
 
         double density = height - bias;
-
-        // Beta：顶部 cell 将 density 渐变到 -10，在世界顶强制为空气。
-        if (cy > CLAMP_START_CELL) {
-            double t = Math.min(1.0, (cy - CLAMP_START_CELL) / CLAMP_RANGE);
-            density = density * (1.0 - t) + (-10.0) * t;
-        }
 
         return density;
     }
