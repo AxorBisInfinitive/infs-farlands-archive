@@ -4,12 +4,15 @@ import com.inf.farlands.InfFarlands;
 
 import java.util.concurrent.ConcurrentHashMap;
 
-import com.mojang.datafixers.util.Pair;
-import com.mojang.serialization.Codec;
-
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.world.level.chunk.ChunkAccess;
 
 import net.neoforged.neoforge.attachment.AttachmentType;
+import net.neoforged.neoforge.attachment.IAttachmentHolder;
+import net.neoforged.neoforge.attachment.IAttachmentSerializer;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
@@ -20,8 +23,10 @@ import net.neoforged.neoforge.registries.NeoForgeRegistries;
  * 顺序单值：UNPROCESSED → GEN → LIGHTED（未来扩展 SURFACE/DECORATED 为更大的 int 值）。
  * 存储：NeoForge attachment（ChunkAccess 已实现 IAttachmentHolder），
  * ConcurrentHashMap<sectionY, stage>。无 key = UNPROCESSED（getOrDefault）。
- * 持久化：带 Codec serializer → ChunkSerializer 自动写/读（ATTACHMENTS_NBT_KEY），
- * 零额外代码。LevelChunk 构造自动从 ProtoChunk 复制（copyChunkAttachmentsOnPromotion）。
+ * 持久化：自定义 IAttachmentSerializer 直写 NBT（list of {y, stage}）——Mojang 通用
+ * Codec（unboundedMap/compoundList/pair）在 NbtOps 下都要求 String key 或 prefix
+ * append，int key 无法编码（实测三次失败），手动序列化最稳。
+ * LevelChunk 构造自动从 ProtoChunk 复制（copyChunkAttachmentsOnPromotion）。
  *
  * 并发约束（重要）：AttachmentHolder 的 attachments 容器是 IdentityHashMap（非线程安全）。
  * getData 首次调用会 put 默认值进该容器——因此【首次初始化只允许在主线程】：
@@ -35,24 +40,34 @@ public final class FarLandsGenState {
     public static final int GEN = 1;
     public static final int LIGHTED = 2;
 
-    private static final Codec<ConcurrentHashMap<Integer, Integer>> MAP_CODEC =
-            Codec.pair(Codec.INT, Codec.INT)
-                    .listOf()
-                    .xmap(
-                            pairs -> {
-                                ConcurrentHashMap<Integer, Integer> m = new ConcurrentHashMap<>();
-                                for (Pair<Integer, Integer> p : pairs) {
-                                    m.put(p.getFirst(), p.getSecond());
-                                }
-                                return m;
-                            },
-                            map -> {
-                                java.util.List<Pair<Integer, Integer>> list = new java.util.ArrayList<>(map.size());
-                                for (var e : map.entrySet()) {
-                                    list.add(Pair.of(e.getKey(), e.getValue()));
-                                }
-                                return list;
-                            });
+    private static final IAttachmentSerializer<CompoundTag, ConcurrentHashMap<Integer, Integer>> SECTION_STATE_SERIALIZER =
+            new IAttachmentSerializer<>() {
+                @Override
+                public ConcurrentHashMap<Integer, Integer> read(IAttachmentHolder holder, CompoundTag tag,
+                        HolderLookup.Provider provider) {
+                    ConcurrentHashMap<Integer, Integer> m = new ConcurrentHashMap<>();
+                    ListTag list = tag.getList("sections", Tag.TAG_COMPOUND);
+                    for (int i = 0; i < list.size(); i++) {
+                        CompoundTag e = list.getCompound(i);
+                        m.put(e.getInt("y"), e.getInt("stage"));
+                    }
+                    return m;
+                }
+
+                @Override
+                public CompoundTag write(ConcurrentHashMap<Integer, Integer> attachment, HolderLookup.Provider provider) {
+                    CompoundTag tag = new CompoundTag();
+                    ListTag list = new ListTag();
+                    for (var e : attachment.entrySet()) {
+                        CompoundTag entry = new CompoundTag();
+                        entry.putInt("y", e.getKey());
+                        entry.putInt("stage", e.getValue());
+                        list.add(entry);
+                    }
+                    tag.put("sections", list);
+                    return tag;
+                }
+            };
 
     public static final DeferredRegister<AttachmentType<?>> ATTACHMENTS =
             DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, InfFarlands.MODID);
@@ -60,7 +75,7 @@ public final class FarLandsGenState {
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<ConcurrentHashMap<Integer, Integer>>> SECTION_STATE =
             ATTACHMENTS.register("section_state",
                     () -> AttachmentType.<ConcurrentHashMap<Integer, Integer>>builder(() -> new ConcurrentHashMap<>())
-                            .serialize(MAP_CODEC)
+                            .serialize(SECTION_STATE_SERIALIZER)
                             .build());
 
     private FarLandsGenState() {
