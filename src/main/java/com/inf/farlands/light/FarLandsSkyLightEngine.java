@@ -21,6 +21,7 @@ import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.DataLayer;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.LightChunk;
 import net.minecraft.world.level.chunk.LightChunkGetter;
 import net.minecraft.world.level.lighting.ChunkSkyLightSources;
@@ -678,6 +679,16 @@ taskLocal.clear(); // 批次入口
 
     // ---- propagateLightSources (ported from SkyLightEngine L296-347) ----
 
+    /** 该 chunk 所有已建 section 是否全空（纯空气 = 全露天）。 */
+    private static boolean isAllAir(WindowedChunk wc) {
+        for (LevelChunkSection s : wc.windowedAllSections().values()) {
+            if (s != null && !s.hasOnlyAir()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public void propagateLightSources(ChunkPos pos) {
         synchronized (queueLock) {
             propagateLightSourcesLocked(pos);
@@ -689,6 +700,19 @@ taskLocal.clear(); // 批次入口
 
         var lc = getChunk(cx, cz);
         if (lc instanceof WindowedChunk wc) {
+            if (isAllAir(wc)) {
+                // 纯空气 = 全露天：天空光全 15（无遮挡无衰减）——vanilla 引擎对
+                // 无方块世界不播种（ChunkSkyLightSources 无光源 MIN_VALUE），
+                // 此处特判：全空 chunk 直接填 15 并通知 affectedSections
+                // → 服务端增量包 → 客户端 queueSectionData(15) → 亮。
+                for (int sy : wc.windowedAllSections().keySet()) {
+                    long secKey = HashUtil.hashSection((long) cx, (long) sy, (long) cz);
+                    DataLayer dl = storage.getOrCreate(secKey, ChunkPos.asLong(cx, cz));
+                    dl.fill(15);
+                    affectedSections.add(SectionPos.asLong(cx, sy, cz));
+                }
+                return;
+            }
             for (int sy : wc.windowedAllSections().keySet()) {
                 int subRegion = sy >> 4;
                 int topSY = subRegion * 16 + 15;
