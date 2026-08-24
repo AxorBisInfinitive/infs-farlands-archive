@@ -17,6 +17,7 @@
 
     "axisY.ChunkAccessMixin",
     "axisY.ChunkGeneratorMixin",
+    "axisY.ServerChunkCacheMixin",
     "light.ChunkMapLightEngineMixin",
     "axisY.ChunkMapMixin",
     "axisY.ChunkSerializerMixin",
