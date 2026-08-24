@@ -103,6 +103,16 @@ public final class FarLandsGenState {
         chunk.getData(SECTION_STATE).replaceAll((k, v) -> v == GEN ? LIGHTED : v);
     }
 
+    /** 该 chunk 是否还有 GEN 未 LIGHTED 的 section（光照完成后再检查，驱动下一批）。 */
+    public static boolean hasAnyGen(ChunkAccess chunk) {
+        for (int v : chunk.getData(SECTION_STATE).values()) {
+            if (v == GEN) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** 遍历该 chunk 的 section 状态（诊断命令用）。 */
     public static void forEachStage(ChunkAccess chunk, java.util.function.BiConsumer<Integer, Integer> consumer) {
         chunk.getData(SECTION_STATE).forEach(consumer);

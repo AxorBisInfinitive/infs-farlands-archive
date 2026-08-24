@@ -2,25 +2,31 @@ package com.inf.farlands.terrainPipeline;
 
 import com.inf.farlands.Config;
 import com.inf.farlands.EntitySectionWindow;
+import com.inf.farlands.InfFarlands;
 
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ThreadedLevelLightEngine;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.LevelChunk;
 
 /**
  * 地形管线生成任务队列（静态）。per-section 瞬态任务，全局并发队列，4 worker
- * 异步消费（drainGen 仿光照 drainLight 的 consumerActive CAS 单例调度）。
+ * 异步并发消费（drainGen 仿光照 drainLight：调度单例 CAS + 任务 submit 到池）。
  *
- * 每次唤醒消费 ≤ {@link Config#maxGenTasksPerTick}（宽松防风暴，非严格每 tick 计数）：
- * 唤醒源 = onServerTick（tick()）+ 入队（enqueue）。消费完不自动重检（避免连锁
- * 消费超限），剩余留待下轮唤醒。
+ * 每次唤醒 submit ≤ {@link Config#maxGenTasksPerTick}（宽松防风暴）：唤醒源 =
+ * onServerTick（tick()）+ 入队（enqueue）。submit 后任务在池并发执行。
  *
- * 线程：入队/唤醒在主线程（触发）；drainGen 在 worker 线程。任务执行只操作
- * CHM（状态 attachment）+ getSection 懒创建（数组越界保护），多 worker 安全。
+ * 光照衔接（chunk 级去重）：GenTask 只推进 GEN，随后 notifyGenerated 触发一次
+ * fillFrom + lightChunk（每 chunk 每批次一次，CAS 在途标志去重——不再每 section
+ * 重复播种）。光照完成回调：promoteAllGenToLighted（全 GEN→LIGHTED，播种覆盖
+ * 全 chunk）+ 释放在途 + hasAnyGen 再检查驱动下一批。
  */
 public final class GenQueue {
 
@@ -34,8 +40,13 @@ public final class GenQueue {
 
     private static final AtomicBoolean consumerActive = new AtomicBoolean();
 
+    /** 每 chunk 光照在途标志（chunkKey → CAS；卸载残留接受，量小）。 */
+    private static final ConcurrentHashMap<Long, AtomicBoolean> LIGHT_IN_FLIGHT = new ConcurrentHashMap<>();
+
     private GenQueue() {
     }
+
+    // ---- 触发入队（主线程） ----
 
     /** Y 触发：单 section 入队（主线程）。幂等：已生成不入队。 */
     public static void enqueue(LevelChunk chunk, int sectionY) {
@@ -56,10 +67,52 @@ public final class GenQueue {
         wakeConsumer();
     }
 
-    /** onServerTick 每 tick 唤醒（消费一批）。 */
+    /** onServerTick 每 tick 唤醒（submit 一批）。 */
     public static void tick() {
         wakeConsumer();
     }
+
+    // ---- 光照衔接（chunk 级去重） ----
+
+    /** 报告某 section 已变 GEN → 触发光照（该 chunk 无在途光照时一次）。 */
+    public static void notifyGenerated(LevelChunk chunk) {
+        long key = chunk.getPos().toLong();
+        if (LIGHT_IN_FLIGHT.computeIfAbsent(key, k -> new AtomicBoolean()).compareAndSet(false, true)) {
+            triggerLight(chunk);
+        }
+    }
+
+    /** 一次 fillFrom + lightChunk；完成回调 promoteAll + 释放 + hasAnyGen 再检查。 */
+    private static void triggerLight(LevelChunk chunk) {
+        long key = chunk.getPos().toLong();
+        Level level = chunk.getLevel();
+        if (level instanceof ServerLevel serverLevel
+                && serverLevel.getChunkSource().getLightEngine() instanceof ThreadedLevelLightEngine lightEngine) {
+            chunk.initializeLightSources();
+            lightEngine.lightChunk(chunk, false).whenComplete((c, t) -> {
+                if (t == null) {
+                    FarLandsGenState.promoteAllGenToLighted(chunk);
+                } else {
+                    InfFarlands.LOGGER.error("farlands: light failed chunk={}", chunk.getPos(), t);
+                }
+                AtomicBoolean inFlight = LIGHT_IN_FLIGHT.get(key);
+                if (inFlight != null) {
+                    inFlight.set(false);
+                }
+                if (FarLandsGenState.hasAnyGen(chunk)) {
+                    notifyGenerated(chunk); // 光照期间新 GEN 未被播种覆盖 → 下一批
+                }
+            });
+        } else {
+            // 防御：非服务端/非我们的光引擎——释放标志防卡死（理论上不走）
+            AtomicBoolean inFlight = LIGHT_IN_FLIGHT.get(key);
+            if (inFlight != null) {
+                inFlight.set(false);
+            }
+        }
+    }
+
+    // ---- 调度 ----
 
     private static void wakeConsumer() {
         if (consumerActive.compareAndSet(false, true)) {
@@ -79,8 +132,10 @@ public final class GenQueue {
                 if (task == null) {
                     break;
                 }
-                task.execute();
+                POOL.submit(task::execute); // 任务并发执行（4 worker）
             }
+        } catch (RejectedExecutionException e) {
+            // 池关闭时剩余任务丢弃（daemon 不主动关，理论不触发）
         } finally {
             consumerActive.set(false);
         }
