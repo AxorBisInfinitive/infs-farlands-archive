@@ -6,6 +6,7 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.QuartPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ChunkPos;
@@ -114,8 +115,8 @@ public final class NoiseFiller {
             NoiseSettings orig = settings.noiseSettings();
             int noiseH = orig.noiseSizeHorizontal();
             int noiseV = orig.noiseSizeVertical();
-            int cellW = 1 << noiseH; // 4
-            int cellH = 1 << noiseV; // 8
+            int cellW = QuartPos.toBlock(noiseH);
+            int cellH = QuartPos.toBlock(noiseV);
 
             // 构建恰好覆盖该 section 的 NoiseSettings（避免 NoiseSettings.create 的 MAX_Y 校验）
             NoiseSettings customNS = CTOR_NOISE_SETTINGS.newInstance(sectionY * 16, 16, noiseH, noiseV);

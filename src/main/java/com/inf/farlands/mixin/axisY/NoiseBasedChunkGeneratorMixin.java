@@ -7,6 +7,7 @@ import java.util.function.Supplier;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.QuartPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
@@ -126,8 +127,8 @@ public abstract class NoiseBasedChunkGeneratorMixin {
             NoiseSettings orig = genSettings.noiseSettings();
             int noiseH = orig.noiseSizeHorizontal();
             int noiseV = orig.noiseSizeVertical();
-            int cellW = 1 << noiseH; // 4
-            int cellH = 1 << noiseV; // 8
+            int cellW = QuartPos.toBlock(noiseH);
+            int cellH = QuartPos.toBlock(noiseV);
 
             int minBlockY = minSection * 16;
             int maxBlockY = (maxSection + 1) * 16 - 1;
