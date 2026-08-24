@@ -410,7 +410,9 @@ taskLocal.clear(); // 批次入口
     public void updateSectionStatus(SectionPos pos, boolean isEmpty) {
         long chunkKey = ChunkPos.asLong(pos.x(), pos.z());
         if (isEmpty) {
-            storage.remove(pos.asLong(), chunkKey);
+            // 不删层：层保留到 chunk 卸载（removeChunk 清理）。立即删层会让
+            // checkNode 的 localContains 早退 → decrease 不传播 → 相邻 section
+            // 光残留（打掉方块 section 变空场景，跨任务时序无法保证 checkNode 先于删层）。
         } else {
             storage.getOrCreate(pos.asLong(), chunkKey);
         }

@@ -633,7 +633,8 @@ taskLocal.clear(); // 批次入口
     public void updateSectionStatus(SectionPos pos, boolean isEmpty) {
         long chunkKey = ChunkPos.asLong(pos.x(), pos.z());
         if (isEmpty) {
-            storage.remove(pos.asLong(), chunkKey);
+            // 不删层：同 BlockLightEngine——checkNode 的 decrease 传播需要层在，
+            // 立即删层会导致相邻 section 光残留。空层随 chunk 卸载（removeChunk）清理。
         } else {
             getOrCreate(pos.asLong(), chunkKey);
         }
