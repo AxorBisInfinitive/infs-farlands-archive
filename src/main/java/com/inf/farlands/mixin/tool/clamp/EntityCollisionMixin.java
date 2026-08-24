@@ -28,6 +28,7 @@ import javax.annotation.Nullable;
 public class EntityCollisionMixin {
 
     /** getEntityCollisions 返回不可变列表，add 虚拟板会抛 UnsupportedOperationException——包一层可变 ArrayList。 */
+    @SuppressWarnings("null")
     @Redirect(method = "collide", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;getEntityCollisions(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/AABB;)Ljava/util/List;"))
     private static List<VoxelShape> mutableEntityCollisions(Level level, Entity entity, AABB aabb) {
         return new ArrayList<>(level.getEntityCollisions(entity, aabb));

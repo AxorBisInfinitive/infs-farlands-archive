@@ -17,9 +17,13 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ChunkMap;
+import net.minecraft.server.level.ChunkTaskPriorityQueueSorter;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ThreadedLevelLightEngine;
 import net.minecraft.util.Unit;
+import net.minecraft.util.thread.BlockableEventLoop;
+import net.minecraft.util.thread.ProcessorHandle;
+import net.minecraft.util.thread.ProcessorMailbox;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -65,11 +69,10 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
     /** Server-side constructor called via {@code ChunkMap}. */
     public FarLandsLightEngine(
             LightChunkGetter chunkSource,
-            net.minecraft.server.level.ChunkMap chunkMap,
+            ChunkMap chunkMap,
             boolean skyLight,
-            net.minecraft.util.thread.ProcessorMailbox<Runnable> taskMailbox,
-            net.minecraft.util.thread.ProcessorHandle<
-                net.minecraft.server.level.ChunkTaskPriorityQueueSorter.Message<Runnable>> sorterMailbox) {
+            ProcessorMailbox<Runnable> taskMailbox,
+            ProcessorHandle<ChunkTaskPriorityQueueSorter.Message<Runnable>> sorterMailbox) {
         super(chunkSource, chunkMap, skyLight, taskMailbox, sorterMailbox);
         this.chunkSource = chunkSource;
         this.serverSide = true;
@@ -95,7 +98,7 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
     /** Client-side constructor called via {@code ClientChunkCache}. */
     public FarLandsLightEngine(LightChunkGetter chunkSource, boolean hasSkyLight) {
         super(chunkSource, null, hasSkyLight,
-                net.minecraft.util.thread.ProcessorMailbox.create(
+                ProcessorMailbox.create(
                         net.minecraft.Util.backgroundExecutor(), "farlands-light"),
                 null);
         this.chunkSource = chunkSource;
@@ -498,10 +501,10 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
     }
 
     @SuppressWarnings({"resource", "unchecked"})
-    private net.minecraft.util.thread.BlockableEventLoop<Runnable> mainExecutor() {
+    private BlockableEventLoop<Runnable> mainExecutor() {
         ServerLevel level = (ServerLevel) chunkSource.getLevel();
         try {
-            return (net.minecraft.util.thread.BlockableEventLoop<Runnable>) F_MAIN_EXECUTOR.get(level.getChunkSource().chunkMap);
+            return (BlockableEventLoop<Runnable>) F_MAIN_EXECUTOR.get(level.getChunkSource().chunkMap);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }

@@ -29,6 +29,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
@@ -328,13 +329,13 @@ public class InfFarlands {
                             ClampMode clamp = (ClampMode) player;
                             boolean enabled = !clamp.farlandsIsClampEnabled();
                             clamp.farlandsSetClampEnabled(enabled);
-                            player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+                            player.displayClientMessage(Component.translatable(
                                     enabled ? "commands.inf_farlands.clamp.on" : "commands.inf_farlands.clamp.off"), false);
                             // 状态同步到客户端（客户端钳制预测位置，阻止预测覆盖服务端钳制）
                             player.connection.send(new ClientboundCustomPayloadPacket(new FarLandsClampStatePacket(enabled)));
                         } else {
                             player.displayClientMessage(
-                                    net.minecraft.network.chat.Component.translatable("commands.inf_farlands.clamp.no_permission"), false);
+                                    Component.translatable("commands.inf_farlands.clamp.no_permission"), false);
                         }
                     }
                 });

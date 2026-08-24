@@ -28,7 +28,6 @@ public abstract class ServerChunkCacheMixin {
     public void save(boolean flush) {
     }
 
-    @SuppressWarnings("null")
     @Overwrite
     public void close() throws IOException {
         try {

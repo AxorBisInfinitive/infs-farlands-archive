@@ -13,6 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(KeyboardHandler.class)
 public class KeyboardHandlerMixin {
 
+    @SuppressWarnings("null")
     @Inject(method = "handleDebugKeys", at = @At("HEAD"), cancellable = true)
     private void farlandsClampToggle(int key, CallbackInfoReturnable<Boolean> cir) {
         if (key == 75) { // F3+K
