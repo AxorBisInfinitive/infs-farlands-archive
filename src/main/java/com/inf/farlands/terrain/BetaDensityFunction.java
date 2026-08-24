@@ -2,6 +2,10 @@ package com.inf.farlands.terrain;
 
 // import com.inf.farlands.Config;
 
+import com.inf.farlands.InfFarlands;
+
+import java.util.concurrent.atomic.AtomicBoolean;
+
 import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
 import net.minecraft.util.KeyDispatchDataCodec;
@@ -14,6 +18,9 @@ public class BetaDensityFunction implements DensityFunction.SimpleFunction {
     private static final double MAX = 2000;
     private static final double MIN = -2000;
 
+    /** 诊断：进世界后第一个 density compute 打一次（区分 noiseNull / chunkNull）。 */
+    private static final AtomicBoolean FIRST_COMPUTE = new AtomicBoolean();
+
     private int cachedCx = Integer.MIN_VALUE;
     private int cachedCy;
     private int cachedCz;
@@ -25,6 +32,9 @@ public class BetaDensityFunction implements DensityFunction.SimpleFunction {
     public double compute(FunctionContext context) {
         BetaTerrainNoise noise = BetaTerrain.get();
         if (noise == null) {
+            if (FIRST_COMPUTE.compareAndSet(false, true)) {
+                InfFarlands.LOGGER.info("BETADEN noiseNull=true y={}", context.blockY());
+            }
             return 0.0;
         }
 
@@ -42,6 +52,9 @@ public class BetaDensityFunction implements DensityFunction.SimpleFunction {
             cachedCz = cz0;
 
             ChunkAccess chunk = BetaTerrain.getCurrentChunk();
+            if (FIRST_COMPUTE.compareAndSet(false, true)) {
+                InfFarlands.LOGGER.info("BETADEN noiseNull=false chunkNull={} y={}", chunk == null, context.blockY());
+            }
             if (chunk != null) {
                 Holder<Biome> holder = chunk.getNoiseBiome(
                         QuartPos.fromBlock(x), QuartPos.fromBlock(63), QuartPos.fromBlock(z));

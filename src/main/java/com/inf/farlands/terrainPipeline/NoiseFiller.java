@@ -1,5 +1,7 @@
 package com.inf.farlands.terrainPipeline;
 
+import com.inf.farlands.InfFarlands;
+
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 
@@ -155,20 +157,22 @@ public final class NoiseFiller {
             int cellsX = 16 / cw;
             int cellsZ = 16 / cw;
 
+            int totalBlocks = 0;
             for (int cx = 0; cx < cellsX; cx++) {
                 M_ADVANCE_CELL_X.invoke(noisechunk, cx);
                 for (int cz = 0; cz < cellsZ; cz++) {
-                    fillCellColumn(noisechunk, chunk, minSection, maxSection, minCellY, cellCountY,
+                    totalBlocks += fillCellColumn(noisechunk, chunk, minSection, maxSection, minCellY, cellCountY,
                             ch, cw, cx, cz, baseX, baseZ, hmOcean, hmSurface, aquifer, mpos, cpos);
                 }
             }
+            InfFarlands.LOGGER.info("GENFILLSEC chunk={} secY={} blocks={}", cpos, minSection, totalBlocks);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
     }
 
     @SuppressWarnings("null")
-    private void fillCellColumn(
+    private int fillCellColumn(
             NoiseChunk noisechunk,
             ChunkAccess chunk,
             int minSection,
@@ -186,10 +190,11 @@ public final class NoiseFiller {
             Aquifer aquifer,
             BlockPos.MutableBlockPos mpos,
             ChunkPos cpos) throws Exception {
+        int blocks = 0;
         int cyStart = Math.max(0, minSection * 16 / ch - minCellY);
         int cyEnd = Math.min(cellCountY - 1, (maxSection * 16 + 15) / ch - minCellY);
         if (cyStart > cyEnd) {
-            return;
+            return 0;
         }
 
         int prevSecIdx = chunk.getSectionsCount() - 1;
@@ -219,6 +224,7 @@ public final class NoiseFiller {
                         }
                         if (bs != Blocks.AIR.defaultBlockState() && !net.minecraft.SharedConstants.debugVoidTerrain(cpos)) {
                             section.setBlockState(rx, ry, rz, bs, false);
+                            blocks++;
                             hmOcean.update(rx, blockY, rz, bs);
                             hmSurface.update(rx, blockY, rz, bs);
                             if (aquifer.shouldScheduleFluidUpdate() && !bs.getFluidState().isEmpty()) {
@@ -232,5 +238,6 @@ public final class NoiseFiller {
                 }
             }
         }
+        return blocks;
     }
 }
