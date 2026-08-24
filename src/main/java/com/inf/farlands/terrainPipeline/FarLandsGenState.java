@@ -36,7 +36,8 @@ public final class FarLandsGenState {
     public static final int LIGHTED = 2;
 
     private static final Codec<ConcurrentHashMap<Integer, Integer>> MAP_CODEC =
-            Codec.compoundList(Codec.INT, Codec.INT)
+            Codec.pair(Codec.INT, Codec.INT)
+                    .listOf()
                     .xmap(
                             pairs -> {
                                 ConcurrentHashMap<Integer, Integer> m = new ConcurrentHashMap<>();
