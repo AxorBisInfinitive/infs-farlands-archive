@@ -77,6 +77,8 @@
 
     "server.PlayerChunkSenderMixin",
 
+    "terrainPipeline.GenerationChunkHolderMixin",
+
     "threeInt.Aquifer$NoiseBasedAquiferMixin",
     "threeInt.BlockPos$MutableBlockPosMixin",
     "threeInt.BlockPosMixin",
