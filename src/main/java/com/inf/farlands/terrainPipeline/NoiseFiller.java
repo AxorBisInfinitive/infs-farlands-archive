@@ -165,7 +165,9 @@ public final class NoiseFiller {
                             ch, cw, cx, cz, baseX, baseZ, hmOcean, hmSurface, aquifer, mpos, cpos);
                 }
             }
-            InfFarlands.LOGGER.info("GENFILLSEC chunk={} secY={} blocks={}", cpos, minSection, totalBlocks);
+            if (totalBlocks > 0) {
+                InfFarlands.LOGGER.info("GENFILLSEC chunk={} secY={} blocks={}", cpos, minSection, totalBlocks);
+            }
         } catch (Exception e) {
             throw new RuntimeException(e);
         }

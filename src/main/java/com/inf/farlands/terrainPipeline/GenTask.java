@@ -1,7 +1,5 @@
 package com.inf.farlands.terrainPipeline;
 
-import com.inf.farlands.InfFarlands;
-
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -33,12 +31,9 @@ public final class GenTask {
         }
         Level level = chunk.getLevel();
         if (level instanceof ServerLevel serverLevel) {
-            InfFarlands.LOGGER.info("GENFILL chunk={} secY={} serverLevel=true", chunk.getPos(), sectionY);
             synchronized (chunk) {
                 GenQueue.filler(serverLevel).fill(serverLevel, chunk, sectionY);
             }
-        } else {
-            InfFarlands.LOGGER.info("GENFILL chunk={} secY={} serverLevel=false", chunk.getPos(), sectionY);
         }
         FarLandsGenState.setStage(chunk, sectionY, FarLandsGenState.GEN);
         GenQueue.notifyGenerated(chunk); // 光照触发（chunk 级去重，见 GenQueue）
