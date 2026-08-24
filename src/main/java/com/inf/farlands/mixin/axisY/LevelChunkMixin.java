@@ -150,11 +150,10 @@ public abstract class LevelChunkMixin {
     @Overwrite
     public void replaceBiomes(FriendlyByteBuf buffer) {
         ChunkAccess ca = (ChunkAccess) (Object) this;
-        LevelHeightAccessor lha = getLevelHeightAccessor(ca);
         int sectionCount = buffer.readVarInt();
         for (int i = 0; i < sectionCount; i++) {
             int sectionY = buffer.readVarInt();
-            LevelChunkSection s = ca.getSection(lha.getSectionIndexFromSectionY(sectionY));
+            LevelChunkSection s = ca.getSection(ca.getSectionIndexFromSectionY(sectionY));
             if (s != null) {
                 s.readBiomes(buffer);
             }

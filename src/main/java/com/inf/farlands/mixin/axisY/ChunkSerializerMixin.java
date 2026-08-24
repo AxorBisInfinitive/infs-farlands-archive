@@ -77,7 +77,7 @@ public class ChunkSerializerMixin {
             for (int i = min; i < max; i++) {
                 LevelChunkSection s = all.get(i);
                 if (s == null) {
-                    s = chunk.getSection(lha.getSectionIndexFromSectionY(i));
+                    s = chunk.getSection(chunk.getSectionIndexFromSectionY(i));
                 }
                 arr[i - min] = s;
             }
