@@ -218,6 +218,24 @@ int s = sy;
         });
     }
 
+    /** §5 发送：fill 完成后主动入队该 section（复用窗口 difference 发送链，flush 限量）。
+     * fill 直接写 section 不走 Level.setBlock → 无 vanilla 广播；此处对 tracking 玩家
+     * 补入发送队列，下 tick flushPendingSections 发 §5 section 包。线程安全（CHM）。 */
+    public static void enqueueSectionSend(LevelChunk chunk, int sectionY) {
+        if (!(chunk.getLevel() instanceof ServerLevel level)) {
+            return;
+        }
+        ChunkPos cp = chunk.getPos();
+        long chunkKey = cp.toLong();
+        for (ServerPlayer player : level.players()) {
+            if (player.getChunkTrackingView().contains(cp)) {
+                pendingQueues.computeIfAbsent(player.getUUID(), k -> new ConcurrentHashMap<>())
+                        .computeIfAbsent(chunkKey, k -> new IntArraySet())
+                        .add(sectionY);
+            }
+        }
+    }
+
     private static Set<UUID> lastPlayerRoster = new HashSet<>();
 
     private static final Field F_ENTITY_MANAGER;

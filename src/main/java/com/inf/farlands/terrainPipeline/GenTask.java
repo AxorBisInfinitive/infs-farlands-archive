@@ -1,5 +1,7 @@
 package com.inf.farlands.terrainPipeline;
 
+import com.inf.farlands.InfFarlands;
+
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -34,6 +36,8 @@ public final class GenTask {
             synchronized (chunk) {
                 GenQueue.filler(serverLevel).fill(serverLevel, chunk, sectionY);
             }
+            // fill 直接写 section 无 vanilla 广播 → 补入发送队列（下 tick flush 发 §5 包）
+            InfFarlands.enqueueSectionSend(chunk, sectionY);
         }
         FarLandsGenState.setStage(chunk, sectionY, FarLandsGenState.GEN);
         GenQueue.notifyGenerated(chunk); // 光照触发（chunk 级去重，见 GenQueue）
