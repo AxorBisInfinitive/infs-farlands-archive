@@ -5,6 +5,7 @@ import com.inf.farlands.network.FarLandsLightUpdatePacket;
 import com.inf.farlands.network.FarLandsSectionBlocksUpdatePacket;
 import com.inf.farlands.terrain.BetaTerrain;
 import com.inf.farlands.terrainPipeline.FarLandsGenState;
+import com.inf.farlands.terrainPipeline.GenQueue;
 import com.inf.farlands.tool.clamp.ClampMode;
 import com.inf.farlands.tool.clamp.FarLandsClampStatePacket;
 import com.inf.farlands.tool.clamp.FarLandsClampTogglePacket;
@@ -155,6 +156,9 @@ public class InfFarlands {
         for (ServerPlayer player : players) {
             flushPendingSections(player);
         }
+
+        // 地形管线：每 tick 唤醒生成消费（≤ maxGenTasksPerTick）
+        GenQueue.tick();
     }
 
     /**
@@ -177,6 +181,7 @@ public class InfFarlands {
                         .computeIfAbsent(id, k -> new ConcurrentHashMap<>())
                         .computeIfAbsent(cp.toLong(), k -> new IntArraySet())
                         .add(s));
+                enqueueGenForSection(player, s);
             }
             return true;
         }
@@ -191,14 +196,26 @@ public class InfFarlands {
             if (sy >= oldMin && sy <= oldMax) {
                 continue;
             }
-            int s = sy;
-            player.getChunkTrackingView().forEach(cp -> pendingQueues
-                    .computeIfAbsent(id, k -> new ConcurrentHashMap<>())
-                    .computeIfAbsent(cp.toLong(), k -> new IntArraySet())
-                    .add(s));
-        }
+int s = sy;
+                player.getChunkTrackingView().forEach(cp -> pendingQueues
+                        .computeIfAbsent(id, k -> new ConcurrentHashMap<>())
+                        .computeIfAbsent(cp.toLong(), k -> new IntArraySet())
+                        .add(s));
+                enqueueGenForSection(player, s);
+            }
         state.centerY = centerY;
         return true;
+    }
+
+    /** Y 触发：该 section 在 tracking view 内已加载 chunk 上入生成队列（主线程）。 */
+    private static void enqueueGenForSection(ServerPlayer player, int sectionY) {
+        ServerLevel level = player.serverLevel();
+        player.getChunkTrackingView().forEach(cp -> {
+            ChunkAccess ca = level.getChunk(cp.x, cp.z, ChunkStatus.FULL, false);
+            if (ca instanceof LevelChunk lc) {
+                GenQueue.enqueue(lc, sectionY);
+            }
+        });
     }
 
     private static Set<UUID> lastPlayerRoster = new HashSet<>();

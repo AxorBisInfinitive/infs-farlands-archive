@@ -67,4 +67,9 @@ public final class FarLandsGenState {
     public static boolean isOrAfter(ChunkAccess chunk, int sectionY, int stage) {
         return chunk.getData(SECTION_STATE).getOrDefault(sectionY, UNPROCESSED) >= stage;
     }
+
+    /** 遍历该 chunk 的 section 状态（诊断命令用）。 */
+    public static void forEachStage(ChunkAccess chunk, java.util.function.BiConsumer<Integer, Integer> consumer) {
+        chunk.getData(SECTION_STATE).forEach(consumer);
+    }
 }

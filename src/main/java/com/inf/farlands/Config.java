@@ -97,6 +97,16 @@ public class Config {
             "")
             .defineInRange("maxCapIter", 512, 1, 65536);
 
+    // ---- 地形管线 ----
+
+    private static final ModConfigSpec.IntValue MAX_GEN_TASKS_PER_TICK = BUILDER.comment(
+            "",
+            " Max terrain-pipeline gen tasks consumed per wake (loose cap).",
+            "",
+            " 地形管线每次唤醒消费的生成任务上限（宽松防风暴）。",
+            "")
+            .defineInRange("maxGenTasksPerTick", 2000, 1, 65536);
+
     // ---- 光照 ----
 
     private static final ModConfigSpec.IntValue PARALLEL_LIGHT_THREADS = BUILDER.comment(
@@ -129,6 +139,7 @@ public class Config {
     public static int verticalSimulationDistance = 17;
     public static int sectionSendBytesPerTick = 131072;
     public static int maxCapIter = 512;
+    public static int maxGenTasksPerTick = 2000;
     public static int parallelLightThreads = 0;
     public static int maxLightTasksPerTick = 4;
 
@@ -143,6 +154,7 @@ public class Config {
         verticalSimulationDistance = VERTICAL_SIMULATION_DISTANCE.get();
         sectionSendBytesPerTick = SECTION_SEND_BYTES_PER_TICK.get();
         maxCapIter = MAX_CAP_ITER.get();
+        maxGenTasksPerTick = MAX_GEN_TASKS_PER_TICK.get();
         parallelLightThreads = PARALLEL_LIGHT_THREADS.get();
         maxLightTasksPerTick = MAX_LIGHT_TASKS_PER_TICK.get();
     }

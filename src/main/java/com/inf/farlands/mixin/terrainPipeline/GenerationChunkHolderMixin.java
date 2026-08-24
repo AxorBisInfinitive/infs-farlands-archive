@@ -2,6 +2,7 @@ package com.inf.farlands.mixin.terrainPipeline;
 
 import com.inf.farlands.InfFarlands;
 import com.inf.farlands.terrainPipeline.FarLandsGenState;
+import com.inf.farlands.terrainPipeline.GenQueue;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -145,7 +146,8 @@ public abstract class GenerationChunkHolderMixin {
                 farlandsCompleteFuture(status, levelchunk);
             }
 
-            // ★ 后续步骤：触发生成收集（per-section 状态机/GenQueue 接入点）
+            // XZ 触发：收集玩家窗口并集内未生成的 section 入生成队列
+            GenQueue.enqueueChunk(levelchunk);
         } catch (Exception e) {
             InfFarlands.LOGGER.error("farlands: existence flow failed chunk={}", proto.getPos(), e);
             throw new RuntimeException(e);

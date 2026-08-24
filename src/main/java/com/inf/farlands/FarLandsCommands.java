@@ -1,5 +1,7 @@
 package com.inf.farlands;
 
+import com.inf.farlands.terrainPipeline.FarLandsGenState;
+
 import com.mojang.brigadier.CommandDispatcher;
 
 import net.minecraft.commands.CommandSourceStack;
@@ -10,6 +12,7 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.biome.Biome;
@@ -41,7 +44,10 @@ public class FarLandsCommands {
                                                 .executes(ctx -> dump(ctx.getSource()))))
                                 .then(Commands.literal("biome")
                                         .then(Commands.literal("dump")
-                                                .executes(ctx -> dumpBiomeCmd(ctx.getSource()))))));
+                                                .executes(ctx -> dumpBiomeCmd(ctx.getSource()))))
+                                .then(Commands.literal("pipeline")
+                                        .then(Commands.literal("state")
+                                                .executes(ctx -> dumpPipelineState(ctx.getSource()))))));
     }
 
     @SuppressWarnings("null")
@@ -78,6 +84,29 @@ public class FarLandsCommands {
             source.sendSuccess(() -> Component.translatable("commands.inf_farlands.section.biome.dump"), false);
         } catch (Exception e) {
             InfFarlands.LOGGER.error("BIODUMP server err", e);
+        }
+        return 1;
+    }
+
+    /** dump 玩家当前 chunk 的 per-section 生成状态（PLSTATE）。 */
+    @SuppressWarnings("null")
+    private static int dumpPipelineState(CommandSourceStack source) {
+        try {
+            ServerPlayer player = source.getPlayerOrException();
+            ServerLevel level = player.serverLevel();
+            BlockPos pos = player.blockPosition();
+            ChunkPos cp = new ChunkPos(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ()));
+            InfFarlands.LOGGER.info("PLSTATE chunk={},{}", cp.x, cp.z);
+            ChunkAccess ca = level.getChunk(cp.x, cp.z, ChunkStatus.FULL, false);
+            if (ca instanceof LevelChunk lc) {
+                FarLandsGenState.forEachStage(lc, (sy, stage) ->
+                        InfFarlands.LOGGER.info("PLSTATE   secY={} stage={}", sy, stage));
+            } else {
+                InfFarlands.LOGGER.info("PLSTATE   chunk null");
+            }
+            source.sendSuccess(() -> Component.translatable("commands.inf_farlands.section.pipeline.state"), false);
+        } catch (Exception e) {
+            InfFarlands.LOGGER.error("PLSTATE err", e);
         }
         return 1;
     }

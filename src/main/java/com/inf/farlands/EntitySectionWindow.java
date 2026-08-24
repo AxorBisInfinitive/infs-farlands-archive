@@ -64,4 +64,14 @@ public final class EntitySectionWindow {
         }
         return false;
     }
+
+    /** 遍历并集区间内全部 sectionY（地形管线触发收集用）。区间合并后数量有限。 */
+    public static void forEachSectionInAnyWindow(java.util.function.IntConsumer consumer) {
+        int[] r = ranges;
+        for (int i = 0; i < r.length; i += 2) {
+            for (int sy = r[i]; sy <= r[i + 1]; sy++) {
+                consumer.accept(sy);
+            }
+        }
+    }
 }
