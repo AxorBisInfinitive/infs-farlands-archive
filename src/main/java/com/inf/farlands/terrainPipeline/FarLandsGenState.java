@@ -2,9 +2,9 @@ package com.inf.farlands.terrainPipeline;
 
 import com.inf.farlands.InfFarlands;
 
-import java.util.HashMap;
 import java.util.concurrent.ConcurrentHashMap;
 
+import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.Codec;
 
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -36,8 +36,22 @@ public final class FarLandsGenState {
     public static final int LIGHTED = 2;
 
     private static final Codec<ConcurrentHashMap<Integer, Integer>> MAP_CODEC =
-            Codec.unboundedMap(Codec.INT, Codec.INT)
-                    .xmap(map -> new ConcurrentHashMap<>(map), map -> new HashMap<>(map));
+            Codec.compoundList(Codec.INT, Codec.INT)
+                    .xmap(
+                            pairs -> {
+                                ConcurrentHashMap<Integer, Integer> m = new ConcurrentHashMap<>();
+                                for (Pair<Integer, Integer> p : pairs) {
+                                    m.put(p.getFirst(), p.getSecond());
+                                }
+                                return m;
+                            },
+                            map -> {
+                                java.util.List<Pair<Integer, Integer>> list = new java.util.ArrayList<>(map.size());
+                                for (var e : map.entrySet()) {
+                                    list.add(Pair.of(e.getKey(), e.getValue()));
+                                }
+                                return list;
+                            });
 
     public static final DeferredRegister<AttachmentType<?>> ATTACHMENTS =
             DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, InfFarlands.MODID);
