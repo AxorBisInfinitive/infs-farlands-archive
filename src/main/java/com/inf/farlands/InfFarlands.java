@@ -4,6 +4,7 @@ import com.inf.farlands.network.FarLandsChunkDataPacket;
 import com.inf.farlands.network.FarLandsLightUpdatePacket;
 import com.inf.farlands.network.FarLandsSectionBlocksUpdatePacket;
 import com.inf.farlands.terrain.BetaTerrain;
+import com.inf.farlands.terrainPipeline.FarLandsGenState;
 import com.inf.farlands.tool.clamp.ClampMode;
 import com.inf.farlands.tool.clamp.FarLandsClampStatePacket;
 import com.inf.farlands.tool.clamp.FarLandsClampTogglePacket;
@@ -106,6 +107,7 @@ public class InfFarlands {
     public InfFarlands(IEventBus modBus, ModContainer container) {
         modBus.addListener(this::registerPayloads);
         container.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
+        FarLandsGenState.ATTACHMENTS.register(modBus);
         NeoForge.EVENT_BUS.addListener(this::onServerTick);
         NeoForge.EVENT_BUS.addListener(this::onOverworldLoad);
         NeoForge.EVENT_BUS.addListener(this::onPlayerLogout);

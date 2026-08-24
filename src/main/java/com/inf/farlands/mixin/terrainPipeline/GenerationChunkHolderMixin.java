@@ -1,6 +1,7 @@
 package com.inf.farlands.mixin.terrainPipeline;
 
 import com.inf.farlands.InfFarlands;
+import com.inf.farlands.terrainPipeline.FarLandsGenState;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -134,6 +135,9 @@ public abstract class GenerationChunkHolderMixin {
             levelchunk.registerAllBlockEntitiesAfterLevelLoad();
             levelchunk.registerTickContainerInLevel(level);
             NeoForge.EVENT_BUS.post(new ChunkEvent.Load(levelchunk, isNew));
+
+            // 主线程初始化 per-section 状态 attachment（IdentityHashMap 写只在主线程）
+            FarLandsGenState.initialize(levelchunk);
 
             this.startedWork.set(ChunkStatus.FULL);
 
