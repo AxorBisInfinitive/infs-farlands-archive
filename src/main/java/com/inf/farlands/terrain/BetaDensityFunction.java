@@ -2,7 +2,10 @@ package com.inf.farlands.terrain;
 
 // import com.inf.farlands.Config;
 
+import com.inf.farlands.HashUtil;
 import com.inf.farlands.InfFarlands;
+
+import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -26,6 +29,23 @@ public class BetaDensityFunction implements DensityFunction.SimpleFunction {
     private int cachedCz;
     private final double[] cachedCorners = new double[8];
     private double cachedTemp, cachedHum;
+
+    /**
+     * 网格点密度缓存（key = hashPos(cx,cy,cz)）：每 cell 8 角中相邻 cell 的公共角只算
+     * 一次——每 section 网格点 5×3×5=75（vs 32 cell × 8 角 = 256 次 density）。density
+     * 依赖 temp/hum——biome 变化（cachedTemp/Hum 更新）时 clear（不跨 biome）。
+     */
+    private final Long2DoubleOpenHashMap pointCache = new Long2DoubleOpenHashMap();
+
+    /** 通道 3/4 的 2D 缓存（fy=0，纯 XZ）：按 (cx,cz) 网格点——每 section 5×5=25（vs 256 次 sample）。 */
+    private final Long2DoubleOpenHashMap sample3Cache = new Long2DoubleOpenHashMap();
+    private final Long2DoubleOpenHashMap sample4Cache = new Long2DoubleOpenHashMap();
+
+    {
+        pointCache.defaultReturnValue(Double.NaN);
+        sample3Cache.defaultReturnValue(Double.NaN);
+        sample4Cache.defaultReturnValue(Double.NaN);
+    }
 
     @SuppressWarnings("null")
     @Override
@@ -60,23 +80,24 @@ public class BetaDensityFunction implements DensityFunction.SimpleFunction {
                         QuartPos.fromBlock(x), QuartPos.fromBlock(63), QuartPos.fromBlock(z));
                 if (holder != null) {
                     Biome.ClimateSettings cs = holder.value().getModifiedClimateSettings();
-                    cachedTemp = cs.temperature();
-                    cachedHum = cs.downfall();
+                    double t = cs.temperature();
+                    double h = cs.downfall();
+                    if (t != cachedTemp || h != cachedHum) {
+                        cachedTemp = t;
+                        cachedHum = h;
+                        pointCache.clear(); // biome 变化 → density 依赖 temp/hum 失效（sample 缓存保留）
+                    }
                 }
             }
 
-            int x0 = cx0 * 4;
-            int y0 = cy0 * 8;
-            int z0 = cz0 * 4;
-
-            cachedCorners[0] = BetaTerrainFormula.density(x0, y0, z0, noise, cachedTemp, cachedHum);
-            cachedCorners[1] = BetaTerrainFormula.density(x0 + 4, y0, z0, noise, cachedTemp, cachedHum);
-            cachedCorners[2] = BetaTerrainFormula.density(x0, y0 + 8, z0, noise, cachedTemp, cachedHum);
-            cachedCorners[3] = BetaTerrainFormula.density(x0 + 4, y0 + 8, z0, noise, cachedTemp, cachedHum);
-            cachedCorners[4] = BetaTerrainFormula.density(x0, y0, z0 + 4, noise, cachedTemp, cachedHum);
-            cachedCorners[5] = BetaTerrainFormula.density(x0 + 4, y0, z0 + 4, noise, cachedTemp, cachedHum);
-            cachedCorners[6] = BetaTerrainFormula.density(x0, y0 + 8, z0 + 4, noise, cachedTemp, cachedHum);
-            cachedCorners[7] = BetaTerrainFormula.density(x0 + 4, y0 + 8, z0 + 4, noise, cachedTemp, cachedHum);
+            cachedCorners[0] = pointDensity(noise, cx0, cy0, cz0);
+            cachedCorners[1] = pointDensity(noise, cx0 + 1, cy0, cz0);
+            cachedCorners[2] = pointDensity(noise, cx0, cy0 + 1, cz0);
+            cachedCorners[3] = pointDensity(noise, cx0 + 1, cy0 + 1, cz0);
+            cachedCorners[4] = pointDensity(noise, cx0, cy0, cz0 + 1);
+            cachedCorners[5] = pointDensity(noise, cx0 + 1, cy0, cz0 + 1);
+            cachedCorners[6] = pointDensity(noise, cx0, cy0 + 1, cz0 + 1);
+            cachedCorners[7] = pointDensity(noise, cx0 + 1, cy0 + 1, cz0 + 1);
         }
 
         double fx = (double) (x - cx0 * 4) / 4.0;
@@ -93,6 +114,30 @@ public class BetaDensityFunction implements DensityFunction.SimpleFunction {
                 cachedCorners[6],
                 cachedCorners[7],
                 fx, fy, fz);
+    }
+
+    /** 网格点密度（缓存）：同 (cx,cy,cz) + 同 temp/hum 共享——相邻 cell 公共角只算一次。 */
+    private double pointDensity(BetaTerrainNoise noise, int cx, int cy, int cz) {
+        long key = HashUtil.hashPos(cx, cy, cz);
+        double v = pointCache.get(key);
+        if (Double.isNaN(v)) {
+            v = BetaTerrainFormula.density(cx * 4, cy * 8, cz * 4, noise, cachedTemp, cachedHum,
+                    sample2D(noise, 3, cx, cz), sample2D(noise, 4, cx, cz));
+            pointCache.put(key, v);
+        }
+        return v;
+    }
+
+    /** 通道 3/4 的 2D 采样（fy=0，纯 XZ）：按 (cx,cz) 缓存——同 XZ 网格点共享。 */
+    private double sample2D(BetaTerrainNoise noise, int channel, int cx, int cz) {
+        long key = ((long) cx << 32) | (cz & 0xFFFFFFFFL);
+        Long2DoubleOpenHashMap cache = channel == 3 ? sample3Cache : sample4Cache;
+        double v = cache.get(key);
+        if (Double.isNaN(v)) {
+            v = noise.sample(channel, cx, 0.0, cz);
+            cache.put(key, v);
+        }
+        return v;
     }
 
     private static double lerp3(

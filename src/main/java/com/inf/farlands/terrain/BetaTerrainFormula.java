@@ -15,7 +15,8 @@ public final class BetaTerrainFormula {
 
     public static double density(int blockX, int blockY, int blockZ,
             BetaTerrainNoise noise,
-            double temperature, double humidity) {
+            double temperature, double humidity,
+            double sample3, double sample4) {
         double cx = blockX / CELL_H;
         double cy = blockY / CELL_V;
         double cz = blockZ / CELL_H;
@@ -40,13 +41,13 @@ public final class BetaTerrainFormula {
         tFactor = tFactor * tFactor;
         tFactor = tFactor * tFactor;
         tFactor = 1.0 - tFactor;
-        double noiseFactor = noise.sample(3, cx, 0.0, cz) / 512.0 + 0.5;
+        double noiseFactor = sample3 / 512.0 + 0.5;
         noiseFactor = clamp(noiseFactor, 0.0, 1.0);
         tFactor = tFactor * noiseFactor + 0.5;
 
         // Beta 用噪声湿度（field_4181_h / 8000.0）调海平面，非群系湿度。
         // 调整前范围约 [-8, 8] → 调整后 ±12 格。
-        double noiseHumidity = noise.sample(4, cx, 0.0, cz) / 8000.0;
+        double noiseHumidity = sample4 / 8000.0;
         double hSea = adjustHumiditySeaLevel(noiseHumidity);
         // Beta：湿度噪声 < 0（干燥）时 var27 = 0.0；... var27 += 0.5
         if (noiseHumidity < 0.0)
