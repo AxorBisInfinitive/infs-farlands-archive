@@ -122,22 +122,17 @@ public class InfFarlands {
         }
     }
 
-    /** 关服：全部加载 chunk 的脏 section 写 fsa + 同步 drain 待编码 + 全量刷盘落盘。 */
+    /**
+     * 关服（方向 1，同步路径）：等 IO 队列 drain（所有 doWrite 完成）→ 主线程排空
+     * commit 回调（offsets 更新）→ 同步兜底写仍脏 section + 同步刷盘——无异步回调依赖，
+     * 顺序保证：数据扇区 → offsets → 刷盘全部完成，重进可读。
+     */
     private static void onServerStopping(net.neoforged.neoforge.event.server.ServerStoppingEvent event) {
         try {
             MinecraftServer server = event.getServer();
-            for (ServerLevel level : server.getAllLevels()) {
-                for (ChunkHolder holder : (Iterable<ChunkHolder>) M_GET_CHUNKS
-                        .invoke(level.getChunkSource().chunkMap)) {
-                    LevelChunk chunk = holder.getTickingChunk();
-                    if (chunk != null) {
-                        com.inf.farlands.serialize.SectionLifecycle.flushChunk(chunk);
-                    }
-                }
-            }
-            // 同步 drain 待编码队列（主线程编码全部剩余 + 提交写）→ 再等 IO 落盘
-            com.inf.farlands.serialize.SectionLifecycle.drainAllNow();
-            com.inf.farlands.serialize.SectionIO.flushAllAndWait();
+            com.inf.farlands.serialize.SectionIO.awaitIODrain();
+            com.inf.farlands.serialize.SectionIO.drainMainThreadTasks();
+            com.inf.farlands.serialize.SectionLifecycle.shutdownSyncFlush(server);
         } catch (Exception e) {
             LOGGER.error("farlands: fsa shutdown flush failed", e);
         }

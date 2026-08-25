@@ -47,7 +47,7 @@ import net.minecraft.world.level.lighting.LevelLightEngine;
  *   encode/写失败：不 commit（dirty 保留重试）
  *
  * 触发：cleanup（窗口变化，边界外脏入队 CLEANUP）/ flushChunk（卸载，脏入队 PERSIST）/
- *   flushAllDirty（每 6000 tick，全部脏入队 PERSIST）/ drainAllNow（关服同步 drain）。
+ *   flushAllDirty（每 6000 tick，全部脏入队 PERSIST）/ shutdownSyncFlush（关服同步兜底）。
  */
 public final class SectionLifecycle {
 
@@ -185,11 +185,59 @@ public final class SectionLifecycle {
         submitBatches(levelByPath, persistByFile, persistUnits, false);
     }
 
-    /** 关服：同步 drain 全部待编码（主线程）——调用方随后 flushAllAndWait 等 IO 落盘。 */
-    public static void drainAllNow() {
-        while (!pendingEncode.isEmpty()) {
-            tick(); // 每轮 256，循环至空
+    /** 关服同步兜底（方向 1）：仍脏 section 同步 encode+prepare+doWrite+commit + 同步刷盘。
+     * 调用方已 awaitIODrain（IO 队列空）+ drainMainThreadTasks（commit 回调执行完）——
+     * 本方法处理屏障后新标脏的（罕见），全主线程同步，无异步回调依赖。 */
+    public static void shutdownSyncFlush(MinecraftServer server) {
+        Map<Path, List<SectionStorage.PendingWrite>> byFile = new LinkedHashMap<>();
+        Map<Path, List<CleanupUnit>> unitsByFile = new LinkedHashMap<>();
+        for (ServerLevel level : server.getAllLevels()) {
+            for (ChunkHolder holder : getChunks(level)) {
+                LevelChunk lc = holder.getTickingChunk();
+                if (lc == null) {
+                    continue;
+                }
+                WindowedChunk wc = (WindowedChunk) lc;
+                for (Integer sy : wc.windowedAllSections().keySet()) {
+                    if (!wc.isSectionDirty(sy)) {
+                        continue;
+                    }
+                    byte[] entry = encodeNow(new EncodeUnit(lc, sy, false)); // PERSIST 语义
+                    if (entry == null) {
+                        continue;
+                    }
+                    ChunkPos cp = lc.getPos();
+                    Path path = SectionIO.filePath(level, cp.x, cp.z, sy);
+                    SectionStorage st = SectionIO.getOrOpen(path);
+                    SectionStorage.PendingWrite pw = st.prepareWrite(
+                            SectionStorage.slotIndex(cp.x & 31, cp.z & 31, sy & 31), entry);
+                    if (pw != null) {
+                        byFile.computeIfAbsent(path, k -> new ArrayList<>()).add(pw);
+                        unitsByFile.computeIfAbsent(path, k -> new ArrayList<>())
+                                .add(new CleanupUnit(lc, sy));
+                    }
+                }
+            }
         }
+        // 同步写（主线程 file.write）+ commit + 清 dirty
+        for (Map.Entry<Path, List<SectionStorage.PendingWrite>> e : byFile.entrySet()) {
+            Path path = e.getKey();
+            SectionStorage st = SectionIO.getOrOpen(path);
+            try {
+                st.doWrite(e.getValue());
+            } catch (Exception ex) {
+                InfFarlands.LOGGER.error("fsa shutdown write failed {}", path, ex);
+                continue;
+            }
+            for (SectionStorage.PendingWrite pw : e.getValue()) {
+                st.commitWrite(pw);
+            }
+            for (CleanupUnit u : unitsByFile.get(path)) {
+                ((WindowedChunk) u.chunk()).clearSectionDirty(u.sectionY());
+            }
+        }
+        // 同步刷盘全部缓存文件
+        SectionIO.flushAllSync();
     }
 
     /** 提交写批；onAllDone 按 mode：cleanup → commit + 删内存；persist → commit + 清 dirty。 */

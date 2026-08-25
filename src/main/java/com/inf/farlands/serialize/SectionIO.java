@@ -220,35 +220,57 @@ public final class SectionIO {
 
     // ---- 刷盘/关闭 ----
 
-    /** 主线程：全量刷盘并等待完成（关服用；队列顺序保证此前提交的写任务先执行）。 */
-    public static void flushAllAndWait() {
-        List<Path> paths = new ArrayList<>(cache.keySet());
-        CountDownLatch latch = new CountDownLatch(paths.size());
-        for (Path p : paths) {
+    /** 关服：等 IO 队列 drain（屏障任务，无超时——IO 单线程必然执行）。 */
+    public static void awaitIODrain() {
+        CountDownLatch latch = new CountDownLatch(1);
+        submit(() -> latch.countDown());
+        try {
+            latch.await();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /** 关服：主线程排空 pending 任务（commit 回调等）。单任务异常跳过不中断。 */
+    public static void drainMainThreadTasks() {
+        try {
+            Object main = F_MAIN_EXECUTOR.get(null);
+            if (main instanceof net.minecraft.util.thread.BlockableEventLoop<?> loop) {
+                @SuppressWarnings("unchecked")
+                net.minecraft.util.thread.BlockableEventLoop<Runnable> l =
+                        (net.minecraft.util.thread.BlockableEventLoop<Runnable>) loop;
+                int guard = 0;
+                while (guard++ < 100000) {
+                    try {
+                        if (!l.pollTask()) {
+                            break;
+                        }
+                    } catch (Exception e) {
+                        // 单个任务异常：跳过继续排空（防御 vanilla 残留任务）
+                    }
+                }
+            }
+        } catch (Exception e) {
+            // 反射失败：跳过（防御）
+        }
+    }
+
+    /** 关服：主线程同步刷盘全部缓存文件（flushAggregate + writePages）。 */
+    public static void flushAllSync() {
+        for (Path p : new ArrayList<>(cache.keySet())) {
             SectionStorage st = cache.get(p);
             if (st == null) {
-                latch.countDown();
                 continue;
             }
             List<SectionStorage.PageWrite> pages = st.flushAggregate();
             if (pages.isEmpty()) {
-                latch.countDown();
                 continue;
             }
-            submit(() -> {
-                try {
-                    st.writePages(pages);
-                } catch (Exception e) {
-                    com.inf.farlands.InfFarlands.LOGGER.error("fsa flush failed {}", p, e);
-                } finally {
-                    latch.countDown();
-                }
-            });
-        }
-        try {
-            latch.await(10, TimeUnit.SECONDS);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
+            try {
+                st.writePages(pages);
+            } catch (Exception e) {
+                com.inf.farlands.InfFarlands.LOGGER.error("fsa flushAllSync failed {}", p, e);
+            }
         }
     }
 
