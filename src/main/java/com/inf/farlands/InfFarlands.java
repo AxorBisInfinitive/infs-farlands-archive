@@ -452,8 +452,14 @@ int s = sy;
                         ChunkAccess chunk = level.getChunkSource()
                                 .getChunk(e.chunkX(), e.chunkZ(), ChunkStatus.FULL, false);
                         if (!(chunk instanceof LevelChunk lc)) {
+                            // 诊断：§5 到达时 chunk 未加载 → 丢弃（服务端已出队不重发）——与
+                            // CHUNKPKT 时序对比验证竞态（H1）
+                            InfFarlands.LOGGER.info("P5RECV chunk={},{} sy={} loaded=false",
+                                    e.chunkX(), e.chunkZ(), e.sectionY());
                             continue;
                         }
+                        InfFarlands.LOGGER.debug("P5RECV chunk={},{} sy={} loaded=true",
+                                e.chunkX(), e.chunkZ(), e.sectionY());
                         ((WindowedChunk) lc).setLastPacketWindow(minY, minY + ((WindowedChunk) lc).windowHalfBelow() + ((WindowedChunk) lc).windowHalfAbove());
                         // 不可变切换：新建 section 整体替换（PalettedContainer.read 的 createOrReuseData
                         // 会复用现有 Data 原地改 palette——与渲染编译线程并发读时读到 palette 中间状态
@@ -472,6 +478,10 @@ int s = sy;
                             le.queueSectionData(LightLayer.SKY, SectionPos.of(lc.getPos(), e.sectionY()), sl);
                         }
                         level.setSectionDirtyWithNeighbors(e.chunkX(), e.sectionY(), e.chunkZ());
+                        InfFarlands.LOGGER.debug("P5APPLY chunk={},{} sy={} held=[{},{}]",
+                                e.chunkX(), e.chunkZ(), e.sectionY(),
+                                ((WindowedChunk) lc).lastPacketMinY(),
+                                ((WindowedChunk) lc).lastPacketMaxY());
                     }
                 });
 
