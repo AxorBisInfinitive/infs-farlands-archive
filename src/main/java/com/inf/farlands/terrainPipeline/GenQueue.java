@@ -93,6 +93,9 @@ public final class GenQueue {
 
     /** XZ 触发：chunk 短路完成（主线程）→ 无在途时入队一个 chunk 级任务（execute 扫窗口并集）。 */
     public static void enqueueChunk(LevelChunk chunk) {
+        if (InfFarlands.genLoopThrottle()) {
+            InfFarlands.LOGGER.info("GENLOOP enqueueChunk chunk={}", chunk.getPos());
+        }
         long key = chunk.getPos().toLong();
         if (CHUNK_IN_FLIGHT.computeIfAbsent(key, k -> new AtomicBoolean()).compareAndSet(false, true)) {
             synchronized (QUEUE) {
