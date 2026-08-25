@@ -93,12 +93,6 @@ public final class GenQueue {
         }
     }
 
-    /** 生成任务锁冲突 requeue：放回队列重试（CHUNK_IN_FLIGHT 保持，不重复入队）。 */
-    static void requeue(LevelChunk chunk) {
-        QUEUE.add(new GenTask(chunk));
-        wakeConsumer();
-    }
-
     /** execute 完成回调：清在途 + 再检查窗口并集内未 GEN（覆盖 execute 期间新入队 section）。 */
     static void completeTask(LevelChunk chunk) {
         long key = chunk.getPos().toLong();
