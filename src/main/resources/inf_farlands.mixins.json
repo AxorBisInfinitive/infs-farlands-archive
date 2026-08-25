@@ -63,8 +63,6 @@
     "outsideWorld.WorldBorderMixin",
 
     "worldOverflowFix.LevelRendererMixin",
-    "worldOverflowFix.ServerChunkCacheGetChunkMixin",
-    "worldOverflowFix.StructureManagerMixin",
     "render.RenderChunkMixin",
     "render.RenderSectionMixin",
     "render.SectionOcclusionGraphMixin",

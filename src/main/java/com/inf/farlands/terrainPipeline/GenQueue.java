@@ -93,14 +93,10 @@ public final class GenQueue {
         // 的由 completeTask 再检查兜底
     }
 
-    /** XZ 触发：chunk 短路完成（主线程）→ 无在途时入队一个 chunk 级任务（execute 扫窗口并集）。 */
     /** XZ 触发：chunk 短路完成（主线程）→ 在任一玩家追踪范围（含外圈）内才入队。
      *  过滤视距外 chunk：Beardifier.getChunk(STRUCTURE_REFERENCES, require=true) 强制加载
      *  远处触发短路 → 不入队（防洪水级联 + 客户端 0 层黑）。 */
     public static void enqueueChunk(LevelChunk chunk) {
-        if (InfFarlands.genLoopThrottle()) {
-            InfFarlands.LOGGER.info("GENLOOP enqueueChunk chunk={}", chunk.getPos());
-        }
         if (!isTrackedByAnyPlayer(chunk)) {
             return; // 视距外：不入队（远处语义=未生成）
         }
@@ -136,9 +132,6 @@ public final class GenQueue {
             inFlight.set(false);
         }
         if (hasUnprocessed(chunk)) {
-            if (InfFarlands.genLoopThrottle()) {
-                InfFarlands.LOGGER.info("GENLOOP reAdd chunk={} missing={}", chunk.getPos(), missingSections(chunk));
-            }
             if (CHUNK_IN_FLIGHT.computeIfAbsent(key, k -> new AtomicBoolean()).compareAndSet(false, true)) {
                 synchronized (QUEUE) {
                     QUEUE.add(new GenTask(chunk));
@@ -146,20 +139,6 @@ public final class GenQueue {
                 wakeConsumer();
             }
         }
-    }
-
-    /** 窗口并集内该 chunk 仍未 GEN 的 section（诊断：定位无限 re-add 的未收敛 section）。 */
-    private static List<Integer> missingSections(LevelChunk chunk) {
-        List<Integer> missing = new ArrayList<>();
-        EntitySectionWindow.forEachSectionInAnyWindow(sy -> {
-            if (sy > Constants.MAX_CHUNK - 1 || sy < -Constants.MAX_CHUNK) {
-                return;
-            }
-            if (!FarLandsGenState.isOrAfter(chunk, sy, FarLandsGenState.GEN)) {
-                missing.add(sy);
-            }
-        });
-        return missing;
     }
 
     /** 该 chunk 在窗口并集内是否仍有未 GEN section（clamp 段顶防溢出）。 */
