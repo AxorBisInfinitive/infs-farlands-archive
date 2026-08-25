@@ -695,6 +695,23 @@ taskLocal.clear(); // 批次入口
         }
     }
 
+    /**
+     * 4 邻居的 ChunkSkyLightSources 是否就绪（已加载但未 fillFrom = 未就绪；未加载 =
+     * 视为就绪空气）。播种读邻居边界列光源（lowestN/S/W/E）决定方向位——邻居未 fillFrom
+     * 时方向位保守（不溢光）→ 边界列黑。调用方（lightChunk 播种）未就绪应 requeue 等待。
+     */
+    public boolean skyNeighborsReady(int cx, int cz) {
+        return isSkyReady(cx, cz - 1) && isSkyReady(cx, cz + 1)
+                && isSkyReady(cx - 1, cz) && isSkyReady(cx + 1, cz);
+    }
+
+    private boolean isSkyReady(int cx, int cz) {
+        LightChunk lc = getChunk(cx, cz);
+        if (lc == null) return true; // 未加载 = 空气
+        ChunkSkyLightSources src = lc.getSkyLightSources();
+        return src == null || src.getHighestLowestSourceY() != Integer.MIN_VALUE;
+    }
+
     private void propagateLightSourcesLocked(ChunkPos pos) {
         int cx = pos.x, cz = pos.z;
 

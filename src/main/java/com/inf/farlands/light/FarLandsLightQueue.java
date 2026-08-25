@@ -194,6 +194,8 @@ public final class FarLandsLightQueue {
         public boolean isQueued;
         public boolean isExecuting;
         public boolean isTicketAdded;
+        /** 播种未就绪（邻居 ChunkSkyLightSources 未 fillFrom）重试计数——超限放弃等待。 */
+        public volatile int retryCount;
         public final CompletableFuture<Void> onComplete = new CompletableFuture<>();
 
         public ChunkWork(long chunkKey) {

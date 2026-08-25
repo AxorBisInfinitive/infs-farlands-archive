@@ -33,6 +33,8 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.LightChunkGetter;
 import net.minecraft.world.level.lighting.LayerLightEventListener;
 
+import java.util.concurrent.locks.LockSupport;
+
 /**
  * FarLands 光照引擎，替代 vanilla 的 {@code LevelLightEngine} 与
  * {@code ThreadedLevelLightEngine}。
@@ -53,6 +55,9 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
     final FarLandsSkyLightEngine skyEngine;
     final FarLandsBlockLightEngine blockEngine;
     final LightChunkGetter chunkSource;
+
+    /** 播种等邻居就绪的最大重试次数（超限放弃等待，防窗口外/永不 fillFrom 邻居 requeue 无限）。 */
+    private static final int MAX_SEED_RETRY = 100;
 
     // ---- 服务端并行（客户端为 null）----
 
@@ -422,6 +427,7 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
     }
 
     private void executeTask(FarLandsLightQueue.ChunkWork tasks, int cx, int cz) {
+        boolean retry = false;
         try {
             if (tasks.isUnload) {
                 blockEngine.removeChunk(new ChunkPos(cx, cz));
@@ -431,11 +437,18 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
                 FarLandsBlockLightEngine blk = getBlockForTask();
                 try {
                     if (tasks.seedTasks != null) {
-                        for (Runnable r : tasks.seedTasks) {
-                            r.run();
+                        // 播种需 4 邻居 ChunkSkyLightSources 就绪（时序：邻居 fill 完才 fillFrom；
+                        // 未就绪时播种读邻居方向位保守 → 边界列黑）。未就绪 → 整批跳过 requeue
+                        // 等下一轮（幂等）；retry 超限放弃（邻居永不 fillFrom 如窗口外）→ 播种照常。
+                        if (skyEngine == null || skyEngine.skyNeighborsReady(cx, cz) || tasks.retryCount >= MAX_SEED_RETRY) {
+                            for (Runnable r : tasks.seedTasks) {
+                                r.run();
+                            }
+                        } else {
+                            retry = true;
                         }
                     }
-                    if (!tasks.blockChanges.isEmpty() || tasks.sectionChanges != null) {
+                    if (!retry && (!tasks.blockChanges.isEmpty() || tasks.sectionChanges != null)) {
                         blk.processBlocksChanged(cx, cz, tasks.blockChanges, tasks.sectionChanges);
                         if (skyEngine != null) {
                             sky.processBlocksChanged(cx, cz, tasks.blockChanges, tasks.sectionChanges);
@@ -450,19 +463,27 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
             InfFarlands.LOGGER.error("Light task exception chunk={},{}", cx, cz, t);
         } finally {
             taskLock.unlock(cx, cz);
-            tasks.onComplete.complete(null);
-            // 任务完成补唤醒：防 drainLight 单例漏调度——残留任务由在跑任务的
-            // 完成链式续接（light future 落地 → 生成继续 → getChunk 解除阻塞）
-            wakeConsumer();
-            // ticket 移除必须主线程（ScalableLux：ticket 操作非线程安全）
-            mainExecutor().execute(() -> {
-                if (queue.removeWorkRef(tasks.chunkKey) <= 0) {
-                    ServerLevel level = (ServerLevel) chunkSource.getLevel();
-                    level.getChunkSource().removeRegionTicket(
-                            FarLandsLightQueue.CHUNK_WORK_TICKET,
-                            new ChunkPos(cx, cz), 0, Unit.INSTANCE);
-                }
-            });
+            if (retry) {
+                tasks.retryCount++;
+                long backoff = Math.min(100_000_000L, 1_000_000L << Math.min(tasks.retryCount, 7)); // 1ms→×2→100ms
+                LockSupport.parkNanos(backoff);
+                queue.requeue(tasks); // 重新入队；onComplete 不完成（lightChunk future 挂起，GEN 保持）、ticket 保持
+                wakeConsumer(); // requeue 后重启 drainLight 处理
+            } else {
+                tasks.onComplete.complete(null);
+                // 任务完成补唤醒：防 drainLight 单例漏调度——残留任务由在跑任务的
+                // 完成链式续接（light future 落地 → 生成继续 → getChunk 解除阻塞）
+                wakeConsumer();
+                // ticket 移除必须主线程（ScalableLux：ticket 操作非线程安全）
+                mainExecutor().execute(() -> {
+                    if (queue.removeWorkRef(tasks.chunkKey) <= 0) {
+                        ServerLevel level = (ServerLevel) chunkSource.getLevel();
+                        level.getChunkSource().removeRegionTicket(
+                                FarLandsLightQueue.CHUNK_WORK_TICKET,
+                                new ChunkPos(cx, cz), 0, Unit.INSTANCE);
+                    }
+                });
+            }
         }
     }
 
