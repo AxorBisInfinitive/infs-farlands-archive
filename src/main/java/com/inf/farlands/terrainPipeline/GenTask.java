@@ -14,8 +14,6 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.LevelChunk;
 
-import java.util.concurrent.locks.LockSupport;
-
 /**
  * chunk 级生成任务（状态转换批）：一个任务 = 一个 chunk，execute 时收集玩家窗口
  * 并集内该 chunk 未生成的 section，按连续段分组，每段一个 NoiseChunk 填充（批量
@@ -54,11 +52,9 @@ public final class GenTask {
         LightTaskLock taskLock = null;
         if (serverLevel.getChunkSource().getLightEngine() instanceof FarLandsLightEngine fle) {
             taskLock = fle.getTaskLock();
-            // 等待获取锁：光照播种任务（持锁有限，finally 必放）占用本 chunk 时 park
-            // 退避等待，而非 requeue——requeue 会立即被 drainGen 重新 poll 再 execute
-            // → 忙循环占满 genPool（4 worker 全空转，其他 chunk fill 饿死）。
-            while (!taskLock.tryLock(pos.x, pos.z, 0)) {
-                LockSupport.parkNanos(1_000_000L); // 1ms 退避，防忙循环
+            if (!taskLock.tryLock(pos.x, pos.z, 0)) {
+                GenQueue.requeue(chunk); // 光照任务占用本 chunk（播种可能读它）→ 放回队列重试
+                return;
             }
         }
         try {
