@@ -1,54 +1,86 @@
 package com.inf.farlands.terrainPipeline;
 
+import com.inf.farlands.Constants;
+import com.inf.farlands.EntitySectionWindow;
 import com.inf.farlands.InfFarlands;
 
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.ArrayList;
+import java.util.List;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.LevelChunk;
 
 /**
- * per-section 生成任务（状态转换批的最小形态：作用域 = 单个 section）。
+ * chunk 级生成任务（状态转换批）：一个任务 = 一个 chunk，execute 时收集玩家窗口
+ * 并集内该 chunk 未生成的 section，按连续段分组，每段一个 NoiseChunk 填充（批量
+ * fill——固定成本从 per-section ×34 降到 per-段 1 次）。
  *
- * 瞬态：触发即建、执行即毁。执行体 = 填 beta 地形（NoiseFiller，1 section =
- * 1 NoiseChunk，含极端 Y 边境之地）+ 推进 GEN + 报告 notifyGenerated（光照触发
- * 交给 GenQueue chunk 级去重）。持 LevelChunk 强引用（防 GC；chunk 卸载后执行
- * 写入已卸载数据区，无害）。
+ * 瞬态：触发即建、执行即毁。持 LevelChunk 强引用（防 GC；chunk 卸载后执行写入
+ * 已卸载数据区，无害）。
  *
- * 并发：fill 更新 chunk 共享 heightmap（BitStorage 非线程安全）——synchronized(chunk)
- * 串行同 chunk 的 fill（不同 chunk 并行，4 worker 有效）。
+ * 并发：同 chunk 至多一个任务在途（GenQueue.CHUNK_IN_FLIGHT CAS 去重）——因此
+ * fill 无并发写 heightmap，无需 synchronized(chunk)；不同 chunk 并行（4 worker）。
+ *
+ * 执行后 GenQueue.completeTask 清在途 + 再检查窗口并集内未 GEN（覆盖 execute 期间
+ * 新入队的 section），保证窗口并集内未生成最终被清空。
  */
 public final class GenTask {
 
-    /** 诊断：已打 GENFILLSECCALL 的 secY（每 secY 首次打一次，定位"只 secY=0"）。 */
-    private static final Set<Integer> LOGGED_SECYS = ConcurrentHashMap.newKeySet();
-
     private final LevelChunk chunk;
-    private final int sectionY;
 
-    public GenTask(LevelChunk chunk, int sectionY) {
+    public GenTask(LevelChunk chunk) {
         this.chunk = chunk;
-        this.sectionY = sectionY;
     }
 
     public void execute() {
-        if (FarLandsGenState.isOrAfter(chunk, sectionY, FarLandsGenState.GEN)) {
-            return; // 幂等：入队到执行间重复触发，已生成跳过
-        }
-        if (LOGGED_SECYS.add(sectionY)) {
-            InfFarlands.LOGGER.info("GENFILLSECCALL chunk={} secY={}", chunk.getPos(), sectionY);
-        }
         Level level = chunk.getLevel();
-        if (level instanceof ServerLevel serverLevel) {
-            synchronized (chunk) {
-                GenQueue.filler(serverLevel).fill(serverLevel, chunk, sectionY);
-            }
-            // fill 直接写 section 无 vanilla 广播 → 补入发送队列（下 tick flush 发 §5 包）
-            InfFarlands.enqueueSectionSend(chunk, sectionY);
+        if (!(level instanceof ServerLevel serverLevel)) {
+            GenQueue.completeTask(chunk);
+            return;
         }
-        FarLandsGenState.setStage(chunk, sectionY, FarLandsGenState.GEN);
-        GenQueue.notifyGenerated(chunk); // 光照触发（chunk 级去重，见 GenQueue）
+        List<int[]> segments = collectSegments();
+        if (!segments.isEmpty()) {
+            for (int[] seg : segments) {
+                GenQueue.filler(serverLevel).fill(serverLevel, chunk, seg[0], seg[1]);
+                for (int sy = seg[0]; sy <= seg[1]; sy++) {
+                    FarLandsGenState.setStage(chunk, sy, FarLandsGenState.GEN);
+                    // fill 直接写 section 无 vanilla 广播 → 补入发送队列（下 tick flush 发 §5 包）
+                    InfFarlands.enqueueSectionSend(chunk, sy);
+                }
+            }
+            GenQueue.notifyGenerated(chunk); // 光照触发（chunk 级去重，见 GenQueue）
+        }
+        GenQueue.completeTask(chunk);
+    }
+
+    /** 收集该 chunk 在窗口并集内、未 GEN、可玩范围（clamp 段顶防 cellStartBlockY 溢出）的连续段。 */
+    private List<int[]> collectSegments() {
+        List<int[]> segments = new ArrayList<>();
+        int[] curMin = {0};
+        int[] curMax = {-1};
+        boolean[] open = {false};
+        EntitySectionWindow.forEachSectionInAnyWindow(sy -> {
+            if (sy > Constants.MAX_CHUNK - 1 || sy < -Constants.MAX_CHUNK) {
+                return;
+            }
+            if (FarLandsGenState.isOrAfter(chunk, sy, FarLandsGenState.GEN)) {
+                return;
+            }
+            if (open[0] && sy == curMax[0] + 1) {
+                curMax[0] = sy;
+            } else {
+                if (open[0]) {
+                    segments.add(new int[]{curMin[0], curMax[0]});
+                }
+                curMin[0] = sy;
+                curMax[0] = sy;
+                open[0] = true;
+            }
+        });
+        if (open[0]) {
+            segments.add(new int[]{curMin[0], curMax[0]});
+        }
+        return segments;
     }
 }

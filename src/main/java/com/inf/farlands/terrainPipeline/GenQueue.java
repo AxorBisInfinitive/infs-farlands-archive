@@ -1,6 +1,7 @@
 package com.inf.farlands.terrainPipeline;
 
 import com.inf.farlands.Config;
+import com.inf.farlands.Constants;
 import com.inf.farlands.EntitySectionWindow;
 import com.inf.farlands.InfFarlands;
 
@@ -43,6 +44,9 @@ public final class GenQueue {
     /** 每 chunk 光照在途标志（chunkKey → CAS；卸载残留接受，量小）。 */
     private static final ConcurrentHashMap<Long, AtomicBoolean> LIGHT_IN_FLIGHT = new ConcurrentHashMap<>();
 
+    /** 每 chunk 生成在途标志（chunkKey → CAS）——同 chunk 至多一个生成任务，防并发写 heightmap。 */
+    private static final ConcurrentHashMap<Long, AtomicBoolean> CHUNK_IN_FLIGHT = new ConcurrentHashMap<>();
+
     /** NoiseFiller 惰性缓存（per JVM 一个，settings/fluidPicker 从第一个 level 拿）。 */
     private static volatile NoiseFiller noiseFiller;
 
@@ -66,23 +70,56 @@ public final class GenQueue {
 
     // ---- 触发入队（主线程） ----
 
-    /** Y 触发：单 section 入队（主线程）。幂等：已生成不入队。 */
+    /** Y 触发：单 section 请求（主线程）。幂等：已生成不入队；入队粒度 = chunk 级任务。 */
     public static void enqueue(LevelChunk chunk, int sectionY) {
         if (FarLandsGenState.isOrAfter(chunk, sectionY, FarLandsGenState.GEN)) {
             return;
         }
-        QUEUE.add(new GenTask(chunk, sectionY));
-        wakeConsumer();
+        long key = chunk.getPos().toLong();
+        if (CHUNK_IN_FLIGHT.computeIfAbsent(key, k -> new AtomicBoolean()).compareAndSet(false, true)) {
+            QUEUE.add(new GenTask(chunk));
+            wakeConsumer();
+        }
+        // 已在途：不重复入队——在途任务 execute 扫窗口并集（含此 section）；execute 后新入队
+        // 的由 completeTask 再检查兜底
     }
 
-    /** XZ 触发：chunk 短路完成（主线程）→ 收集玩家窗口并集内未生成的 section 入队。 */
+    /** XZ 触发：chunk 短路完成（主线程）→ 无在途时入队一个 chunk 级任务（execute 扫窗口并集）。 */
     public static void enqueueChunk(LevelChunk chunk) {
+        long key = chunk.getPos().toLong();
+        if (CHUNK_IN_FLIGHT.computeIfAbsent(key, k -> new AtomicBoolean()).compareAndSet(false, true)) {
+            QUEUE.add(new GenTask(chunk));
+            wakeConsumer();
+        }
+    }
+
+    /** execute 完成回调：清在途 + 再检查窗口并集内未 GEN（覆盖 execute 期间新入队 section）。 */
+    static void completeTask(LevelChunk chunk) {
+        long key = chunk.getPos().toLong();
+        AtomicBoolean inFlight = CHUNK_IN_FLIGHT.get(key);
+        if (inFlight != null) {
+            inFlight.set(false);
+        }
+        if (hasUnprocessed(chunk)) {
+            if (CHUNK_IN_FLIGHT.computeIfAbsent(key, k -> new AtomicBoolean()).compareAndSet(false, true)) {
+                QUEUE.add(new GenTask(chunk));
+                wakeConsumer();
+            }
+        }
+    }
+
+    /** 该 chunk 在窗口并集内是否仍有未 GEN section（clamp 段顶防溢出）。 */
+    private static boolean hasUnprocessed(LevelChunk chunk) {
+        boolean[] found = new boolean[1];
         EntitySectionWindow.forEachSectionInAnyWindow(sy -> {
+            if (sy > Constants.MAX_CHUNK - 1 || sy < -Constants.MAX_CHUNK) {
+                return;
+            }
             if (!FarLandsGenState.isOrAfter(chunk, sy, FarLandsGenState.GEN)) {
-                QUEUE.add(new GenTask(chunk, sy));
+                found[0] = true;
             }
         });
-        wakeConsumer();
+        return found[0];
     }
 
     /** onServerTick 每 tick 唤醒（submit 一批）。 */

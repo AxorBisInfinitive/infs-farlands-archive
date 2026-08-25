@@ -109,8 +109,8 @@ public final class NoiseFiller {
         }
     }
 
-    /** 填一个 section 的 beta 地形（1 section = 1 NoiseChunk）。调用方保证同 chunk 串行。 */
-    public void fill(ServerLevel level, ChunkAccess chunk, int sectionY) {
+    /** 填一段 section 的 beta 地形（1 段 = 1 NoiseChunk）。调用方保证同 chunk 串行。 */
+    public void fill(ServerLevel level, ChunkAccess chunk, int minSectionY, int maxSectionY) {
         try {
             NoiseSettings orig = settings.noiseSettings();
             int noiseH = orig.noiseSizeHorizontal();
@@ -118,8 +118,9 @@ public final class NoiseFiller {
             int cellW = QuartPos.toBlock(noiseH);
             int cellH = QuartPos.toBlock(noiseV);
 
-            // 构建恰好覆盖该 section 的 NoiseSettings（避免 NoiseSettings.create 的 MAX_Y 校验）
-            NoiseSettings customNS = CTOR_NOISE_SETTINGS.newInstance(sectionY * 16, 16, noiseH, noiseV);
+            // 构建恰好覆盖该段 section 的 NoiseSettings（避免 NoiseSettings.create 的 MAX_Y 校验）
+            NoiseSettings customNS = CTOR_NOISE_SETTINGS.newInstance(
+                    minSectionY * 16, (maxSectionY - minSectionY + 1) * 16, noiseH, noiseV);
 
             RandomState randomState = level.getChunkSource().randomState();
             Beardifier beardifier = Beardifier.forStructuresInChunk(level.structureManager(), chunk.getPos());
@@ -134,7 +135,7 @@ public final class NoiseFiller {
             int minCellY = Mth.floorDiv(customNS.minY(), cellH);
             int cellCountY = Mth.floorDiv(customNS.height(), cellH);
 
-            doFillRangeWithNoiseChunk(nc, chunk, sectionY, sectionY, minCellY, cellCountY);
+            doFillRangeWithNoiseChunk(nc, chunk, minSectionY, maxSectionY, minCellY, cellCountY);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
@@ -167,7 +168,7 @@ public final class NoiseFiller {
                 }
             }
             if (totalBlocks > 0) {
-                InfFarlands.LOGGER.info("GENFILLSEC chunk={} secY={} blocks={}", cpos, minSection, totalBlocks);
+                InfFarlands.LOGGER.info("GENFILLSEC chunk={} secY=[{}..{}] blocks={}", cpos, minSection, maxSection, totalBlocks);
             }
         } catch (Exception e) {
             throw new RuntimeException(e);
