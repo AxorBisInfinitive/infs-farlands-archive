@@ -368,11 +368,6 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
      */
     private final AtomicBoolean consumerActive = new AtomicBoolean();
 
-    /** 生成任务（GenTask）访问：fill 拿半径 0 锁与光照播种（半径 2）互斥，防读半填邻居。 */
-    public LightTaskLock getTaskLock() {
-        return this.taskLock;
-    }
-
     /** 唤醒后台调度循环（CAS 单例；已在跑则跳过）。 */
     private void wakeConsumer() {
         if (consumerActive.compareAndSet(false, true)) {
