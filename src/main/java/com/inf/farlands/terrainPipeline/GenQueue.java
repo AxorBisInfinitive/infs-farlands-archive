@@ -6,8 +6,9 @@ import com.inf.farlands.EntitySectionWindow;
 import com.inf.farlands.InfFarlands;
 import com.inf.farlands.light.FarLandsLightEngine;
 
+import java.util.Comparator;
+import java.util.PriorityQueue;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
@@ -32,7 +33,8 @@ import net.minecraft.world.level.chunk.LevelChunk;
  */
 public final class GenQueue {
 
-    private static final ConcurrentLinkedQueue<GenTask> QUEUE = new ConcurrentLinkedQueue<>();
+    /** 生成任务队列（按距最近玩家距离优先级——近先生成；synchronized 保护，PriorityQueue 非线程安全）。 */
+    private static final PriorityQueue<GenTask> QUEUE = new PriorityQueue<>(Comparator.comparingInt(GenTask::priority));
 
     private static final ExecutorService POOL = Executors.newFixedThreadPool(4, r -> {
         Thread t = new Thread(r, "farlands-gen");
@@ -78,7 +80,9 @@ public final class GenQueue {
         }
         long key = chunk.getPos().toLong();
         if (CHUNK_IN_FLIGHT.computeIfAbsent(key, k -> new AtomicBoolean()).compareAndSet(false, true)) {
-            QUEUE.add(new GenTask(chunk));
+            synchronized (QUEUE) {
+                QUEUE.add(new GenTask(chunk));
+            }
             wakeConsumer();
         }
         // 已在途：不重复入队——在途任务 execute 扫窗口并集（含此 section）；execute 后新入队
@@ -89,7 +93,9 @@ public final class GenQueue {
     public static void enqueueChunk(LevelChunk chunk) {
         long key = chunk.getPos().toLong();
         if (CHUNK_IN_FLIGHT.computeIfAbsent(key, k -> new AtomicBoolean()).compareAndSet(false, true)) {
-            QUEUE.add(new GenTask(chunk));
+            synchronized (QUEUE) {
+                QUEUE.add(new GenTask(chunk));
+            }
             wakeConsumer();
         }
     }
@@ -103,7 +109,9 @@ public final class GenQueue {
         }
         if (hasUnprocessed(chunk)) {
             if (CHUNK_IN_FLIGHT.computeIfAbsent(key, k -> new AtomicBoolean()).compareAndSet(false, true)) {
-                QUEUE.add(new GenTask(chunk));
+                synchronized (QUEUE) {
+                    QUEUE.add(new GenTask(chunk));
+                }
                 wakeConsumer();
             }
         }
@@ -195,7 +203,10 @@ public final class GenQueue {
         try {
             int budget = Config.maxGenTasksPerTick;
             for (int i = 0; i < budget; i++) {
-                GenTask task = QUEUE.poll();
+                GenTask task;
+                synchronized (QUEUE) {
+                    task = QUEUE.poll();
+                }
                 if (task == null) {
                     break;
                 }

@@ -8,6 +8,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.LevelChunk;
 
@@ -28,9 +30,33 @@ import net.minecraft.world.level.chunk.LevelChunk;
 public final class GenTask {
 
     private final LevelChunk chunk;
+    /** 该 chunk 到最近玩家的 XZ Chebyshev 距离（入队快照）——GenQueue PriorityQueue 排序，近先生成。 */
+    private final int priority;
 
     public GenTask(LevelChunk chunk) {
         this.chunk = chunk;
+        this.priority = computePriority(chunk);
+    }
+
+    /** 距最近玩家距离（无玩家 → 0，退化为 FIFO）。 */
+    int priority() {
+        return this.priority;
+    }
+
+    private static int computePriority(LevelChunk chunk) {
+        if (chunk.getLevel() instanceof ServerLevel sl) {
+            ChunkPos cp = chunk.getPos();
+            int best = Integer.MAX_VALUE;
+            for (ServerPlayer p : sl.players()) {
+                ChunkPos pp = p.chunkPosition();
+                int d = Math.max(Math.abs(cp.x - pp.x), Math.abs(cp.z - pp.z));
+                if (d < best) {
+                    best = d;
+                }
+            }
+            return best == Integer.MAX_VALUE ? 0 : best;
+        }
+        return 0;
     }
 
     public void execute() {
