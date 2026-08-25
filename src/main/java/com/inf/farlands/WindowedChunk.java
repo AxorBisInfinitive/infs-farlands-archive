@@ -84,4 +84,18 @@ public interface WindowedChunk {
 
     default void clearSectionDirty(int sectionY) {
     }
+
+    // ---- 增量扫描（架构 3：清理成本与累积量解耦）----
+    // activeSectionYs = allSections key 的有序镜像（IntRBTreeSet，synchronized——
+    // getSection 懒创建在 genPool 线程 add，清理扫描在主线程读，并发需同步）。
+    // forEachOutsideWindows 只遍历窗口并集（±margin）外的 section——不扫窗口内。
+
+    default void addActiveSection(int sectionY) {
+    }
+
+    default void removeActiveSection(int sectionY) {
+    }
+
+    default void forEachOutsideWindows(int margin, java.util.function.IntConsumer consumer) {
+    }
 }

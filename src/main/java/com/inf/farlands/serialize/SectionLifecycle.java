@@ -1,8 +1,13 @@
 package com.inf.farlands.serialize;
 
 import java.lang.reflect.Method;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import com.inf.farlands.EntitySectionWindow;
@@ -31,15 +36,18 @@ import net.minecraft.world.level.lighting.LevelLightEngine;
  * fsa 生命周期层：清理判定/批调度/内存管理/读回。
  *
  * 清理（主触发，窗口变化时）：
- *   section ∉ 任何玩家窗口并集 ± 余量 8 且 chunk 无在途（生成/光照）
- *   → 脏：异步 encode+write（IO 队列）→ 完成回调删内存（含 stage + 脏标记 + 光照层）
+ *   section ∉ 玩家窗口并集 ± 余量 8 且 chunk 无在途（生成/光照）
+ *   → 脏：快照 → encode 池（并行）→ 主线程 prepare 批（alloc）→ IO 写 → commit → 删内存
  *   → 未脏：零 IO 直接删内存（磁盘已有）
+ *   encode/写失败：不 commit → 内存保留（dirty 重试）——两段式提交
  *
- * 卸载（兜底）：flushChunk 写该 chunk 全部脏 section。
+ * 卸载（兜底）：flushChunk 快照脏 section → 同流程（只 commit 不删内存，chunk 释放）
  *
- * 读回（加载/滑入）：查 fsa → 有：数据+光照+stage 恢复 + §5 补发；无：交给生成管线。
+ * 读回（加载/滑入）：主线程 getSlot 即时判定（offsets 权威）→ IO 批量读 + decode
+ *   → 主线程应用（数据+光照+stage+§5）；无数据 → 生成管线
  *
- * 线程：判定/删内存/读回应用在主线程；encode/写/读在 IO 单线程队列（SectionIO）。
+ * 并发：服务端 setBlock 窗口约束（axisY/ServerLevelSetBlockMixin）保证窗口外不可写
+ *   → 清理快照的 section 无并发写（encode 池读安全）。
  */
 public final class SectionLifecycle {
 
@@ -47,6 +55,10 @@ public final class SectionLifecycle {
     public static final int CLEANUP_BUDGET = 1024;
     /** 清理余量（section）：防边界抖动 + 保证"滑回读到的必然是已落盘数据"。 */
     public static final int CLEANUP_MARGIN = 8;
+
+    /** commit 后删内存的单位（写成功才 commit + 删）。 */
+    private record CleanupUnit(LevelChunk chunk, int sectionY) {
+    }
 
     private static final Method M_GET_CHUNKS;
 
@@ -67,6 +79,7 @@ public final class SectionLifecycle {
     /** 窗口变化时扫描清理（主线程，InfFarlands.onServerTick windowChanged 块调用）。 */
     public static void cleanup(MinecraftServer server) {
         int[] budget = { CLEANUP_BUDGET };
+        List<SectionIO.EncodeTask> tasks = new ArrayList<>();
         for (ServerLevel level : server.getAllLevels()) {
             for (ChunkHolder holder : getChunks(level)) {
                 LevelChunk lc = holder.getTickingChunk();
@@ -74,62 +87,133 @@ public final class SectionLifecycle {
                     continue;
                 }
                 WindowedChunk wc = (WindowedChunk) lc;
-                for (Integer sy : wc.windowedAllSections().keySet()) {
+                // 增量扫描：只遍历窗口并集（±余量）外的 section——成本 O(log n + 边界外数)
+                wc.forEachOutsideWindows(CLEANUP_MARGIN, sy -> {
                     if (budget[0] <= 0) {
                         return;
                     }
-                    if (!EntitySectionWindow.isOutsideAllWindows(sy, CLEANUP_MARGIN)) {
-                        continue;
-                    }
                     if (wc.isSectionDirty(sy)) {
-                        submitCleanup(lc, sy);
-                        budget[0]--;
+                        SectionIO.EncodeTask t = makeTask(lc, sy);
+                        if (t != null) {
+                            tasks.add(t);
+                            budget[0]--;
+                        }
                     } else {
                         removeFromMemory(lc, sy);
                     }
-                }
+                });
             }
+        }
+        if (!tasks.isEmpty()) {
+            submitCleanupBatch(tasks);
         }
     }
 
     /** 卸载时写该 chunk 全部脏 section（ChunkMap.scheduleUnload 调用，主线程）。 */
     public static void flushChunk(LevelChunk lc) {
+        List<SectionIO.EncodeTask> tasks = new ArrayList<>();
         WindowedChunk wc = (WindowedChunk) lc;
         for (Integer sy : wc.windowedAllSections().keySet()) {
             if (wc.isSectionDirty(sy)) {
-                submitCleanup(lc, sy);
+                SectionIO.EncodeTask t = makeTask(lc, sy);
+                if (t != null) {
+                    tasks.add(t);
+                }
             }
+        }
+        if (!tasks.isEmpty()) {
+            submitFlushBatch(tasks);
         }
     }
 
-    /** 脏 section：异步 encode + 写 fsa → 主线程删内存（已回窗口内则保留）。 */
-    private static void submitCleanup(LevelChunk lc, int sy) {
-        ServerLevel level = (ServerLevel) lc.getLevel();
-        ChunkPos cp = lc.getPos();
+    /** 快照（主线程）：section + 光照层 + stage + biomes（encode 池读取）。 */
+    private static SectionIO.EncodeTask makeTask(LevelChunk lc, int sy) {
         LevelChunkSection section = ((WindowedChunk) lc).windowedAllSections().get(sy);
         if (section == null) {
-            removeFromMemory(lc, sy);
-            return;
+            return null;
         }
+        ServerLevel level = (ServerLevel) lc.getLevel();
         LevelLightEngine le = level.getChunkSource().getLightEngine();
-        DataLayer bl = le.getLayerListener(LightLayer.BLOCK).getDataLayerData(SectionPos.of(cp, sy));
-        DataLayer sl = le.getLayerListener(LightLayer.SKY).getDataLayerData(SectionPos.of(cp, sy));
+        DataLayer bl = le.getLayerListener(LightLayer.BLOCK).getDataLayerData(SectionPos.of(lc.getPos(), sy));
+        DataLayer sl = le.getLayerListener(LightLayer.SKY).getDataLayerData(SectionPos.of(lc.getPos(), sy));
         int stage = FarLandsGenState.getStage(lc, sy);
         Registry<Biome> biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
-        int cx = cp.x, cz = cp.z;
-        SectionIO.submit(() -> {
-            try {
-                byte[] entry = SectionSerializer.encode(section, bl, sl, stage, biomes, sy);
-                SectionIO.writeSectionNow(level, cx, cz, sy, entry);
-            } catch (Exception e) {
-                InfFarlands.LOGGER.error("fsa cleanup write failed chunk={},{} sy={}", cx, cz, sy, e);
-            }
-            SectionIO.runOnMainThread(() -> {
-                if (EntitySectionWindow.inAnyWindow(sy)) {
-                    return; // 写期间已回窗口内：保留内存（fsa 已写，数据一致）
+        return new SectionIO.EncodeTask(lc, sy, section, bl, sl, stage, biomes);
+    }
+
+    /**
+     * 清理批（两段式）：encode 池 → 主线程 prepare 批（按文件分组）→ IO 写 →
+     * 成功回调主线程 commit + 删内存。encode/写失败：不 commit（内存保留，dirty 重试）。
+     */
+    private static void submitCleanupBatch(List<SectionIO.EncodeTask> tasks) {
+        SectionIO.submitEncode(tasks, results -> {
+            Map<Path, List<SectionStorage.PendingWrite>> byFile = new LinkedHashMap<>();
+            Map<Path, List<CleanupUnit>> unitsByFile = new LinkedHashMap<>();
+            Map<Path, ServerLevel> levelByPath = new HashMap<>();
+            for (SectionIO.EncodedResult r : results) {
+                if (r.entry() == null) {
+                    continue; // encode 失败：不写，内存保留
                 }
-                removeFromMemory(lc, sy);
-            });
+                ServerLevel level = (ServerLevel) r.chunk().getLevel();
+                ChunkPos cp = r.chunk().getPos();
+                Path path = SectionIO.filePath(level, cp.x, cp.z, r.sectionY());
+                SectionStorage st = SectionIO.getOrOpen(path);
+                SectionStorage.PendingWrite pw = st.prepareWrite(
+                        SectionStorage.slotIndex(cp.x & 31, cp.z & 31, r.sectionY() & 31), r.entry());
+                if (pw != null) {
+                    byFile.computeIfAbsent(path, k -> new ArrayList<>()).add(pw);
+                    unitsByFile.computeIfAbsent(path, k -> new ArrayList<>())
+                            .add(new CleanupUnit(r.chunk(), r.sectionY()));
+                    levelByPath.put(path, level);
+                }
+            }
+            for (Map.Entry<Path, List<SectionStorage.PendingWrite>> e : byFile.entrySet()) {
+                Path path = e.getKey();
+                List<SectionStorage.PendingWrite> batch = e.getValue();
+                List<CleanupUnit> units = unitsByFile.get(path);
+                SectionIO.submitWrite(levelByPath.get(path), path, batch, () -> {
+                    SectionStorage st = SectionIO.getOrOpen(path);
+                    for (SectionStorage.PendingWrite pw : batch) {
+                        st.commitWrite(pw);
+                    }
+                    for (CleanupUnit u : units) {
+                        removeFromMemory(u.chunk(), u.sectionY());
+                    }
+                });
+            }
+        });
+    }
+
+    /** 卸载批：同清理批，但 commit 后不删内存（chunk 卸载整体释放）。 */
+    private static void submitFlushBatch(List<SectionIO.EncodeTask> tasks) {
+        SectionIO.submitEncode(tasks, results -> {
+            Map<Path, List<SectionStorage.PendingWrite>> byFile = new LinkedHashMap<>();
+            Map<Path, ServerLevel> levelByPath = new HashMap<>();
+            for (SectionIO.EncodedResult r : results) {
+                if (r.entry() == null) {
+                    continue;
+                }
+                ServerLevel level = (ServerLevel) r.chunk().getLevel();
+                ChunkPos cp = r.chunk().getPos();
+                Path path = SectionIO.filePath(level, cp.x, cp.z, r.sectionY());
+                SectionStorage st = SectionIO.getOrOpen(path);
+                SectionStorage.PendingWrite pw = st.prepareWrite(
+                        SectionStorage.slotIndex(cp.x & 31, cp.z & 31, r.sectionY() & 31), r.entry());
+                if (pw != null) {
+                    byFile.computeIfAbsent(path, k -> new ArrayList<>()).add(pw);
+                    levelByPath.put(path, level);
+                }
+            }
+            for (Map.Entry<Path, List<SectionStorage.PendingWrite>> e : byFile.entrySet()) {
+                Path path = e.getKey();
+                List<SectionStorage.PendingWrite> batch = e.getValue();
+                SectionIO.submitWrite(levelByPath.get(path), path, batch, () -> {
+                    SectionStorage st = SectionIO.getOrOpen(path);
+                    for (SectionStorage.PendingWrite pw : batch) {
+                        st.commitWrite(pw);
+                    }
+                });
+            }
         });
     }
 
@@ -140,6 +224,7 @@ public final class SectionLifecycle {
         }
         WindowedChunk wc = (WindowedChunk) lc;
         wc.windowedAllSections().remove(sy);
+        wc.removeActiveSection(sy);
         FarLandsGenState.removeStage(lc, sy);
         wc.clearSectionDirty(sy);
         if (lc.getLevel() instanceof ServerLevel sl
@@ -156,21 +241,41 @@ public final class SectionLifecycle {
     public static void loadChunkSections(LevelChunk lc, Runnable onDone) {
         ServerLevel level = (ServerLevel) lc.getLevel();
         ChunkPos cp = lc.getPos();
-        List<Integer> toLoad = new ArrayList<>();
-        EntitySectionWindow.forEachSectionInAnyWindow(sy -> toLoad.add(sy));
-        AtomicInteger pending = new AtomicInteger(toLoad.size());
-        Runnable done = () -> {
-            if (pending.decrementAndGet() <= 0 && onDone != null) {
-                onDone.run();
+        List<Integer> windowSy = new ArrayList<>();
+        EntitySectionWindow.forEachSectionInAnyWindow(windowSy::add);
+        SectionIO.markReadingBatch(lc, windowSy);
+
+        Map<Path, List<SectionStorage.SlotRef>> byFile = new LinkedHashMap<>();
+        Map<Path, ServerLevel> levelByPath = new HashMap<>();
+        for (int sy : windowSy) {
+            Path path = SectionIO.filePath(level, cp.x, cp.z, sy);
+            if (!Files.exists(path)) {
+                continue; // 无文件 = 无数据（不创建）
             }
-        };
-        for (int sy : toLoad) {
-            SectionIO.readSection(level, cp.x, cp.z, sy,
-                    decoded -> {
-                        applyDecoded(lc, sy, decoded);
-                        done.run();
-                    },
-                    done);
+            SectionStorage st = SectionIO.getOrOpen(path);
+            SectionStorage.SlotRef ref = st.getSlot(
+                    SectionStorage.slotIndex(cp.x & 31, cp.z & 31, sy & 31), sy);
+            if (ref != null) {
+                byFile.computeIfAbsent(path, k -> new ArrayList<>()).add(ref);
+                levelByPath.put(path, level);
+            }
+        }
+        if (byFile.isEmpty()) {
+            SectionIO.unmarkReadingBatch(lc, windowSy);
+            onDone.run();
+            return;
+        }
+        AtomicInteger pending = new AtomicInteger(byFile.size());
+        for (Map.Entry<Path, List<SectionStorage.SlotRef>> e : byFile.entrySet()) {
+            SectionIO.submitRead(levelByPath.get(e.getKey()), e.getKey(), e.getValue(), decodedList -> {
+                for (SectionIO.DecodedWithSy d : decodedList) {
+                    applyDecoded(lc, d.sectionY(), d.decoded());
+                }
+                if (pending.decrementAndGet() <= 0) {
+                    SectionIO.unmarkReadingBatch(lc, windowSy);
+                    onDone.run();
+                }
+            });
         }
     }
 
@@ -179,26 +284,34 @@ public final class SectionLifecycle {
         SectionIO.markReading(lc, sectionY);
         ServerLevel level = (ServerLevel) lc.getLevel();
         ChunkPos cp = lc.getPos();
-        SectionIO.readSection(level, cp.x, cp.z, sectionY,
-                decoded -> {
-                    SectionIO.unmarkReading(lc, sectionY);
-                    applyDecoded(lc, sectionY, decoded);
-                    if (onDone != null) {
-                        onDone.run();
-                    }
-                },
-                () -> {
-                    SectionIO.unmarkReading(lc, sectionY);
-                    if (onDone != null) {
-                        onDone.run();
-                    }
-                });
+        Path path = SectionIO.filePath(level, cp.x, cp.z, sectionY);
+        if (!Files.exists(path)) {
+            SectionIO.unmarkReading(lc, sectionY);
+            onDone.run();
+            return;
+        }
+        SectionStorage st = SectionIO.getOrOpen(path);
+        SectionStorage.SlotRef ref = st.getSlot(
+                SectionStorage.slotIndex(cp.x & 31, cp.z & 31, sectionY & 31), sectionY);
+        if (ref == null) {
+            SectionIO.unmarkReading(lc, sectionY);
+            onDone.run();
+            return;
+        }
+        SectionIO.submitRead(level, path, List.of(ref), decodedList -> {
+            SectionIO.unmarkReading(lc, sectionY);
+            for (SectionIO.DecodedWithSy d : decodedList) {
+                applyDecoded(lc, d.sectionY(), d.decoded());
+            }
+            onDone.run();
+        });
     }
 
     /** 读回结果应用（主线程）：数据 + 光照 + stage + §5 补发。读回不标脏（磁盘已有）。 */
     private static void applyDecoded(LevelChunk lc, int sy, SectionSerializer.DecodedSection decoded) {
         WindowedChunk wc = (WindowedChunk) lc;
         wc.windowedAllSections().put(sy, decoded.section());
+        wc.addActiveSection(sy);
         lc.getSection(lc.getSectionIndexFromSectionY(sy)); // 数组同步（get 内部 arr[idx]=s）
         if (lc.getLevel() instanceof ServerLevel sl) {
             LevelLightEngine le = sl.getChunkSource().getLightEngine();

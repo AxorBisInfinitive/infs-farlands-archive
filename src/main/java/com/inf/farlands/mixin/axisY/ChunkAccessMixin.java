@@ -1,12 +1,19 @@
 package com.inf.farlands.mixin.axisY;
 
+import com.inf.farlands.EntitySectionWindow;
 import com.inf.farlands.WindowedChunk;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
 import java.util.function.BiPredicate;
+import java.util.function.IntConsumer;
 import java.util.function.Predicate;
+
+import it.unimi.dsi.fastutil.ints.IntIterator;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+import it.unimi.dsi.fastutil.ints.IntRBTreeSet;
+import it.unimi.dsi.fastutil.ints.IntSet;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -74,6 +81,11 @@ public abstract class ChunkAccessMixin implements WindowedChunk {
     // 线程安全：setBlock 主线程标脏、GenTask fill genPool 线程标脏、清理主线程读写。
     @Unique
     private final Map<Integer, Boolean> dirtySections = new ConcurrentHashMap<>();
+
+    // 增量扫描（架构 3）：allSections key 的有序镜像。synchronized——懒创建 add 在
+    // genPool 线程、清理扫描在主线程，并发需同步。只维护服务端相关（客户端无清理）。
+    @Unique
+    private final IntRBTreeSet activeSectionYs = new IntRBTreeSet();
 
     @Unique
     private Registry<Biome> biomeRegistry;
@@ -173,7 +185,9 @@ public abstract class ChunkAccessMixin implements WindowedChunk {
         if (sectionsParam != null) {
             for (int i = 0; i < sectionsParam.length; i++) {
                 if (sectionsParam[i] != null) {
-                    this.allSections.put(lha.getSectionYFromSectionIndex(i), sectionsParam[i]);
+                    int sy = lha.getSectionYFromSectionIndex(i);
+                    this.allSections.put(sy, sectionsParam[i]);
+                    addActiveSection(sy);
                 }
             }
         }
@@ -255,6 +269,47 @@ public abstract class ChunkAccessMixin implements WindowedChunk {
         this.dirtySections.remove(sectionY);
     }
 
+    // ---- 增量扫描（架构 3）----
+
+    @Override
+    public void addActiveSection(int sectionY) {
+        synchronized (this.activeSectionYs) {
+            this.activeSectionYs.add(sectionY);
+        }
+    }
+
+    @Override
+    public void removeActiveSection(int sectionY) {
+        synchronized (this.activeSectionYs) {
+            this.activeSectionYs.remove(sectionY);
+        }
+    }
+
+    /**
+     * 遍历窗口并集（±margin）外的 section（清理候选）。锁内快照到 IntSet 去重
+     * （多窗口区间边界外可能重叠），锁外遍历——避免遍历时修改（removeFromMemory）。
+     */
+    @Override
+    public void forEachOutsideWindows(int margin, IntConsumer consumer) {
+        IntSet collected = new IntOpenHashSet();
+        int[] ranges = EntitySectionWindow.ranges();
+        synchronized (this.activeSectionYs) {
+            for (int i = 0; i < ranges.length; i += 2) {
+                int min = ranges[i];
+                int max = ranges[i + 1];
+                IntIterator it = this.activeSectionYs.headSet(min - margin).iterator();
+                while (it.hasNext()) {
+                    collected.add(it.nextInt());
+                }
+                it = this.activeSectionYs.tailSet(max + margin + 1).iterator();
+                while (it.hasNext()) {
+                    collected.add(it.nextInt());
+                }
+            }
+        }
+        collected.forEach(consumer);
+    }
+
     @Override
     public Map<Integer, LevelChunkSection> windowedAllSections() {
         return this.allSections;
@@ -275,6 +330,7 @@ public abstract class ChunkAccessMixin implements WindowedChunk {
         if (s == null) {
             s = new LevelChunkSection(this.biomeRegistry);
             this.allSections.put(sy, s);
+            addActiveSection(sy); // 增量扫描镜像（genPool fill 也在本路径，synchronized 保护）
         }
         try {
             LevelChunkSection[] arr = (LevelChunkSection[]) F_SECTIONS.get(this);

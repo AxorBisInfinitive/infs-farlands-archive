@@ -33,7 +33,9 @@
     "axisY.LevelHeightAccessorMixin",
     "axisY.NoiseBasedChunkGeneratorMixin",
     "axisY.ProtoChunkMixin",
+    "axisY.ServerChunkCacheMixin",
     "axisY.ServerLevelMixin",
+    "axisY.ServerLevelSetBlockMixin",
 
     "axisYOverflowFix.ChunkHolderMixin",
     "axisYOverflowFix.ClientboundLevelChunkPacketData$BlockEntityInfoMixin",

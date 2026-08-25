@@ -6,7 +6,11 @@ import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.BitSet;
+import java.util.Comparator;
+import java.util.List;
 
 /**
  * fsa 文件格式层（单文件）。
@@ -16,10 +20,19 @@ import java.util.BitSet;
  *   扇区 32：元数据（magic 4B + formatVersion 4B + 保留）
  *   扇区 33 起：数据区（4KB 扇区，变长 section 条目）
  *
- * 一致性：内存 offset 表为权威，主线程入队即更；磁盘表滞后（脏页批量刷盘）。
- *   提交点 = 偏移表更新（先写数据扇区后更新 offset）；4KB 页粒度刷盘（页原子）。
- *   崩溃丢"最近未刷盘的 offset 更新"→ 对应 section 当不存在；孤儿数据扇区未被位图
- *   引用 → 下次 allocate 复用（文件自洽）。
+ * 线程模型（架构：主线程权威 + 无状态 IO）：
+ *   状态（offsets/usedSectors/dirtyPages）**主线程独占**——alloc、commit、读判定即时，
+ *   无锁正确性。FileChannel 主线程打开、IO 线程读写（FileChannel.write/read(position)
+ *   线程安全）。IO 线程只做纯 file 读写（doWrite/readData/writePages/closeNow），不碰状态。
+ *
+ * 两段式提交（写失败不丢数据）：
+ *   prepareWrite（主线程）：alloc 新区间 → 返回 PendingWrite（不更新 offsets）
+ *   doWrite（IO 线程）：写数据扇区
+ *   commitWrite（主线程）：offsets + 脏页 + 释放旧扇区 —— 写失败则不 commit（内存保留重试）
+ *   崩溃在 commit 前：数据扇区孤儿（磁盘 offsets 旧值）→ 重启重建位图 → 回收。
+ *
+ * 刷盘：flushAggregate（主线程）聚合脏页为 4KB 页 buffer → writePages（IO 线程）逐页写。
+ * 关闭：closeNow（IO 线程）——调用前主线程必须已 flushAggregate 提交（无遗留脏页）。
  */
 public final class SectionStorage implements AutoCloseable {
 
@@ -34,14 +47,26 @@ public final class SectionStorage implements AutoCloseable {
     private static final int FORMAT_VERSION = 1;
     private static final int MAX_SECTORS_PER_SECTION = 255; // offset 低 8 位
 
+    /** 写两段式：prepareWrite 产出，doWrite 写入，commitWrite 提交。 */
+    public record PendingWrite(int idx, int sectorOffset, int sectorCount, byte[] entry) {
+    }
+
+    /** 读回：主线程查询产出的存在槽位引用（含绝对 sectionY，读回应用用）。 */
+    public record SlotRef(int idx, int sectionY, int sectorOffset, int sectorCount) {
+    }
+
+    /** 刷盘：一个 4KB 页 buffer（offsets 表页）。 */
+    public record PageWrite(int pageIndex, byte[] data) {
+    }
+
     private final Path path;
     private final FileChannel file;
     private final boolean sync;
-    /** 内存权威 offset 表：高 24 位起始扇区号，低 8 位扇区数；0 = 不存在。 */
+
+    // ---- 主线程独占状态 ----
+
     private final int[] offsets = new int[SLOTS];
-    /** 扇区占用位图（含头部 0..HEADER_SECTORS-1）。 */
     private final BitSet usedSectors = new BitSet();
-    /** 偏移表脏页标记（32 页）。 */
     private final boolean[] dirtyPages = new boolean[OFFSET_TABLE_PAGES];
 
     private SectionStorage(Path path, FileChannel file, boolean sync) {
@@ -50,7 +75,7 @@ public final class SectionStorage implements AutoCloseable {
         this.sync = sync;
     }
 
-    /** 打开（懒创建）fsa 文件。损坏（magic 不符）抛 IOException。 */
+    /** 主线程：打开（懒创建）fsa 文件。损坏（magic 不符）抛 IOException。 */
     public static SectionStorage open(Path path, boolean sync) throws IOException {
         FileChannel file = FileChannel.open(path, StandardOpenOption.CREATE, StandardOpenOption.READ,
                 StandardOpenOption.WRITE);
@@ -62,17 +87,14 @@ public final class SectionStorage implements AutoCloseable {
     private void loadHeader() throws IOException {
         long size = Files.size(path);
         if (size < (long) HEADER_SECTORS * SECTOR_BYTES) {
-            // 新文件或崩溃残留（头部未完整）：初始化
             initHeader();
         } else {
-            // 校验 meta
             ByteBuffer meta = ByteBuffer.allocate(SECTOR_BYTES);
             file.read(meta, (long) 32 * SECTOR_BYTES);
             meta.flip();
             if (meta.remaining() >= 8 && meta.getInt() != MAGIC) {
                 throw new IOException("Not a fsa file: " + path);
             }
-            // 读 offset 表，重建位图
             ByteBuffer offBuf = ByteBuffer.allocate(OFFSET_TABLE_BYTES);
             file.read(offBuf, 0L);
             offBuf.flip();
@@ -86,21 +108,20 @@ public final class SectionStorage implements AutoCloseable {
                 }
             }
         }
-        usedSectors.set(0, HEADER_SECTORS); // 头部占用
+        usedSectors.set(0, HEADER_SECTORS);
     }
 
     private void initHeader() throws IOException {
-        // 空 offset 表（全 0，文件按需扩展）——只写 meta 扇区
         ByteBuffer meta = ByteBuffer.allocate(SECTOR_BYTES);
         meta.putInt(MAGIC);
         meta.putInt(FORMAT_VERSION);
         meta.flip();
         file.write(meta, (long) 32 * SECTOR_BYTES);
-        java.util.Arrays.fill(offsets, 0);
-        java.util.Arrays.fill(dirtyPages, false);
+        Arrays.fill(offsets, 0);
+        Arrays.fill(dirtyPages, false);
     }
 
-    // ---- 槽位 ---- 
+    // ---- 槽位 ----
 
     /** 文件内槽位索引（xLocal/zLocal 是 region 内 0..31，yLocal 0..31）。 */
     public static int slotIndex(int xLocal, int zLocal, int yLocal) {
@@ -121,7 +142,7 @@ public final class SectionStorage implements AutoCloseable {
         return packed & 0xFF;
     }
 
-    /** 分配连续空闲扇区（首个匹配区间），标记占用。 */
+    /** 主线程：分配连续空闲扇区（首个匹配区间），标记占用。 */
     private int allocate(int count) {
         int i = HEADER_SECTORS;
         while (true) {
@@ -135,20 +156,27 @@ public final class SectionStorage implements AutoCloseable {
         }
     }
 
-    // ---- 读写 ----
+    // ---- 主线程：写两段式 ----
 
-    /** 写 section 条目（分配新扇区 → 写数据 → 更新内存 offset → 标脏页 → 释放旧扇区）。 */
-    public void writeSection(int idx, byte[] entry) throws IOException {
+    /**
+     * 主线程：预备写——分配扇区。失败（超限）返回 null（调用方保留内存，下次重试）。
+     * 不更新 offsets（提交在 commitWrite）。
+     */
+    public PendingWrite prepareWrite(int idx, byte[] entry) {
         int need = (entry.length + SECTOR_BYTES - 1) / SECTOR_BYTES;
         if (need > MAX_SECTORS_PER_SECTION) {
-            throw new IOException("fsa section too large: " + entry.length + " bytes");
+            com.inf.farlands.InfFarlands.LOGGER.error("fsa section too large: {} bytes at idx {}", entry.length, idx);
+            return null;
         }
-        int old = offsets[idx];
         int alloc = allocate(need);
-        ByteBuffer data = ByteBuffer.wrap(entry);
-        file.write(data, (long) alloc * SECTOR_BYTES);
-        offsets[idx] = pack(alloc, need);
-        dirtyPages[idx / SLOTS_PER_PAGE] = true;
+        return new PendingWrite(idx, alloc, need, entry);
+    }
+
+    /** 主线程：提交——offsets + 脏页 + 释放旧扇区（写失败则不调，数据扇区成孤儿可回收）。 */
+    public void commitWrite(PendingWrite pw) {
+        int old = offsets[pw.idx];
+        offsets[pw.idx] = pack(pw.sectorOffset, pw.sectorCount);
+        dirtyPages[pw.idx / SLOTS_PER_PAGE] = true;
         if (old != 0) {
             int oldOff = getSectorNumber(old);
             int oldCnt = getNumSectors(old);
@@ -156,34 +184,23 @@ public final class SectionStorage implements AutoCloseable {
         }
     }
 
-    /** 读 section 条目；不存在返回 null。 */
-    public byte[] readSection(int idx) throws IOException {
-        int v = offsets[idx];
-        if (v == 0) {
-            return null;
-        }
-        int off = getSectorNumber(v);
-        int cnt = getNumSectors(v);
-        ByteBuffer buf = ByteBuffer.allocate(cnt * SECTOR_BYTES);
-        file.read(buf, (long) off * SECTOR_BYTES);
-        buf.flip();
-        if (buf.remaining() < 5) {
-            return null; // 条目头不完整：视为不存在
-        }
-        byte[] entry = new byte[buf.remaining()];
-        buf.get(entry);
-        return entry;
-    }
+    // ---- 主线程：读判定（即时） ----
 
-    /** 是否存在。 */
     public boolean hasSection(int idx) {
         return offsets[idx] != 0;
     }
 
-    // ---- 刷盘 ----
+    /** 主线程：单槽即时查询（读回判定用；不存在返回 null）。 */
+    public SlotRef getSlot(int idx, int sectionY) {
+        int v = offsets[idx];
+        return v == 0 ? null : new SlotRef(idx, sectionY, getSectorNumber(v), getNumSectors(v));
+    }
 
-    /** 刷盘全部脏页（4KB 页粒度）。sync 模式 force。 */
-    public void flush() throws IOException {
+    // ---- 主线程：刷盘聚合 ----
+
+    /** 主线程：聚合脏页为 4KB 页 buffer 列表（清脏标记）。返回空 = 无脏页。 */
+    public List<PageWrite> flushAggregate() {
+        List<PageWrite> out = new ArrayList<>();
         for (int p = 0; p < OFFSET_TABLE_PAGES; p++) {
             if (dirtyPages[p]) {
                 ByteBuffer buf = ByteBuffer.allocate(SECTOR_BYTES);
@@ -191,23 +208,70 @@ public final class SectionStorage implements AutoCloseable {
                 for (int i = 0; i < SLOTS_PER_PAGE; i++) {
                     buf.putInt(offsets[base + i]);
                 }
-                buf.flip();
-                file.write(buf, (long) p * SECTOR_BYTES);
+                out.add(new PageWrite(p, buf.array()));
                 dirtyPages[p] = false;
             }
+        }
+        return out;
+    }
+
+    // ---- IO 线程：无状态读写 ----
+
+    /** IO 线程：写数据扇区（连续区间合并一次写）。不碰 offsets/usedSectors 状态。 */
+    public void doWrite(List<PendingWrite> batch) throws IOException {
+        List<PendingWrite> sorted = new ArrayList<>(batch);
+        sorted.sort(Comparator.comparingInt(PendingWrite::sectorOffset));
+        int i = 0;
+        while (i < sorted.size()) {
+            PendingWrite pw = sorted.get(i);
+            int start = pw.sectorOffset;
+            int end = pw.sectorOffset + pw.sectorCount;
+            int bytes = pw.entry.length;
+            int j = i + 1;
+            while (j < sorted.size() && sorted.get(j).sectorOffset == end) {
+                PendingWrite next = sorted.get(j);
+                end += next.sectorCount;
+                bytes += next.entry.length;
+                j++;
+            }
+            // 连续区间合并为一个 buffer 一次写
+            ByteBuffer buf = ByteBuffer.allocate(bytes);
+            for (int k = i; k < j; k++) {
+                buf.put(sorted.get(k).entry);
+            }
+            buf.flip();
+            file.write(buf, (long) start * SECTOR_BYTES);
+            i = j;
+        }
+    }
+
+    /** IO 线程：读一个 section 条目（不存在/损坏返回 null 由调用方判）。 */
+    public byte[] readData(int sectorOffset, int sectorCount) throws IOException {
+        ByteBuffer buf = ByteBuffer.allocate(sectorCount * SECTOR_BYTES);
+        file.read(buf, (long) sectorOffset * SECTOR_BYTES);
+        buf.flip();
+        if (buf.remaining() < 5) {
+            return null;
+        }
+        byte[] entry = new byte[buf.remaining()];
+        buf.get(entry);
+        return entry;
+    }
+
+    /** IO 线程：逐页写偏移表（每页独立 4KB 写，页原子）。 */
+    public void writePages(List<PageWrite> pages) throws IOException {
+        for (PageWrite pw : pages) {
+            file.write(ByteBuffer.wrap(pw.data()), (long) pw.pageIndex() * SECTOR_BYTES);
         }
         if (sync) {
             file.force(false);
         }
     }
 
+    /** IO 线程：关闭文件（调用前主线程必须已 flushAggregate 提交，无遗留脏页）。 */
     @Override
     public void close() throws IOException {
-        try {
-            flush();
-        } finally {
-            file.close();
-        }
+        file.close();
     }
 
     public Path path() {

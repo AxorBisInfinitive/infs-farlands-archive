@@ -219,6 +219,10 @@ public class ChunkSerializerMixin {
                     LevelChunkSection s = new LevelChunkSection(states,
                             (PalettedContainerRO<Holder<Biome>>) bios);
                     all.put(sy, s);
+                    // fsa 脏标记：恢复的 section 清理时写 fsa（过渡期数据进入 fsa 生命周期，不丢）
+                    ((com.inf.farlands.WindowedChunk) target).markSectionDirty(sy);
+                    // 增量扫描镜像（架构 3）
+                    ((com.inf.farlands.WindowedChunk) target).addActiveSection(sy);
                 }
                 // 恢复范围外光照：直调 FarLandsLightEngine.queueSectionData（public @Override，
                 // data 非 null → setDataLayer 同步写 storage——绕过 vanilla TTLE 异步队列，同 tick

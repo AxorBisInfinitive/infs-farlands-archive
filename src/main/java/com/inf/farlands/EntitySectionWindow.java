@@ -25,6 +25,11 @@ public final class EntitySectionWindow {
     /** 有序不重叠区间 [min0, max0, min1, max1, ...]。 */
     private static volatile int[] ranges = new int[0];
 
+    /** 主线程只读访问窗口并集区间（volatile 引用，读安全）。 */
+    public static int[] ranges() {
+        return ranges;
+    }
+
     public static void update(List<ServerPlayer> players) {
         int n = players.size();
         if (n == 0) {

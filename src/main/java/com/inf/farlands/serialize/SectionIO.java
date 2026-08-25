@@ -1,40 +1,45 @@
 package com.inf.farlands.serialize;
 
 import java.lang.reflect.Field;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSet;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.storage.LevelStorageSource;
 
 /**
  * fsa 异步 IO 层。
  *
- * 线程模型：所有 SectionStorage 文件操作（读/写/offset 更新/刷盘）在**单线程 IO
- * executor** 串行执行——文件状态（offsets/usedSectors）只在 IO 线程访问，无锁。
- * 主线程提交操作；读回回调经 ChunkMap.mainThreadExecutor 调度回主线程。
+ * 线程模型（架构：主线程权威 + 无状态 IO）：
+ *   文件缓存/状态在主线程（SectionStorage 主线程独占）；IO 线程只做纯 file 读写
+ *   （doWrite/readData/writePages/close），不碰文件状态。
+ *   提交 API 由主线程调用：主线程 getOrOpen 拿 storage → 提交 IO 任务（闭包引用 storage）。
  *
- * 队列顺序保证"读回在写之后"：清理写提交后，滑回读回提交排在同一队列 → 必然读到
- * 新 offset（数据已落盘）。主线程无需等待，崩溃语义由"磁盘表滞后"兜底。
+ * 两段式写：主线程 prepareWrite（alloc）→ 提交 IO doWrite → 成功回调主线程 commitWrite
+ *   （offsets+脏页+释放旧）。写失败不回调 → 不 commit → 内存保留（dirty 重试）。
  *
- * 文件缓存：LRU（CACHE_LIMIT 个打开文件），内存 offset 表 128KB/文件。
- * 读回在途集合（主线程访问）：per-chunk sectionY 集合，防读回与生成竞态。
+ * LRU 淘汰：缓存移除 + IO 队列 close 任务——队列顺序保证该文件 pending 写先完成再 close。
+ *
+ * 读回判定：主线程 getSlot（offsets 即时）——不依赖 IO 队列。
  */
 public final class SectionIO {
 
@@ -45,11 +50,32 @@ public final class SectionIO {
         return t;
     });
 
-    /** IO 线程独占：打开的 fsa 文件缓存（LRU）。 */
+    /** encode 池（CPU 密集，并行）：section 快照 → fsa 条目字节。 */
+    private static final ExecutorService ENCODE = Executors.newFixedThreadPool(
+            Math.max(2, Runtime.getRuntime().availableProcessors() / 2), r -> {
+                Thread t = new Thread(r, "farlands-fsa-encode");
+                t.setDaemon(true);
+                return t;
+            });
+
+    /** 主线程独占：打开的 fsa 文件缓存（LinkedHashMap 插入序 ≈ LRU，getOrOpen 提升）。 */
     private static final Map<Path, SectionStorage> cache = new LinkedHashMap<>(CACHE_LIMIT, 0.75f, true);
 
     /** 主线程访问：chunkKey → 读回在途 sectionY 集合。 */
     private static final ConcurrentHashMap<Long, IntSet> readingInFlight = new ConcurrentHashMap<>();
+
+    /** 批量读回结果：sectionY → 解码结果。 */
+    public record DecodedWithSy(int sectionY, SectionSerializer.DecodedSection decoded) {
+    }
+
+    /** 编码任务快照（主线程收集，encode 池读取——滑出 + 无在途 → 无并发写）。 */
+    public record EncodeTask(LevelChunk chunk, int sectionY, net.minecraft.world.level.chunk.LevelChunkSection section,
+            DataLayer blockLight, DataLayer skyLight, int stage, Registry<Biome> biomes) {
+    }
+
+    /** 编码结果（entry null = 编码失败，调用方不写、内存保留重试）。 */
+    public record EncodedResult(LevelChunk chunk, int sectionY, byte[] entry) {
+    }
 
     private static final Field F_STORAGE_SOURCE;
 
@@ -93,29 +119,29 @@ public final class SectionIO {
         return dimensionDir(level).resolve("s." + (cx >> 5) + "." + (cz >> 5) + "." + (sy >> 5) + ".fsa");
     }
 
-    // ---- IO 线程：文件缓存 ----
+    // ---- 主线程：文件缓存 ----
 
-    private static SectionStorage getOrOpen(Path path) {
+    /** 主线程：获取（懒打开）storage。 */
+    public static SectionStorage getOrOpen(Path path) {
         SectionStorage storage = cache.get(path);
         if (storage != null) {
             return storage;
         }
         try {
-            java.nio.file.Files.createDirectories(path.getParent());
+            Files.createDirectories(path.getParent());
             storage = SectionStorage.open(path, false);
             cache.put(path, storage);
             if (cache.size() > CACHE_LIMIT) {
-                java.util.Iterator<Map.Entry<Path, SectionStorage>> it = cache.entrySet().iterator();
-                Map.Entry<Path, SectionStorage> oldest = null;
-                while (it.hasNext()) {
-                    oldest = it.next(); // LinkedHashMap 迭代序 = 插入序（LRU 由 get 提升）
-                }
-                if (oldest != null) {
-                    it.remove();
-                    try {
-                        oldest.getValue().close();
-                    } catch (Exception ignored) {
-                    }
+                // 淘汰最旧：缓存移除 + IO 队列 close（pending 写先执行，队列顺序保证）
+                Path oldest = cache.keySet().iterator().next();
+                SectionStorage old = cache.remove(oldest);
+                if (old != null) {
+                    submit(() -> {
+                        try {
+                            old.close();
+                        } catch (Exception ignored) {
+                        }
+                    });
                 }
             }
             return storage;
@@ -124,7 +150,12 @@ public final class SectionIO {
         }
     }
 
-    // ---- 提交 ----
+    /** 主线程：该文件是否在缓存（读回判定用，避免无关文件被打开）。 */
+    public static boolean isCached(Path path) {
+        return cache.containsKey(path);
+    }
+
+    // ---- 提交（主线程调用，IO 线程执行） ----
 
     /** 提交任务到 IO 队列（串行执行）。 */
     public static void submit(Runnable task) {
@@ -135,122 +166,181 @@ public final class SectionIO {
         }
     }
 
-    /** IO 线程内直接写 section 条目（调用方必须在 IO 队列任务内）。 */
-    public static void writeSectionNow(ServerLevel level, int cx, int cz, int sy, byte[] entry) {
-        Path path = filePath(level, cx, cz, sy);
-        int idx = SectionStorage.slotIndex(cx & 31, cz & 31, sy & 31);
-        try {
-            getOrOpen(path).writeSection(idx, entry);
-        } catch (Exception e) {
-            com.inf.farlands.InfFarlands.LOGGER.error("fsa write failed {}", path, e);
+    /**
+     * 提交 encode 批（encode 池并行）→ 完成后主线程回调（结果含失败 null）。
+     * 快照对象（section）在滑出 + 无在途时无并发写（服务端 setBlock 窗口约束保证）。
+     */
+    public static void submitEncode(List<EncodeTask> tasks, Consumer<List<EncodedResult>> onDone) {
+        if (tasks.isEmpty()) {
+            runOnMainThread(() -> onDone.accept(List.of()));
+            return;
+        }
+        java.util.concurrent.atomic.AtomicInteger pending =
+                new java.util.concurrent.atomic.AtomicInteger(tasks.size());
+        java.util.List<EncodedResult> results = java.util.Collections.synchronizedList(new ArrayList<>(tasks.size()));
+        for (EncodeTask t : tasks) {
+            try {
+                ENCODE.submit(() -> {
+                    byte[] entry = null;
+                    try {
+                        entry = SectionSerializer.encode(t.section(), t.blockLight(), t.skyLight(),
+                                t.stage(), t.biomes(), t.sectionY());
+                    } catch (Exception e) {
+                        // 编码失败：entry null（调用方不写、内存保留、dirty 重试）
+                    }
+                    final byte[] e = entry;
+                    runOnMainThread(() -> {
+                        results.add(new EncodedResult(t.chunk(), t.sectionY(), e));
+                        if (pending.decrementAndGet() <= 0) {
+                            onDone.accept(results);
+                        }
+                    });
+                });
+            } catch (RejectedExecutionException ex) {
+                // 池关闭：当作失败（不写、内存保留）
+                runOnMainThread(() -> {
+                    results.add(new EncodedResult(t.chunk(), t.sectionY(), null));
+                    if (pending.decrementAndGet() <= 0) {
+                        onDone.accept(results);
+                    }
+                });
+            }
         }
     }
-    public static void write(ServerLevel level, int cx, int cz, int sy, byte[] entry, Runnable onDone) {
-        Path path = filePath(level, cx, cz, sy);
-        int idx = SectionStorage.slotIndex(cx & 31, cz & 31, sy & 31);
+
+    /**
+     * 两段式写：提交 doWrite → 成功回调主线程（调用方 commitWrite + 删内存）。
+     * 失败不回调（pending 丢弃，内存保留，dirty 重试）。
+     */
+    public static void submitWrite(ServerLevel level, Path path, List<SectionStorage.PendingWrite> batch,
+            Runnable onAllDone) {
+        if (batch.isEmpty()) {
+            return;
+        }
+        SectionStorage storage = getOrOpen(path);
         submit(() -> {
             try {
-                getOrOpen(path).writeSection(idx, entry);
+                storage.doWrite(batch);
             } catch (Exception e) {
-                com.inf.farlands.InfFarlands.LOGGER.error("fsa write failed {}", path, e);
+                com.inf.farlands.InfFarlands.LOGGER.error("fsa doWrite failed {}", path, e);
+                return; // 失败：不回调（不 commit）
             }
-            if (onDone != null) {
-                onDone.run(); // IO 线程（轻量回调；主线程操作由调用方调度）
-            }
+            runOnMainThread(() -> {
+                if (onAllDone != null) {
+                    onAllDone.run();
+                }
+            });
         });
     }
 
-    /** 异步读回：IO 线程读 + decode → 主线程回调（onFound/onMissing）。 */
-    public static void readSection(ServerLevel level, int cx, int cz, int sy,
-            Consumer<SectionSerializer.DecodedSection> onFound, Runnable onMissing) {
-        Path path = filePath(level, cx, cz, sy);
-        int idx = SectionStorage.slotIndex(cx & 31, cz & 31, sy & 31);
+    /**
+     * 批量读回：IO 线程读全部条目 + decode → 主线程回调（仅成功解码的，带 sectionY）。
+     * 损坏/读失败的条目跳过（调用方对其走生成管线）。
+     */
+    public static void submitRead(ServerLevel level, Path path, List<SectionStorage.SlotRef> refs,
+            Consumer<List<DecodedWithSy>> onFound) {
+        if (refs.isEmpty()) {
+            runOnMainThread(() -> onFound.accept(List.of()));
+            return;
+        }
+        SectionStorage storage = getOrOpen(path);
+        Registry<Biome> biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
         submit(() -> {
-            byte[] entry;
-            try {
-                entry = getOrOpen(path).readSection(idx);
-            } catch (Exception e) {
-                entry = null; // 读失败视为不存在（防御）
-            }
-            if (entry == null) {
-                runOnMainThread(onMissing);
-            } else {
-                Registry<Biome> biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
-                SectionSerializer.DecodedSection decoded;
+            List<DecodedWithSy> decoded = new ArrayList<>(refs.size());
+            for (SectionStorage.SlotRef ref : refs) {
                 try {
-                    decoded = SectionSerializer.decode(entry, biomes, sy);
+                    byte[] entry = storage.readData(ref.sectorOffset(), ref.sectorCount());
+                    if (entry != null) {
+                        SectionSerializer.DecodedSection d =
+                                SectionSerializer.decode(entry, biomes, ref.sectionY());
+                        decoded.add(new DecodedWithSy(ref.sectionY(), d));
+                    }
                 } catch (Exception e) {
-                    decoded = null; // 数据损坏视为不存在
-                }
-                final SectionSerializer.DecodedSection result = decoded;
-                if (result == null) {
-                    runOnMainThread(onMissing);
-                } else {
-                    runOnMainThread(() -> onFound.accept(result));
+                    // 损坏视为不存在：跳过（生成管线接管）
                 }
             }
+            runOnMainThread(() -> onFound.accept(decoded));
         });
     }
 
-    /** 是否存在（异步）。 */
-    public static void hasSection(ServerLevel level, int cx, int cz, int sy, Consumer<Boolean> onResult) {
-        Path path = filePath(level, cx, cz, sy);
-        int idx = SectionStorage.slotIndex(cx & 31, cz & 31, sy & 31);
-        submit(() -> {
-            boolean has = false;
-            try {
-                has = getOrOpen(path).hasSection(idx);
-            } catch (Exception ignored) {
-            }
-            final boolean f = has;
-            runOnMainThread(() -> onResult.accept(f));
-        });
-    }
-
-    /** 全量刷盘（异步；关服/autosave）。 */
-    public static void flushAll() {
-        submit(SectionIO::flushAllNow);
-    }
-
-    /** IO 线程内执行全量刷盘。 */
-    private static void flushAllNow() {
-        for (SectionStorage storage : cache.values()) {
-            try {
-                storage.flush();
-            } catch (Exception e) {
-                com.inf.farlands.InfFarlands.LOGGER.error("fsa flush failed {}", storage.path(), e);
-            }
+    /** IO 线程：刷该文件的脏页（主线程 flushAggregate 产出的页）。 */
+    public static void submitWritePages(Path path, List<SectionStorage.PageWrite> pages) {
+        if (pages.isEmpty()) {
+            return;
         }
-    }
-
-    /** 全量刷盘并等待完成（关服用；队列顺序保证此前提交的写任务先执行）。 */
-    public static void flushAllAndWait() {
-        java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
+        SectionStorage storage = getOrOpen(path);
         submit(() -> {
             try {
-                flushAllNow();
-            } finally {
-                latch.countDown();
+                storage.writePages(pages);
+            } catch (Exception e) {
+                com.inf.farlands.InfFarlands.LOGGER.error("fsa writePages failed {}", path, e);
             }
         });
+    }
+
+    // ---- 刷盘/关闭 ----
+
+    /** 主线程：全量刷盘并等待完成（关服用；队列顺序保证此前提交的写任务先执行）。 */
+    public static void flushAllAndWait() {
+        List<Path> paths = new ArrayList<>(cache.keySet());
+        CountDownLatch latch = new CountDownLatch(paths.size());
+        for (Path p : paths) {
+            SectionStorage st = cache.get(p);
+            if (st == null) {
+                latch.countDown();
+                continue;
+            }
+            List<SectionStorage.PageWrite> pages = st.flushAggregate();
+            if (pages.isEmpty()) {
+                latch.countDown();
+                continue;
+            }
+            submit(() -> {
+                try {
+                    st.writePages(pages);
+                } catch (Exception e) {
+                    com.inf.farlands.InfFarlands.LOGGER.error("fsa flush failed {}", p, e);
+                } finally {
+                    latch.countDown();
+                }
+            });
+        }
         try {
-            latch.await(10, java.util.concurrent.TimeUnit.SECONDS);
+            latch.await(10, TimeUnit.SECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
     }
 
-    /** 关服关闭全部文件。 */
-    public static void closeAll() {
-        submit(() -> {
-            for (SectionStorage storage : cache.values()) {
-                try {
-                    storage.close();
-                } catch (Exception ignored) {
-                }
+    /** 主线程：全部文件 flush + close（关服收尾）。 */
+    public static void closeAllAndWait() {
+        List<Path> paths = new ArrayList<>(cache.keySet());
+        CountDownLatch latch = new CountDownLatch(paths.size());
+        for (Path p : paths) {
+            SectionStorage st = cache.remove(p);
+            if (st == null) {
+                latch.countDown();
+                continue;
             }
-            cache.clear();
-        });
+            List<SectionStorage.PageWrite> pages = st.flushAggregate();
+            submit(() -> {
+                try {
+                    if (!pages.isEmpty()) {
+                        st.writePages(pages);
+                    }
+                    st.close();
+                } catch (Exception e) {
+                    com.inf.farlands.InfFarlands.LOGGER.error("fsa close failed {}", p, e);
+                } finally {
+                    latch.countDown();
+                }
+            });
+        }
+        try {
+            latch.await(10, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     // ---- 读回在途（主线程） ----
@@ -269,6 +359,14 @@ public final class SectionIO {
         readingInFlight.computeIfAbsent(chunk.getPos().toLong(), k -> new IntOpenHashSet()).add(sectionY);
     }
 
+    public static void markReadingBatch(LevelChunk chunk, Iterable<Integer> sectionYs) {
+        long key = chunk.getPos().toLong();
+        IntSet set = readingInFlight.computeIfAbsent(key, k -> new IntOpenHashSet());
+        for (int sy : sectionYs) {
+            set.add(sy);
+        }
+    }
+
     public static void unmarkReading(LevelChunk chunk, int sectionY) {
         long key = chunk.getPos().toLong();
         IntSet set = readingInFlight.get(key);
@@ -277,6 +375,20 @@ public final class SectionIO {
             if (set.isEmpty()) {
                 readingInFlight.remove(key, set);
             }
+        }
+    }
+
+    public static void unmarkReadingBatch(LevelChunk chunk, Iterable<Integer> sectionYs) {
+        long key = chunk.getPos().toLong();
+        IntSet set = readingInFlight.get(key);
+        if (set == null) {
+            return;
+        }
+        for (int sy : sectionYs) {
+            set.remove(sy);
+        }
+        if (set.isEmpty()) {
+            readingInFlight.remove(key, set);
         }
     }
 
