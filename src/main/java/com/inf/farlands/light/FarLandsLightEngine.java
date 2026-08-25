@@ -293,6 +293,17 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
         }
     }
 
+    /** 移除某 section 的光照层（fsa 清理：section 滑出写盘后清引擎层，随 section 存走）。 */
+    public void removeSectionData(LightLayer layer, SectionPos pos) {
+        long key = pos.asLong();
+        long chunkKey = ChunkPos.asLong(pos.x(), pos.z());
+        if (layer == LightLayer.BLOCK) {
+            blockEngine.removeDataLayer(key, chunkKey);
+        } else if (skyEngine != null) {
+            skyEngine.removeDataLayer(key, chunkKey);
+        }
+    }
+
     @Override
     public boolean lightOnInSection(SectionPos pos) {
         long key = pos.asLong();

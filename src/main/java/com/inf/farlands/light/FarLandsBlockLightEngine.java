@@ -119,6 +119,11 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
         storage.put(sectionKey, layer, chunkKey);
     }
 
+    /** 移除某 section 的光照层（fsa 清理用）。 */
+    public void removeDataLayer(long sectionKey, long chunkKey) {
+        storage.remove(sectionKey, chunkKey);
+    }
+
     // ==================== 服务端 per-chunk 任务入口 ====================
 
     /**

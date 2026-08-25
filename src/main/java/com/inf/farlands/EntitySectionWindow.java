@@ -65,6 +65,20 @@ public final class EntitySectionWindow {
         return false;
     }
 
+    /**
+     * 是否在所有窗口区间（含余量 margin）之外——fsa 清理判定用。
+     * 余量防边界抖动（玩家小幅往返不触发写/读），同时保证"滑回读到的必然是已落盘数据"。
+     */
+    public static boolean isOutsideAllWindows(int sectionY, int margin) {
+        int[] r = ranges;
+        for (int i = 0; i < r.length; i += 2) {
+            if (sectionY >= r[i] - margin && sectionY <= r[i + 1] + margin) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /** 遍历并集区间内全部 sectionY（地形管线触发收集用）。区间合并后数量有限。 */
     public static void forEachSectionInAnyWindow(java.util.function.IntConsumer consumer) {
         int[] r = ranges;

@@ -71,6 +71,8 @@ public final class GenTask {
                 GenQueue.filler(serverLevel).fill(serverLevel, chunk, seg[0], seg[1]);
                 for (int sy = seg[0]; sy <= seg[1]; sy++) {
                     FarLandsGenState.setStage(chunk, sy, FarLandsGenState.GEN);
+                    // fsa 脏标记：fill 写 section 内容（genPool 线程，CHM 安全）
+                    ((com.inf.farlands.WindowedChunk) chunk).markSectionDirty(sy);
                 }
             }
             GenQueue.notifyGenerated(chunk); // 光照触发（chunk 级去重，见 GenQueue）——LIGHT_IN_FLIGHT 置位
@@ -97,6 +99,10 @@ public final class GenTask {
                 return;
             }
             if (FarLandsGenState.isOrAfter(chunk, sy, FarLandsGenState.GEN)) {
+                return;
+            }
+            // fsa 读回在途：跳过（读回完成回调会单 section 入队，stage 恢复后不再生成）
+            if (com.inf.farlands.serialize.SectionIO.isReading(chunk.getPos().toLong(), sy)) {
                 return;
             }
             if (open[0] && sy == curMax[0] + 1) {

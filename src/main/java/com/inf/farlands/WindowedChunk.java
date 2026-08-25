@@ -68,4 +68,20 @@ public interface WindowedChunk {
 
     default void setLastPacketWindow(int minY, int maxY) {
     }
+
+    // ---- per-section 脏标记（fsa 序列化引擎）----
+    // 记录 section 内容（方块）是否在磁盘持久化后修改过——清理/卸载时只写脏的，
+    // 滑出的未脏 section 零 IO 直接删内存（磁盘已有）。
+    // 标记点：LevelChunk.setBlockState（主线程）+ GenTask fill 完成（genPool 线程，CHM 安全）
+    // 清除点：写 fsa 后。
+
+    default void markSectionDirty(int sectionY) {
+    }
+
+    default boolean isSectionDirty(int sectionY) {
+        return false;
+    }
+
+    default void clearSectionDirty(int sectionY) {
+    }
 }

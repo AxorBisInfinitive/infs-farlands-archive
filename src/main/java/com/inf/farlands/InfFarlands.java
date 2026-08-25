@@ -112,12 +112,32 @@ public class InfFarlands {
         NeoForge.EVENT_BUS.addListener(this::onServerTick);
         NeoForge.EVENT_BUS.addListener(this::onOverworldLoad);
         NeoForge.EVENT_BUS.addListener(this::onPlayerLogout);
+        NeoForge.EVENT_BUS.addListener(InfFarlands::onServerStopping);
         NeoForge.EVENT_BUS.addListener(FarLandsCommands::register);
         if (FMLEnvironment.dist.isClient()) {
             NeoForge.EVENT_BUS.addListener(ClientFarLandsCommands::registerClient);
         }
         if (FMLEnvironment.dist.isClient()) {
             SodiumWindowSync.register();
+        }
+    }
+
+    /** 关服：全部加载 chunk 的脏 section 写 fsa + fsa 全量刷盘落盘（队列顺序保证写先于刷）。 */
+    private static void onServerStopping(net.neoforged.neoforge.event.server.ServerStoppingEvent event) {
+        try {
+            MinecraftServer server = event.getServer();
+            for (ServerLevel level : server.getAllLevels()) {
+                for (ChunkHolder holder : (Iterable<ChunkHolder>) M_GET_CHUNKS
+                        .invoke(level.getChunkSource().chunkMap)) {
+                    LevelChunk chunk = holder.getTickingChunk();
+                    if (chunk != null) {
+                        com.inf.farlands.serialize.SectionLifecycle.flushChunk(chunk);
+                    }
+                }
+            }
+            com.inf.farlands.serialize.SectionIO.flushAllAndWait();
+        } catch (Exception e) {
+            LOGGER.error("farlands: fsa shutdown flush failed", e);
         }
     }
 
@@ -151,6 +171,8 @@ public class InfFarlands {
         EntitySectionWindow.update(players);
         if (windowChanged) {
             refreshEntitySectionStatus(server);
+            // fsa 清理：窗口变化时扫描（窗口并集外 section 持久化即删除，≤ 1024/tick）
+            com.inf.farlands.serialize.SectionLifecycle.cleanup(server);
         }
 
         for (ServerPlayer player : players) {
@@ -213,7 +235,10 @@ int s = sy;
         player.getChunkTrackingView().forEach(cp -> {
             ChunkAccess ca = level.getChunk(cp.x, cp.z, ChunkStatus.FULL, false);
             if (ca instanceof LevelChunk lc) {
-                GenQueue.enqueue(lc, sectionY);
+                // fsa 读回优先：磁盘有数据 → 读回恢复（数据+光照+stage+§5 补发，不重生成）；
+                // 无 → 入生成队列（onDone 后 enqueue 的 isOrAfter 检查自动跳过已读回的）。
+                com.inf.farlands.serialize.SectionLifecycle.loadSection(lc, sectionY,
+                        () -> GenQueue.enqueue(lc, sectionY));
             }
         });
     }

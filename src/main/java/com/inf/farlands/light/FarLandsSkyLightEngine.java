@@ -195,6 +195,11 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
         updateTopSection(IntSectionPos.getSectionPos(sectionKey));
     }
 
+    /** 移除某 section 的光照层（fsa 清理用）。 */
+    public void removeDataLayer(long sectionKey, long chunkKey) {
+        storage.remove(sectionKey, chunkKey);
+    }
+
     private void updateTopSection(IntSectionPos sp) {
         long zeroNode = HashUtil.hashSection((long) sp.x, 0, (long) sp.z);
         // 原子"只增不减"：absent → sp.y+1；present → max（原 if (cur < sp.y+1) put）

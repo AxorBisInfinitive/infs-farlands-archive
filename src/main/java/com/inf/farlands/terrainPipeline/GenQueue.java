@@ -82,6 +82,10 @@ public final class GenQueue {
         if (FarLandsGenState.isOrAfter(chunk, sectionY, FarLandsGenState.GEN)) {
             return;
         }
+        // fsa 读回在途：该 section 正在从磁盘恢复——完成回调会再调 enqueue（isOrAfter 跳过）
+        if (com.inf.farlands.serialize.SectionIO.isReading(chunk.getPos().toLong(), sectionY)) {
+            return;
+        }
         long key = chunk.getPos().toLong();
         if (CHUNK_IN_FLIGHT.computeIfAbsent(key, k -> new AtomicBoolean()).compareAndSet(false, true)) {
             synchronized (QUEUE) {
@@ -161,6 +165,17 @@ public final class GenQueue {
     }
 
     // ---- 光照衔接（chunk 级去重） ----
+
+    /** 该 chunk 是否有生成或光照任务在途（fsa 清理判定用——在途则不清理该 chunk，保守）。 */
+    public static boolean isChunkBusy(LevelChunk chunk) {
+        long key = chunk.getPos().toLong();
+        AtomicBoolean gen = CHUNK_IN_FLIGHT.get(key);
+        if (gen != null && gen.get()) {
+            return true;
+        }
+        AtomicBoolean light = LIGHT_IN_FLIGHT.get(key);
+        return light != null && light.get();
+    }
 
     /** 报告某 section 已变 GEN → 触发光照（该 chunk 无在途光照时一次）。 */
     public static void notifyGenerated(LevelChunk chunk) {

@@ -70,6 +70,11 @@ public abstract class ChunkAccessMixin implements WindowedChunk {
     @Unique
     private int lastPacketMaxY = Integer.MIN_VALUE;
 
+    // per-section 脏标记（fsa 序列化引擎）：记录磁盘持久化后内容是否修改过。
+    // 线程安全：setBlock 主线程标脏、GenTask fill genPool 线程标脏、清理主线程读写。
+    @Unique
+    private final Map<Integer, Boolean> dirtySections = new ConcurrentHashMap<>();
+
     @Unique
     private Registry<Biome> biomeRegistry;
 
@@ -233,6 +238,21 @@ public abstract class ChunkAccessMixin implements WindowedChunk {
     public void setLastPacketWindow(int minY, int maxY) {
         this.lastPacketMinY = minY;
         this.lastPacketMaxY = maxY;
+    }
+
+    @Override
+    public void markSectionDirty(int sectionY) {
+        this.dirtySections.put(sectionY, Boolean.TRUE);
+    }
+
+    @Override
+    public boolean isSectionDirty(int sectionY) {
+        return this.dirtySections.containsKey(sectionY);
+    }
+
+    @Override
+    public void clearSectionDirty(int sectionY) {
+        this.dirtySections.remove(sectionY);
     }
 
     @Override

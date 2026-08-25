@@ -132,6 +132,8 @@ public abstract class ChunkMapMixin {
                 ChunkAccess chunkaccess = chunkHolder.getLatestChunk();
                 if (this.pendingUnloads.remove(chunkPos, chunkHolder) && chunkaccess != null) {
                     if (chunkaccess instanceof LevelChunk levelchunk) {
+                        // fsa：卸载前写该 chunk 全部脏 section（异步 IO 队列，数据落盘后 chunk 释放安全）
+                        com.inf.farlands.serialize.SectionLifecycle.flushChunk(levelchunk);
                         levelchunk.setLoaded(false);
                         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.level.ChunkEvent.Unload(chunkaccess));
                     }

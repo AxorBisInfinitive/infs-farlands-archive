@@ -98,6 +98,16 @@ public final class FarLandsGenState {
         return chunk.getData(SECTION_STATE).getOrDefault(sectionY, UNPROCESSED) >= stage;
     }
 
+    /** 删除某 section 的状态（fsa 清理：状态随 section 落盘，attachment 同步删）。 */
+    public static void removeStage(ChunkAccess chunk, int sectionY) {
+        chunk.getData(SECTION_STATE).remove(sectionY);
+    }
+
+    /** 当前 stage（无 key = UNPROCESSED）。 */
+    public static int getStage(ChunkAccess chunk, int sectionY) {
+        return chunk.getData(SECTION_STATE).getOrDefault(sectionY, UNPROCESSED);
+    }
+
     /** 该 chunk 全部 GEN 升 LIGHTED（光照完成回调；CHM.replaceAll 线程安全）。 */
     public static void promoteAllGenToLighted(ChunkAccess chunk) {
         chunk.getData(SECTION_STATE).replaceAll((k, v) -> v == GEN ? LIGHTED : v);

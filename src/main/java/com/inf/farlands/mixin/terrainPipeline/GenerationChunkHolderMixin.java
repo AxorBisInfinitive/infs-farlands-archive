@@ -146,8 +146,11 @@ public abstract class GenerationChunkHolderMixin {
                 farlandsCompleteFuture(status, levelchunk);
             }
 
-            // XZ 触发：收集玩家窗口并集内未生成的 section 入生成队列
-            GenQueue.enqueueChunk(levelchunk);
+            // fsa 读回：先查磁盘窗口内 section（异步）→ 有则读回恢复（数据+光照+stage+§5），
+            // 完成后再 enqueueChunk——collectSegments 的 isOrAfter(GEN) 自动跳过已读回的；
+            // 磁盘无的 section 正常入生成队列。
+            com.inf.farlands.serialize.SectionLifecycle.loadChunkSections(levelchunk,
+                    () -> GenQueue.enqueueChunk(levelchunk));
         } catch (Exception e) {
             InfFarlands.LOGGER.error("farlands: existence flow failed chunk={}", proto.getPos(), e);
             throw new RuntimeException(e);

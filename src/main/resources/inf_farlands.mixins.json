@@ -78,6 +78,8 @@
 
     "server.PlayerChunkSenderMixin",
 
+    "serialize.LevelChunkSetBlockStateMixin",
+
     "terrainPipeline.GenerationChunkHolderMixin",
 
     "threeInt.Aquifer$NoiseBasedAquiferMixin",
