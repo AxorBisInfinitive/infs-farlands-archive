@@ -138,6 +138,13 @@ public final class GenQueue {
         }
     }
 
+    /** 该 chunk 是否有光照任务在途（§5 发包前检查——在途则留队列，等播种完成带正确光照）。 */
+    public static boolean isLightInFlight(LevelChunk chunk) {
+        long key = chunk.getPos().toLong();
+        AtomicBoolean inFlight = LIGHT_IN_FLIGHT.get(key);
+        return inFlight != null && inFlight.get();
+    }
+
     /** 一次 fillFrom + lightChunk；完成回调 promoteAll + 释放 + hasAnyGen 再检查。 */
     private static void triggerLight(LevelChunk chunk) {
         long key = chunk.getPos().toLong();

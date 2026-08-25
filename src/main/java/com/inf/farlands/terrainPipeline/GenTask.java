@@ -45,11 +45,17 @@ public final class GenTask {
                 GenQueue.filler(serverLevel).fill(serverLevel, chunk, seg[0], seg[1]);
                 for (int sy = seg[0]; sy <= seg[1]; sy++) {
                     FarLandsGenState.setStage(chunk, sy, FarLandsGenState.GEN);
-                    // fill 直接写 section 无 vanilla 广播 → 补入发送队列（下 tick flush 发 §5 包）
+                }
+            }
+            GenQueue.notifyGenerated(chunk); // 光照触发（chunk 级去重，见 GenQueue）——LIGHT_IN_FLIGHT 置位
+            for (int[] seg : segments) {
+                for (int sy = seg[0]; sy <= seg[1]; sy++) {
+                    // fill 直接写 section 无 vanilla 广播 → 补入发送队列（下 tick flush 发 §5 包）。
+                    // 移到 notifyGenerated 后：flush 检查 LIGHT_IN_FLIGHT 必 true → 留队列等光照
+                    // 完成 → §5 带正确光照（方块+光照同到，防客户端 0 层黑）。
                     InfFarlands.enqueueSectionSend(chunk, sy);
                 }
             }
-            GenQueue.notifyGenerated(chunk); // 光照触发（chunk 级去重，见 GenQueue）
         }
         GenQueue.completeTask(chunk);
     }

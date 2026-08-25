@@ -337,6 +337,10 @@ int s = sy;
                     it.remove(); // 空 section 无需发送
                     continue;
                 }
+                if (GenQueue.isLightInFlight(lc)) {
+                    continue; // 光照播种未完成：留队列（不 remove），下 tick flush 带正确光照
+                              // ——防 §5 无光照 → 客户端 0 层 → 黑
+                }
                 FriendlyByteBuf tmp = new FriendlyByteBuf(Unpooled.buffer());
                 section.write(tmp);
                 byte[] data = new byte[tmp.readableBytes()];
