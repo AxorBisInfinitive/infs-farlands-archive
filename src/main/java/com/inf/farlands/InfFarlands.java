@@ -324,6 +324,8 @@ int s = sy;
 
         List<FarLandsChunkDataPacket.SectionEntry> batch = new ArrayList<>();
         int used = 0;
+        int skipEmpty = 0;
+        int skipLight = 0;
         outer: for (Map.Entry<Long, IntSet> e : sorted) {
             int cx = ChunkPos.getX(e.getKey());
             int cz = ChunkPos.getZ(e.getKey());
@@ -336,10 +338,12 @@ int s = sy;
                 int sy = it.nextInt();
                 LevelChunkSection section = ((WindowedChunk) lc).windowedAllSections().get(sy);
                 if (section == null || section.hasOnlyAir()) {
+                    skipEmpty++;
                     it.remove(); // 空 section 无需发送
                     continue;
                 }
                 if (GenQueue.isLightInFlight(lc)) {
+                    skipLight++;
                     continue; // 光照播种未完成：留队列（不 remove），下 tick flush 带正确光照
                               // ——防 §5 无光照 → 客户端 0 层 → 黑
                 }
@@ -370,6 +374,8 @@ int s = sy;
             player.connection.send(new ClientboundCustomPayloadPacket(
                     new FarLandsChunkDataPacket(windowMinY, batch)));
         }
+        InfFarlands.LOGGER.info("FLUSH player={} queue={} sent={} skipEmpty={} skipLight={} used={}",
+                player.getName().getString(), queue.size(), batch.size(), skipEmpty, skipLight, used);
     }
 
     private static long distSq(long chunkKey, ChunkPos playerChunk) {

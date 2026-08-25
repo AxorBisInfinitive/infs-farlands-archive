@@ -80,6 +80,9 @@ public final class GenQueue {
     /** Y 触发：单 section 请求（主线程）。幂等：已生成不入队；入队粒度 = chunk 级任务。 */
     public static void enqueue(LevelChunk chunk, int sectionY) {
         if (FarLandsGenState.isOrAfter(chunk, sectionY, FarLandsGenState.GEN)) {
+            InfFarlands.LOGGER.info("GEN-SKIP chunk={},{} sy={} stage={}",
+                    chunk.getPos().x, chunk.getPos().z, sectionY,
+                    FarLandsGenState.getStage(chunk, sectionY));
             return;
         }
         // fsa 读回在途：该 section 正在从磁盘恢复——完成回调会再调 enqueue（isOrAfter 跳过）

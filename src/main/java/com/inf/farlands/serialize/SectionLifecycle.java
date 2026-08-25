@@ -317,6 +317,7 @@ public final class SectionLifecycle {
 
         Map<Path, List<SectionStorage.SlotRef>> byFile = new LinkedHashMap<>();
         Map<Path, ServerLevel> levelByPath = new HashMap<>();
+        int refCount = 0;
         for (int sy : windowSy) {
             Path path = SectionIO.filePath(level, cp.x, cp.z, sy);
             if (!Files.exists(path)) {
@@ -328,8 +329,11 @@ public final class SectionLifecycle {
             if (ref != null) {
                 byFile.computeIfAbsent(path, k -> new ArrayList<>()).add(ref);
                 levelByPath.put(path, level);
+                refCount++;
             }
         }
+        InfFarlands.LOGGER.info("FSALOAD-R chunk={},{} windowSy={} files={} refs={}",
+                cp.x, cp.z, windowSy.size(), byFile.size(), refCount);
         if (byFile.isEmpty()) {
             SectionIO.unmarkReadingBatch(lc, windowSy);
             onDone.run();
@@ -355,7 +359,8 @@ public final class SectionLifecycle {
         ServerLevel level = (ServerLevel) lc.getLevel();
         ChunkPos cp = lc.getPos();
         Path path = SectionIO.filePath(level, cp.x, cp.z, sectionY);
-        if (!Files.exists(path)) {
+        boolean exist = Files.exists(path);
+        if (!exist) {
             SectionIO.unmarkReading(lc, sectionY);
             onDone.run();
             return;
@@ -363,6 +368,8 @@ public final class SectionLifecycle {
         SectionStorage st = SectionIO.getOrOpen(path);
         SectionStorage.SlotRef ref = st.getSlot(
                 SectionStorage.slotIndex(cp.x & 31, cp.z & 31, sectionY & 31), sectionY);
+        InfFarlands.LOGGER.info("FSALOAD-S chunk={},{} sy={} exist=true slot={}",
+                cp.x, cp.z, sectionY, ref != null);
         if (ref == null) {
             SectionIO.unmarkReading(lc, sectionY);
             onDone.run();
@@ -379,6 +386,8 @@ public final class SectionLifecycle {
 
     /** 读回结果应用（主线程）：数据 + 光照 + stage + §5 补发。读回不标脏（磁盘已有）。 */
     private static void applyDecoded(LevelChunk lc, int sy, SectionSerializer.DecodedSection decoded) {
+        InfFarlands.LOGGER.info("FSALOAD-D chunk={},{} sy={} stage={}",
+                lc.getPos().x, lc.getPos().z, sy, decoded.stage());
         WindowedChunk wc = (WindowedChunk) lc;
         wc.windowedAllSections().put(sy, decoded.section());
         wc.addActiveSection(sy);
