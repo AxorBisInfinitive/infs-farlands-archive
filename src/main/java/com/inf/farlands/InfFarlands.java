@@ -131,7 +131,7 @@ public class InfFarlands {
         try {
             MinecraftServer server = event.getServer();
             com.inf.farlands.serialize.SectionIO.awaitIODrain();
-            com.inf.farlands.serialize.SectionIO.drainMainThreadTasks();
+            com.inf.farlands.serialize.SectionIO.drainMainThreadTasks(server);
             com.inf.farlands.serialize.SectionLifecycle.shutdownSyncFlush(server);
         } catch (Exception e) {
             LOGGER.error("farlands: fsa shutdown flush failed", e);
@@ -342,10 +342,10 @@ int s = sy;
                     it.remove(); // 空 section 无需发送
                     continue;
                 }
-                if (GenQueue.isLightInFlight(lc)) {
+                if (GenQueue.isLightInFlight(lc) && ((WindowedChunk) lc).isSectionDirty(sy)) {
                     skipLight++;
-                    continue; // 光照播种未完成：留队列（不 remove），下 tick flush 带正确光照
-                              // ——防 §5 无光照 → 客户端 0 层 → 黑
+                    continue; // 生成 fill 的 section 光照播种未完成：留队列等光照；
+                              // 读回的 section 光照已从磁盘恢复（未脏）→ 放行，不受同 chunk 生成牵连
                 }
                 FriendlyByteBuf tmp = new FriendlyByteBuf(Unpooled.buffer());
                 section.write(tmp);

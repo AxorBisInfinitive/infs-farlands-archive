@@ -20,6 +20,7 @@ import it.unimi.dsi.fastutil.ints.IntSet;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -73,8 +74,7 @@ public final class SectionIO {
     private static final Field F_MAIN_EXECUTOR;
     static {
         try {
-            F_MAIN_EXECUTOR = Class.forName("net.minecraft.server.level.ChunkMap")
-                    .getDeclaredField("mainThreadExecutor");
+            F_MAIN_EXECUTOR = ChunkMap.class.getDeclaredField("mainThreadExecutor");
             F_MAIN_EXECUTOR.setAccessible(true);
         } catch (Exception e) {
             throw new RuntimeException(e);
@@ -169,7 +169,7 @@ public final class SectionIO {
                 if (onAllDone != null) {
                     onAllDone.run();
                 }
-            });
+            }, level);
         });
     }
 
@@ -180,7 +180,7 @@ public final class SectionIO {
     public static void submitRead(ServerLevel level, Path path, List<SectionStorage.SlotRef> refs,
             Consumer<List<DecodedWithSy>> onFound) {
         if (refs.isEmpty()) {
-            runOnMainThread(() -> onFound.accept(List.of()));
+            runOnMainThread(() -> onFound.accept(List.of()), level);
             return;
         }
         SectionStorage storage = getOrOpen(path);
@@ -199,7 +199,7 @@ public final class SectionIO {
                     // 损坏视为不存在：跳过（生成管线接管）
                 }
             }
-            runOnMainThread(() -> onFound.accept(decoded));
+            runOnMainThread(() -> onFound.accept(decoded), level);
         });
     }
 
@@ -232,21 +232,24 @@ public final class SectionIO {
     }
 
     /** 关服：主线程排空 pending 任务（commit 回调等）。单任务异常跳过不中断。 */
-    public static void drainMainThreadTasks() {
+    public static void drainMainThreadTasks(MinecraftServer server) {
         try {
-            Object main = F_MAIN_EXECUTOR.get(null);
-            if (main instanceof net.minecraft.util.thread.BlockableEventLoop<?> loop) {
-                @SuppressWarnings("unchecked")
-                net.minecraft.util.thread.BlockableEventLoop<Runnable> l =
-                        (net.minecraft.util.thread.BlockableEventLoop<Runnable>) loop;
-                int guard = 0;
-                while (guard++ < 100000) {
-                    try {
-                        if (!l.pollTask()) {
-                            break;
+            for (ServerLevel level : server.getAllLevels()) {
+                ChunkMap chunkMap = level.getChunkSource().chunkMap;
+                Object main = F_MAIN_EXECUTOR.get(chunkMap);
+                if (main instanceof net.minecraft.util.thread.BlockableEventLoop<?> loop) {
+                    @SuppressWarnings("unchecked")
+                    net.minecraft.util.thread.BlockableEventLoop<Runnable> l =
+                            (net.minecraft.util.thread.BlockableEventLoop<Runnable>) loop;
+                    int guard = 0;
+                    while (guard++ < 100000) {
+                        try {
+                            if (!l.pollTask()) {
+                                break;
+                            }
+                        } catch (Exception e) {
+                            // 单个任务异常：跳过继续排空（防御 vanilla 残留任务）
                         }
-                    } catch (Exception e) {
-                        // 单个任务异常：跳过继续排空（防御 vanilla 残留任务）
                     }
                 }
             }
@@ -356,11 +359,13 @@ public final class SectionIO {
 
     // ---- 调度 ----
 
-    /** 调度任务到主线程（ChunkMap.mainThreadExecutor）。 */
+    /** 调度任务到主线程（ChunkMap.mainThreadExecutor，经 ServerLevel 的 chunkMap 实例——
+     *  mainThreadExecutor 是实例字段，get(null) 会 NPE 导致回调在 IO 线程执行）。 */
     @SuppressWarnings("unchecked")
-    public static void runOnMainThread(Runnable task) {
+    public static void runOnMainThread(Runnable task, ServerLevel level) {
         try {
-            Object main = F_MAIN_EXECUTOR.get(null); // static 字段
+            ChunkMap chunkMap = level.getChunkSource().chunkMap;
+            Object main = F_MAIN_EXECUTOR.get(chunkMap);
             if (main instanceof net.minecraft.util.thread.BlockableEventLoop<?> loop) {
                 ((net.minecraft.util.thread.BlockableEventLoop<Runnable>) loop).execute(task);
             } else {
