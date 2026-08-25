@@ -217,7 +217,11 @@ public final class SectionStorage implements AutoCloseable {
 
     // ---- IO 线程：无状态读写 ----
 
-    /** IO 线程：写数据扇区（连续区间合并一次写）。不碰 offsets/usedSectors 状态。 */
+    /** IO 线程：写数据扇区（连续区间合并一次写）。不碰 offsets/usedSectors 状态。
+     *  条目对齐：每条目 pad 到自身扇区组起始（sectorCount*4096 边界）——读端 readData
+     *  按 sectorOffset*4096 随机读、decode 从头解析长度头，紧凑拼接会让后续条目错位
+     * （offset 指向的扇区无数据 → 重进 decode 失败 → section 丢失，2026-08-26 实测
+     *  93% 条目损坏）。 */
     public void doWrite(List<PendingWrite> batch) throws IOException {
         List<PendingWrite> sorted = new ArrayList<>(batch);
         sorted.sort(Comparator.comparingInt(PendingWrite::sectorOffset));
@@ -226,21 +230,31 @@ public final class SectionStorage implements AutoCloseable {
             PendingWrite pw = sorted.get(i);
             int start = pw.sectorOffset;
             int end = pw.sectorOffset + pw.sectorCount;
-            int bytes = pw.entry.length;
             int j = i + 1;
             while (j < sorted.size() && sorted.get(j).sectorOffset == end) {
-                PendingWrite next = sorted.get(j);
-                end += next.sectorCount;
-                bytes += next.entry.length;
+                end += sorted.get(j).sectorCount;
                 j++;
             }
-            // 连续区间合并为一个 buffer 一次写
-            ByteBuffer buf = ByteBuffer.allocate(bytes);
+            // 组内条目按自身扇区组对齐组装（pad 填零），一次写
+            int total = 0;
             for (int k = i; k < j; k++) {
-                buf.put(sorted.get(k).entry);
+                total += sorted.get(k).sectorCount * SECTOR_BYTES;
+            }
+            ByteBuffer buf = ByteBuffer.allocate(total);
+            for (int k = i; k < j; k++) {
+                PendingWrite e = sorted.get(k);
+                buf.put(e.entry);
+                int pad = e.sectorCount * SECTOR_BYTES - e.entry.length;
+                while (pad-- > 0) {
+                    buf.put((byte) 0);
+                }
             }
             buf.flip();
-            file.write(buf, (long) start * SECTOR_BYTES);
+            // FileChannel.write 不保证一次写满：循环确保全部落盘
+            long written = 0;
+            while (buf.hasRemaining()) {
+                written += file.write(buf, (long) start * SECTOR_BYTES + written);
+            }
             i = j;
         }
     }
