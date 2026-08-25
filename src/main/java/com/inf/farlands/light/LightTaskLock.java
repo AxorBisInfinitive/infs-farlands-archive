@@ -24,10 +24,15 @@ public final class LightTaskLock {
 
     /** 尝试获取中心 chunk 半径 {@link #RADIUS} 内全部锁。 */
     public boolean tryLock(int chunkX, int chunkZ) {
-        long[] keys = new long[(RADIUS * 2 + 1) * (RADIUS * 2 + 1)];
+        return tryLock(chunkX, chunkZ, RADIUS);
+    }
+
+    /** 尝试获取中心 chunk 指定半径内全部锁（半径 0 = 仅自身）。 */
+    public boolean tryLock(int chunkX, int chunkZ, int radius) {
+        long[] keys = new long[(radius * 2 + 1) * (radius * 2 + 1)];
         int n = 0;
-        for (int dz = -RADIUS; dz <= RADIUS; dz++) {
-            for (int dx = -RADIUS; dx <= RADIUS; dx++) {
+        for (int dz = -radius; dz <= radius; dz++) {
+            for (int dx = -radius; dx <= radius; dx++) {
                 keys[n++] = ChunkPos.asLong(chunkX + dx, chunkZ + dz);
             }
         }
@@ -53,8 +58,13 @@ public final class LightTaskLock {
 
     /** 释放中心 chunk 半径内全部锁。 */
     public void unlock(int chunkX, int chunkZ) {
-        for (int dz = -RADIUS; dz <= RADIUS; dz++) {
-            for (int dx = -RADIUS; dx <= RADIUS; dx++) {
+        unlock(chunkX, chunkZ, RADIUS);
+    }
+
+    /** 释放中心 chunk 指定半径内全部锁。 */
+    public void unlock(int chunkX, int chunkZ, int radius) {
+        for (int dz = -radius; dz <= radius; dz++) {
+            for (int dx = -radius; dx <= radius; dx++) {
                 long key = ChunkPos.asLong(chunkX + dx, chunkZ + dz);
                 AtomicBoolean lock = locks.get(key);
                 if (lock != null) {
