@@ -130,16 +130,12 @@ public final class NoiseFiller {
             int cellsX = 16 / cw;
             int cellsZ = 16 / cw;
 
-            int totalBlocks = 0;
             for (int cx = 0; cx < cellsX; cx++) {
                 inv.farlands$advanceCellX(cx);
                 for (int cz = 0; cz < cellsZ; cz++) {
-                    totalBlocks += fillCellColumn(inv, chunk, minSection, maxSection, minCellY, cellCountY,
+                    fillCellColumn(inv, chunk, minSection, maxSection, minCellY, cellCountY,
                             ch, cw, cx, cz, baseX, baseZ, hmOcean, hmSurface, aquifer, mpos, cpos);
                 }
-            }
-            if (totalBlocks > 0) {
-                InfFarlands.LOGGER.info("GENFILLSEC chunk={} secY=[{}..{}] blocks={}", cpos, minSection, maxSection, totalBlocks);
             }
         } catch (Exception e) {
             throw new RuntimeException(e);
@@ -147,7 +143,7 @@ public final class NoiseFiller {
     }
 
     @SuppressWarnings("null")
-    private int fillCellColumn(
+    private void fillCellColumn(
             NoiseChunkInvoker inv,
             ChunkAccess chunk,
             int minSection,
@@ -165,12 +161,10 @@ public final class NoiseFiller {
             Aquifer aquifer,
             BlockPos.MutableBlockPos mpos,
             ChunkPos cpos) throws Exception {
-        int blocks = 0;
-        boolean sampled = false;
         int cyStart = Math.max(0, minSection * 16 / ch - minCellY);
         int cyEnd = Math.min(cellCountY - 1, (maxSection * 16 + 15) / ch - minCellY);
         if (cyStart > cyEnd) {
-            return 0;
+            return;
         }
 
         int prevSecIdx = chunk.getSectionsCount() - 1;
@@ -198,14 +192,8 @@ public final class NoiseFiller {
                         if (bs == null) {
                             bs = settings.defaultBlock();
                         }
-                        if (!sampled) {
-                            sampled = true;
-                            InfFarlands.LOGGER.info("FILLCELL blockY={} secIdx={} secY={} air={}", blockY, secIdx,
-                                    chunk.getSectionYFromSectionIndex(secIdx), bs == Blocks.AIR.defaultBlockState());
-                        }
                         if (bs != Blocks.AIR.defaultBlockState() && !net.minecraft.SharedConstants.debugVoidTerrain(cpos)) {
                             section.setBlockState(rx, ry, rz, bs, false);
-                            blocks++;
                             hmOcean.update(rx, blockY, rz, bs);
                             hmSurface.update(rx, blockY, rz, bs);
                             if (aquifer.shouldScheduleFluidUpdate() && !bs.getFluidState().isEmpty()) {
@@ -219,6 +207,5 @@ public final class NoiseFiller {
                 }
             }
         }
-        return blocks;
     }
 }
