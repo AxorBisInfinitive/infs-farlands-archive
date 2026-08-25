@@ -6,7 +6,9 @@ import com.inf.farlands.EntitySectionWindow;
 import com.inf.farlands.InfFarlands;
 import com.inf.farlands.light.FarLandsLightEngine;
 
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.List;
 import java.util.PriorityQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
@@ -108,6 +110,9 @@ public final class GenQueue {
             inFlight.set(false);
         }
         if (hasUnprocessed(chunk)) {
+            if (InfFarlands.genLoopThrottle()) {
+                InfFarlands.LOGGER.info("GENLOOP reAdd chunk={} missing={}", chunk.getPos(), missingSections(chunk));
+            }
             if (CHUNK_IN_FLIGHT.computeIfAbsent(key, k -> new AtomicBoolean()).compareAndSet(false, true)) {
                 synchronized (QUEUE) {
                     QUEUE.add(new GenTask(chunk));
@@ -115,6 +120,20 @@ public final class GenQueue {
                 wakeConsumer();
             }
         }
+    }
+
+    /** 窗口并集内该 chunk 仍未 GEN 的 section（诊断：定位无限 re-add 的未收敛 section）。 */
+    private static List<Integer> missingSections(LevelChunk chunk) {
+        List<Integer> missing = new ArrayList<>();
+        EntitySectionWindow.forEachSectionInAnyWindow(sy -> {
+            if (sy > Constants.MAX_CHUNK - 1 || sy < -Constants.MAX_CHUNK) {
+                return;
+            }
+            if (!FarLandsGenState.isOrAfter(chunk, sy, FarLandsGenState.GEN)) {
+                missing.add(sy);
+            }
+        });
+        return missing;
     }
 
     /** 该 chunk 在窗口并集内是否仍有未 GEN section（clamp 段顶防溢出）。 */

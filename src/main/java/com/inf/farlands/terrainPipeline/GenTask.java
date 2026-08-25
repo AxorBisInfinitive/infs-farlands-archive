@@ -66,6 +66,9 @@ public final class GenTask {
             return;
         }
         List<int[]> segments = collectSegments();
+        if (InfFarlands.genLoopThrottle()) {
+            InfFarlands.LOGGER.info("GENLOOP execute chunk={} segments={}", chunk.getPos(), segments.size());
+        }
         if (!segments.isEmpty()) {
             for (int[] seg : segments) {
                 GenQueue.filler(serverLevel).fill(serverLevel, chunk, seg[0], seg[1]);

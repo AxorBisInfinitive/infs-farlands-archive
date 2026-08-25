@@ -81,6 +81,19 @@ public class InfFarlands {
     private static volatile int tickCounter = 0;
     private static final int TRIM_INTERVAL = 200;
 
+    // ---- 生成循环诊断日志（GENLOOP 前缀，节流 1 秒防噪声）----
+
+    private static volatile long lastGenLoopLog = 0;
+
+    public static boolean genLoopThrottle() {
+        long now = System.currentTimeMillis();
+        if (now - lastGenLoopLog >= 1000) {
+            lastGenLoopLog = now;
+            return true;
+        }
+        return false;
+    }
+
     public static long getServerTickCount() {
         return tickCounter;
     }
