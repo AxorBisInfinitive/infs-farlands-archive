@@ -53,6 +53,7 @@
     "compat.sodium.RenderSectionManagerMixin",
 
     "noise.NoiseBasedChunkGeneratorMixin",
+    "noise.NoiseChunkInvoker",
     "noise.NoiseChunkMixin",
 
     "outsideWorld.GuiMixin",

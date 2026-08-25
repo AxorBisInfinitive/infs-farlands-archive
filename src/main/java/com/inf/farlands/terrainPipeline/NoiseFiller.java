@@ -1,9 +1,9 @@
 package com.inf.farlands.terrainPipeline;
 
 import com.inf.farlands.InfFarlands;
+import com.inf.farlands.mixin.noise.NoiseChunkInvoker;
 
 import java.lang.reflect.Constructor;
-import java.lang.reflect.Method;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.QuartPos;
@@ -60,42 +60,12 @@ public final class NoiseFiller {
         return (x, y, z) -> y < Math.min(-54, seaLevel) ? lava : water;
     }
 
-    // ---- 反射句柄（从 axisY/NoiseBasedChunkGeneratorMixin 移入）----
+    // ---- 反射句柄（构造器保留；方法调用改 NoiseChunkInvoker 直调）----
 
-    private static final Method M_CELL_WIDTH;
-    private static final Method M_CELL_HEIGHT;
-    private static final Method M_SELECT_CELL_YZ;
-    private static final Method M_ADVANCE_CELL_X;
-    private static final Method M_INIT_FIRST_CELL_X;
-    private static final Method M_UPDATE_FOR_Y;
-    private static final Method M_UPDATE_FOR_X;
-    private static final Method M_UPDATE_FOR_Z;
-    private static final Method M_GET_INTERP_STATE;
-    private static final Method M_AQUIFER;
     private static final Constructor<NoiseChunk> CTOR_NOISE_CHUNK;
     private static final Constructor<NoiseSettings> CTOR_NOISE_SETTINGS;
     static {
         try {
-            M_CELL_WIDTH = NoiseChunk.class.getDeclaredMethod("cellWidth");
-            M_CELL_WIDTH.setAccessible(true);
-            M_CELL_HEIGHT = NoiseChunk.class.getDeclaredMethod("cellHeight");
-            M_CELL_HEIGHT.setAccessible(true);
-            M_SELECT_CELL_YZ = NoiseChunk.class.getDeclaredMethod("selectCellYZ", int.class, int.class);
-            M_SELECT_CELL_YZ.setAccessible(true);
-            M_ADVANCE_CELL_X = NoiseChunk.class.getDeclaredMethod("advanceCellX", int.class);
-            M_ADVANCE_CELL_X.setAccessible(true);
-            M_INIT_FIRST_CELL_X = NoiseChunk.class.getDeclaredMethod("initializeForFirstCellX");
-            M_INIT_FIRST_CELL_X.setAccessible(true);
-            M_UPDATE_FOR_Y = NoiseChunk.class.getDeclaredMethod("updateForY", int.class, double.class);
-            M_UPDATE_FOR_Y.setAccessible(true);
-            M_UPDATE_FOR_X = NoiseChunk.class.getDeclaredMethod("updateForX", int.class, double.class);
-            M_UPDATE_FOR_X.setAccessible(true);
-            M_UPDATE_FOR_Z = NoiseChunk.class.getDeclaredMethod("updateForZ", int.class, double.class);
-            M_UPDATE_FOR_Z.setAccessible(true);
-            M_GET_INTERP_STATE = NoiseChunk.class.getDeclaredMethod("getInterpolatedState");
-            M_GET_INTERP_STATE.setAccessible(true);
-            M_AQUIFER = NoiseChunk.class.getDeclaredMethod("aquifer");
-            M_AQUIFER.setAccessible(true);
             CTOR_NOISE_CHUNK = NoiseChunk.class.getDeclaredConstructor(
                     int.class, RandomState.class, int.class, int.class,
                     NoiseSettings.class, DensityFunctions.BeardifierOrMarker.class,
@@ -135,7 +105,8 @@ public final class NoiseFiller {
             int minCellY = Mth.floorDiv(customNS.minY(), cellH);
             int cellCountY = Mth.floorDiv(customNS.height(), cellH);
 
-            doFillRangeWithNoiseChunk(nc, chunk, minSectionY, maxSectionY, minCellY, cellCountY);
+            NoiseChunkInvoker inv = (NoiseChunkInvoker) nc;
+            doFillRangeWithNoiseChunk(inv, chunk, minSectionY, maxSectionY, minCellY, cellCountY);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
@@ -143,7 +114,7 @@ public final class NoiseFiller {
 
     // ---- 填充循环（从 axisY/NoiseBasedChunkGeneratorMixin 移入，settings.value() 改 settings）----
 
-    private void doFillRangeWithNoiseChunk(NoiseChunk noisechunk, ChunkAccess chunk,
+    private void doFillRangeWithNoiseChunk(NoiseChunkInvoker inv, ChunkAccess chunk,
             int minSection, int maxSection, int minCellY, int cellCountY) {
         try {
             Heightmap hmOcean = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.OCEAN_FLOOR_WG);
@@ -151,19 +122,19 @@ public final class NoiseFiller {
             ChunkPos cpos = chunk.getPos();
             int baseX = cpos.getMinBlockX();
             int baseZ = cpos.getMinBlockZ();
-            Aquifer aquifer = (Aquifer) M_AQUIFER.invoke(noisechunk);
-            M_INIT_FIRST_CELL_X.invoke(noisechunk);
+            Aquifer aquifer = inv.farlands$aquifer();
+            inv.farlands$initializeForFirstCellX();
             BlockPos.MutableBlockPos mpos = new BlockPos.MutableBlockPos();
-            int cw = (int) M_CELL_WIDTH.invoke(noisechunk);
-            int ch = (int) M_CELL_HEIGHT.invoke(noisechunk);
+            int cw = inv.farlands$cellWidth();
+            int ch = inv.farlands$cellHeight();
             int cellsX = 16 / cw;
             int cellsZ = 16 / cw;
 
             int totalBlocks = 0;
             for (int cx = 0; cx < cellsX; cx++) {
-                M_ADVANCE_CELL_X.invoke(noisechunk, cx);
+                inv.farlands$advanceCellX(cx);
                 for (int cz = 0; cz < cellsZ; cz++) {
-                    totalBlocks += fillCellColumn(noisechunk, chunk, minSection, maxSection, minCellY, cellCountY,
+                    totalBlocks += fillCellColumn(inv, chunk, minSection, maxSection, minCellY, cellCountY,
                             ch, cw, cx, cz, baseX, baseZ, hmOcean, hmSurface, aquifer, mpos, cpos);
                 }
             }
@@ -177,7 +148,7 @@ public final class NoiseFiller {
 
     @SuppressWarnings("null")
     private int fillCellColumn(
-            NoiseChunk noisechunk,
+            NoiseChunkInvoker inv,
             ChunkAccess chunk,
             int minSection,
             int maxSection,
@@ -205,7 +176,7 @@ public final class NoiseFiller {
         int prevSecIdx = chunk.getSectionsCount() - 1;
         LevelChunkSection section = chunk.getSection(prevSecIdx);
         for (int cy = cyEnd; cy >= cyStart; cy--) {
-            M_SELECT_CELL_YZ.invoke(noisechunk, cy, cz);
+            inv.farlands$selectCellYZ(cy, cz);
             for (int ky = ch - 1; ky >= 0; ky--) {
                 int blockY = (minCellY + cy) * ch + ky;
                 int ry = blockY & 15;
@@ -214,16 +185,16 @@ public final class NoiseFiller {
                     prevSecIdx = secIdx;
                     section = chunk.getSection(secIdx);
                 }
-                M_UPDATE_FOR_Y.invoke(noisechunk, blockY, (double) ky / (double) ch);
+                inv.farlands$updateForY(blockY, (double) ky / (double) ch);
                 for (int kx = 0; kx < cw; kx++) {
                     int blockX = baseX + cx * cw + kx;
                     int rx = blockX & 15;
-                    M_UPDATE_FOR_X.invoke(noisechunk, blockX, (double) kx / (double) cw);
+                    inv.farlands$updateForX(blockX, (double) kx / (double) cw);
                     for (int kz = 0; kz < cw; kz++) {
                         int blockZ = baseZ + cz * cw + kz;
                         int rz = blockZ & 15;
-                        M_UPDATE_FOR_Z.invoke(noisechunk, blockZ, (double) kz / (double) cw);
-                        BlockState bs = (BlockState) M_GET_INTERP_STATE.invoke(noisechunk);
+                        inv.farlands$updateForZ(blockZ, (double) kz / (double) cw);
+                        BlockState bs = inv.farlands$getInterpolatedState();
                         if (bs == null) {
                             bs = settings.defaultBlock();
                         }
