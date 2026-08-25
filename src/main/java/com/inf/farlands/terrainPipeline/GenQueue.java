@@ -18,6 +18,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ThreadedLevelLightEngine;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.LevelChunk;
 
@@ -92,9 +94,15 @@ public final class GenQueue {
     }
 
     /** XZ 触发：chunk 短路完成（主线程）→ 无在途时入队一个 chunk 级任务（execute 扫窗口并集）。 */
+    /** XZ 触发：chunk 短路完成（主线程）→ 在任一玩家追踪范围（含外圈）内才入队。
+     *  过滤视距外 chunk：Beardifier.getChunk(STRUCTURE_REFERENCES, require=true) 强制加载
+     *  远处触发短路 → 不入队（防洪水级联 + 客户端 0 层黑）。 */
     public static void enqueueChunk(LevelChunk chunk) {
         if (InfFarlands.genLoopThrottle()) {
             InfFarlands.LOGGER.info("GENLOOP enqueueChunk chunk={}", chunk.getPos());
+        }
+        if (!isTrackedByAnyPlayer(chunk)) {
+            return; // 视距外：不入队（远处语义=未生成）
         }
         long key = chunk.getPos().toLong();
         if (CHUNK_IN_FLIGHT.computeIfAbsent(key, k -> new AtomicBoolean()).compareAndSet(false, true)) {
@@ -103,6 +111,21 @@ public final class GenQueue {
             }
             wakeConsumer();
         }
+    }
+
+    /** 该 chunk 是否在任一玩家的 chunk 追踪范围（含外圈）内。 */
+    private static boolean isTrackedByAnyPlayer(LevelChunk chunk) {
+        Level level = chunk.getLevel();
+        if (!(level instanceof ServerLevel sl)) {
+            return false;
+        }
+        ChunkPos cp = chunk.getPos();
+        for (ServerPlayer p : sl.players()) {
+            if (p.getChunkTrackingView().contains(cp)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** execute 完成回调：清在途 + 再检查窗口并集内未 GEN（覆盖 execute 期间新入队 section）。 */
