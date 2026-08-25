@@ -709,7 +709,10 @@ taskLocal.clear(); // 批次入口
         LightChunk lc = getChunk(cx, cz);
         if (lc == null) return true; // 未加载 = 空气
         ChunkSkyLightSources src = lc.getSkyLightSources();
-        return src == null || src.getHighestLowestSourceY() != Integer.MIN_VALUE;
+        if (src == null) return true;
+        if (src.getHighestLowestSourceY() != Integer.MIN_VALUE) return true; // 有源 = fillFrom
+        // 无源：全空（空气）→ 就绪；非空无源 = 未 fillFrom → 未就绪（播种需等它 fill 完）
+        return lc instanceof WindowedChunk wc && isAllAir(wc);
     }
 
     private void propagateLightSourcesLocked(ChunkPos pos) {
