@@ -4,6 +4,7 @@ import com.inf.farlands.Config;
 import com.inf.farlands.Constants;
 import com.inf.farlands.EntitySectionWindow;
 import com.inf.farlands.InfFarlands;
+import com.inf.farlands.light.FarLandsLightEngine;
 
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -144,6 +145,10 @@ public final class GenQueue {
         if (level instanceof ServerLevel serverLevel
                 && serverLevel.getChunkSource().getLightEngine() instanceof ThreadedLevelLightEngine lightEngine) {
             chunk.initializeLightSources();
+            if (lightEngine instanceof FarLandsLightEngine fle) {
+                // fillFrom 完成 → 触发播种时登记等待本 chunk 的邻居重播（修正边界方向位）
+                fle.onChunkSkySourcesReady(chunk.getPos());
+            }
             lightEngine.lightChunk(chunk, false).whenComplete((c, t) -> {
                 if (t == null) {
                     FarLandsGenState.promoteAllGenToLighted(chunk);

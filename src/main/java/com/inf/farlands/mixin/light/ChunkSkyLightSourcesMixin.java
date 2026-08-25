@@ -2,6 +2,7 @@ package com.inf.farlands.mixin.light;
 
 import com.inf.farlands.Config;
 import com.inf.farlands.WindowedChunk;
+import com.inf.farlands.light.ISkyLightSourcesAccessor;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.BlockPos;
@@ -28,7 +29,11 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ChunkSkyLightSources.class)
-public class ChunkSkyLightSourcesMixin {
+public class ChunkSkyLightSourcesMixin implements ISkyLightSourcesAccessor {
+
+    /** fillFrom 完成标志（区分 fill 中/空气：内容判断无法区分 fillFrom 后无源的真空气）。 */
+    @Unique
+    private volatile boolean farlandsFillFromDone;
 
     /**
      * 侧信道存储（index → 绝对 sourceY）：替代 vanilla BitStorage（其 int value 上限
@@ -116,6 +121,7 @@ public class ChunkSkyLightSourcesMixin {
     public void fillFrom(ChunkAccess chunk) {
         if (!(chunk instanceof WindowedChunk wc)) {
             this.fill(this.minY);
+            this.farlandsFillFromDone = true;
             return;
         }
         Map<Integer, LevelChunkSection> all = wc.windowedAllSections();
@@ -134,6 +140,7 @@ public class ChunkSkyLightSourcesMixin {
         }
         if (highest == Integer.MIN_VALUE) {
             this.fill(this.minY);
+            this.farlandsFillFromDone = true;
             return;
         }
         for (int gx = 0; gx < 16; gx++) {
@@ -142,6 +149,12 @@ public class ChunkSkyLightSourcesMixin {
                 this.set(gx + gz * 16, Math.max(lowest, this.minY));
             }
         }
+        this.farlandsFillFromDone = true;
+    }
+
+    @Override
+    public boolean farlands$isFillFromDone() {
+        return this.farlandsFillFromDone;
     }
 
     /** 复刻 vanilla findLowestSourceY，但用 allSections（绝对 section Y）逐格向下找遮挡。 */

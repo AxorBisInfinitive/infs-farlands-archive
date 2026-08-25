@@ -695,21 +695,38 @@ taskLocal.clear(); // 批次入口
         }
     }
 
-    /**
-     * 4 邻居的 ChunkSkyLightSources 是否就绪（已加载但未 fillFrom = 未就绪；未加载 =
-     * 视为就绪空气）。播种读邻居边界列光源（lowestN/S/W/E）决定方向位——邻居未 fillFrom
-     * 时方向位保守（不溢光）→ 边界列黑。调用方（lightChunk 播种）未就绪应 requeue 等待。
-     */
-    public boolean skyNeighborsReady(int cx, int cz) {
-        return isSkyReady(cx, cz - 1) && isSkyReady(cx, cz + 1)
-                && isSkyReady(cx - 1, cz) && isSkyReady(cx + 1, cz);
-    }
-
     private boolean isSkyReady(int cx, int cz) {
         LightChunk lc = getChunk(cx, cz);
         if (lc == null) return true; // 未加载 = 空气
         ChunkSkyLightSources src = lc.getSkyLightSources();
-        return src == null || src.getHighestLowestSourceY() != Integer.MIN_VALUE;
+        if (src == null) return false; // 已加载未 initialize = fill 中
+        return src instanceof ISkyLightSourcesAccessor acc && acc.farlands$isFillFromDone();
+    }
+
+    /**
+     * 邻居边界列光源高度（三态）：未加载/空气（fillFrom 完成无源）→ MAX_VALUE（穿透，
+     * 方向位恒 true）；fill 中（未 fillFrom）→ MIN_VALUE（保守，方向位 false，等邻居
+     * fillFrom 后触发重播修正）；有源 → 实际 lowest。
+     */
+    private int neighborLowest(int cx, int cz, int localX, int localZ) {
+        LightChunk lc = getChunk(cx, cz);
+        if (lc == null) return Integer.MAX_VALUE; // 未加载 = 空气
+        ChunkSkyLightSources src = lc.getSkyLightSources();
+        if (src == null) return Integer.MIN_VALUE; // 已加载未 initialize = fill 中，保守
+        if (src instanceof ISkyLightSourcesAccessor acc && !acc.farlands$isFillFromDone()) {
+            return Integer.MIN_VALUE; // fill 中，保守
+        }
+        int lowest = src.getLowestSourceY(localX, localZ);
+        return lowest == Integer.MIN_VALUE ? Integer.MAX_VALUE : lowest; // 空气 → 穿透
+    }
+
+    /** 播种读邻居前登记"本 chunk 等 fill 中邻居"（邻居 fillFrom 后触发重播修正边界）。 */
+    private void registerSkyWaiters(int cx, int cz) {
+        long selfKey = ChunkPos.asLong(cx, cz);
+        if (!isSkyReady(cx, cz - 1)) FarLandsLightEngine.registerSkyWaiter(ChunkPos.asLong(cx, cz - 1), selfKey);
+        if (!isSkyReady(cx, cz + 1)) FarLandsLightEngine.registerSkyWaiter(ChunkPos.asLong(cx, cz + 1), selfKey);
+        if (!isSkyReady(cx - 1, cz)) FarLandsLightEngine.registerSkyWaiter(ChunkPos.asLong(cx - 1, cz), selfKey);
+        if (!isSkyReady(cx + 1, cz)) FarLandsLightEngine.registerSkyWaiter(ChunkPos.asLong(cx + 1, cz), selfKey);
     }
 
     private void propagateLightSourcesLocked(ChunkPos pos) {
@@ -743,13 +760,13 @@ taskLocal.clear(); // 批次入口
             }
         }
 
+        // 播种读 4 邻居边界列光源——fill 中邻居（未 fillFrom）方向位保守 → 边界短暂黑；
+        // 登记"本 chunk 等邻居"，邻居 fillFrom 后（GenQueue.triggerLight）触发重播修正
+        registerSkyWaiters(cx, cz);
+
         setLightEnabled(pos, true);
 
         ChunkSkyLightSources s0 = java.util.Objects.requireNonNullElse(getChunkSources(cx, cz), emptyChunkSources);
-        ChunkSkyLightSources sN = java.util.Objects.requireNonNullElse(getChunkSources(cx, cz - 1), emptyChunkSources);
-        ChunkSkyLightSources sS = java.util.Objects.requireNonNullElse(getChunkSources(cx, cz + 1), emptyChunkSources);
-        ChunkSkyLightSources sW = java.util.Objects.requireNonNullElse(getChunkSources(cx - 1, cz), emptyChunkSources);
-        ChunkSkyLightSources sE = java.util.Objects.requireNonNullElse(getChunkSources(cx + 1, cz), emptyChunkSources);
 
         int bx = cx << 4, bz = cz << 4;
 
@@ -773,10 +790,10 @@ taskLocal.clear(); // 批次入口
                         // 否则 for 循环 max(baseY, MIN_VALUE)=baseY 填整个 section 15。
                         if (lowest0 == Integer.MIN_VALUE || lowest0 > maxY) continue;
 
-                        int lowestN = rz == 0 ? sN.getLowestSourceY(rx, 15) : s0.getLowestSourceY(rx, rz - 1);
-                        int lowestS = rz == 15 ? sS.getLowestSourceY(rx, 0) : s0.getLowestSourceY(rx, rz + 1);
-                        int lowestW = rx == 0 ? sW.getLowestSourceY(15, rz) : s0.getLowestSourceY(rx - 1, rz);
-                        int lowestE = rx == 15 ? sE.getLowestSourceY(0, rz) : s0.getLowestSourceY(rx + 1, rz);
+                        int lowestN = rz == 0 ? neighborLowest(cx, cz - 1, rx, 15) : s0.getLowestSourceY(rx, rz - 1);
+                        int lowestS = rz == 15 ? neighborLowest(cx, cz + 1, rx, 0) : s0.getLowestSourceY(rx, rz + 1);
+                        int lowestW = rx == 0 ? neighborLowest(cx - 1, cz, 15, rz) : s0.getLowestSourceY(rx - 1, rz);
+                        int lowestE = rx == 15 ? neighborLowest(cx + 1, cz, 0, rz) : s0.getLowestSourceY(rx + 1, rz);
                         int neighborMin = Math.max(Math.max(lowestN, lowestS), Math.max(lowestW, lowestE));
 
                         for (int by = maxY; by >= Math.max(baseY, lowest0); by--) {
