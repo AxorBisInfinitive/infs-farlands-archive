@@ -78,6 +78,33 @@ public class InfFarlands {
 
     // --------------------------------
 
+    // ---- 光照增量链日志（LIGHTLOG 前缀，节流 1 秒防噪声）----
+
+    private static volatile long lastLightLog = 0;
+
+    /** 节流：每 1 秒允许打一条 LIGHTLOG（各点共享，总量可控）。 */
+    public static boolean lightLogThrottle() {
+        long now = System.currentTimeMillis();
+        if (now - lastLightLog >= 1000) {
+            lastLightLog = now;
+            return true;
+        }
+        return false;
+    }
+
+    /** DataLayer 摘要（三态 + 首个值）：null / uni:v / full:v。 */
+    public static String lightSummary(DataLayer dl) {
+        if (dl == null) {
+            return "null";
+        }
+        if (dl.isDefinitelyHomogenous()) {
+            return "uni:" + (dl.get(0, 0, 0) & 0xFF);
+        }
+        return "full:" + (dl.get(0, 0, 0) & 0xFF);
+    }
+
+    // --------------------------------
+
     private static volatile int tickCounter = 0;
     private static final int TRIM_INTERVAL = 200;
 
@@ -459,7 +486,11 @@ int s = sy;
     @SuppressWarnings("null")
     private static void applyLight(LevelLightEngine le, LightLayer layer, int cx, int cz,
             FarLandsLightUpdatePacket.SectionLight e) {
-        le.queueSectionData(layer, SectionPos.of(cx, e.sectionY(), cz), FarLandsLightUpdatePacket.decodeSectionLight(e.data()));
+        DataLayer decoded = FarLandsLightUpdatePacket.decodeSectionLight(e.data());
+        if (lightLogThrottle()) {
+            LOGGER.info("LIGHTLOG client apply layer={} secY={} {}", layer, e.sectionY(), lightSummary(decoded));
+        }
+        le.queueSectionData(layer, SectionPos.of(cx, e.sectionY(), cz), decoded);
         Minecraft mc = Minecraft.getInstance();
         if (mc.levelRenderer != null) {
             mc.levelRenderer.setSectionDirty(cx, e.sectionY(), cz);

@@ -115,6 +115,9 @@ public class ChunkHolderMixin {
     @Inject(method = "sectionLightChanged", at = @At("RETURN"))
     private void collectLightSection(LightLayer type, int sectionY, CallbackInfo ci) {
         if (this.getTickingChunk() != null) {
+            if (com.inf.farlands.InfFarlands.lightLogThrottle()) {
+                com.inf.farlands.InfFarlands.LOGGER.info("LIGHTLOG collect type={} secY={}", type, sectionY);
+            }
             if (type == LightLayer.SKY) {
                 this.affectedSkySections.add(sectionY);
             } else {
@@ -141,6 +144,10 @@ public class ChunkHolderMixin {
         // 这里无条件清空防残留。
         if (!this.affectedSkySections.isEmpty() || !this.affectedBlockSections.isEmpty()) {
             List<ServerPlayer> list = this.playerProvider.getPlayers(chunk.getPos(), true);
+            if (com.inf.farlands.InfFarlands.lightLogThrottle()) {
+                com.inf.farlands.InfFarlands.LOGGER.info("LIGHTLOG broadcast sky={} block={} players={}",
+                        this.affectedSkySections.size(), this.affectedBlockSections.size(), list.size());
+            }
             if (!list.isEmpty()) {
                 this.broadcast(list, new ClientboundCustomPayloadPacket(buildLightUpdatePacket(chunk)));
             }
@@ -220,6 +227,10 @@ public class ChunkHolderMixin {
         List<FarLandsLightUpdatePacket.SectionLight> out = new ArrayList<>();
         for (int sy : sys) {
             DataLayer dl = this.lightEngine.getLayerListener(layer).getDataLayerData(SectionPos.of(cpos, sy));
+            if (com.inf.farlands.InfFarlands.lightLogThrottle()) {
+                com.inf.farlands.InfFarlands.LOGGER.info("LIGHTLOG build layer={} sy={} {}",
+                        layer, sy, com.inf.farlands.InfFarlands.lightSummary(dl));
+            }
             out.add(new FarLandsLightUpdatePacket.SectionLight(sy, FarLandsLightUpdatePacket.encodeSectionLight(dl)));
         }
         return out;

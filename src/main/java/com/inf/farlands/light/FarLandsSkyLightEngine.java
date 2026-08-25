@@ -1,6 +1,7 @@
 package com.inf.farlands.light;
 
 import com.inf.farlands.HashUtil;
+import com.inf.farlands.InfFarlands;
 import com.inf.farlands.IntBlockPos;
 import com.inf.farlands.IntSectionPos;
 import com.inf.farlands.WindowedChunk;
@@ -274,6 +275,9 @@ taskLocal.clear(); // 批次入口
     private void notifyLightChanges() {
         if (affectedSections.isEmpty()) {
             return;
+        }
+        if (InfFarlands.lightLogThrottle()) {
+            InfFarlands.LOGGER.info("LIGHTLOG notifyLightChanges affected={}", affectedSections.size());
         }
         for (long key : affectedSections) {
             IntSectionPos sp = HashUtil.getSection(key);
