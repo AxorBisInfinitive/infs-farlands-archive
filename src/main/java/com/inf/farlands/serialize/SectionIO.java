@@ -22,7 +22,6 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.storage.LevelStorageSource;
 
@@ -50,14 +49,6 @@ public final class SectionIO {
         return t;
     });
 
-    /** encode 池（CPU 密集，并行）：section 快照 → fsa 条目字节。 */
-    private static final ExecutorService ENCODE = Executors.newFixedThreadPool(
-            Math.max(2, Runtime.getRuntime().availableProcessors() / 2), r -> {
-                Thread t = new Thread(r, "farlands-fsa-encode");
-                t.setDaemon(true);
-                return t;
-            });
-
     /** 主线程独占：打开的 fsa 文件缓存（LinkedHashMap 插入序 ≈ LRU，getOrOpen 提升）。 */
     private static final Map<Path, SectionStorage> cache = new LinkedHashMap<>(CACHE_LIMIT, 0.75f, true);
 
@@ -66,15 +57,6 @@ public final class SectionIO {
 
     /** 批量读回结果：sectionY → 解码结果。 */
     public record DecodedWithSy(int sectionY, SectionSerializer.DecodedSection decoded) {
-    }
-
-    /** 编码任务快照（主线程收集，encode 池读取——滑出 + 无在途 → 无并发写）。 */
-    public record EncodeTask(LevelChunk chunk, int sectionY, net.minecraft.world.level.chunk.LevelChunkSection section,
-            DataLayer blockLight, DataLayer skyLight, int stage, Registry<Biome> biomes) {
-    }
-
-    /** 编码结果（entry null = 编码失败，调用方不写、内存保留重试）。 */
-    public record EncodedResult(LevelChunk chunk, int sectionY, byte[] entry) {
     }
 
     private static final Field F_STORAGE_SOURCE;
@@ -163,48 +145,6 @@ public final class SectionIO {
             IO.submit(task);
         } catch (RejectedExecutionException e) {
             // 池关闭（关服）：丢弃
-        }
-    }
-
-    /**
-     * 提交 encode 批（encode 池并行）→ 完成后主线程回调（结果含失败 null）。
-     * 快照对象（section）在滑出 + 无在途时无并发写（服务端 setBlock 窗口约束保证）。
-     */
-    public static void submitEncode(List<EncodeTask> tasks, Consumer<List<EncodedResult>> onDone) {
-        if (tasks.isEmpty()) {
-            runOnMainThread(() -> onDone.accept(List.of()));
-            return;
-        }
-        java.util.concurrent.atomic.AtomicInteger pending =
-                new java.util.concurrent.atomic.AtomicInteger(tasks.size());
-        java.util.List<EncodedResult> results = java.util.Collections.synchronizedList(new ArrayList<>(tasks.size()));
-        for (EncodeTask t : tasks) {
-            try {
-                ENCODE.submit(() -> {
-                    byte[] entry = null;
-                    try {
-                        entry = SectionSerializer.encode(t.section(), t.blockLight(), t.skyLight(),
-                                t.stage(), t.biomes(), t.sectionY());
-                    } catch (Exception e) {
-                        // 编码失败：entry null（调用方不写、内存保留、dirty 重试）
-                    }
-                    final byte[] e = entry;
-                    runOnMainThread(() -> {
-                        results.add(new EncodedResult(t.chunk(), t.sectionY(), e));
-                        if (pending.decrementAndGet() <= 0) {
-                            onDone.accept(results);
-                        }
-                    });
-                });
-            } catch (RejectedExecutionException ex) {
-                // 池关闭：当作失败（不写、内存保留）
-                runOnMainThread(() -> {
-                    results.add(new EncodedResult(t.chunk(), t.sectionY(), null));
-                    if (pending.decrementAndGet() <= 0) {
-                        onDone.accept(results);
-                    }
-                });
-            }
         }
     }
 

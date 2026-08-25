@@ -122,7 +122,7 @@ public class InfFarlands {
         }
     }
 
-    /** 关服：全部加载 chunk 的脏 section 写 fsa + fsa 全量刷盘落盘（队列顺序保证写先于刷）。 */
+    /** 关服：全部加载 chunk 的脏 section 写 fsa + 同步 drain 待编码 + 全量刷盘落盘。 */
     private static void onServerStopping(net.neoforged.neoforge.event.server.ServerStoppingEvent event) {
         try {
             MinecraftServer server = event.getServer();
@@ -135,6 +135,8 @@ public class InfFarlands {
                     }
                 }
             }
+            // 同步 drain 待编码队列（主线程编码全部剩余 + 提交写）→ 再等 IO 落盘
+            com.inf.farlands.serialize.SectionLifecycle.drainAllNow();
             com.inf.farlands.serialize.SectionIO.flushAllAndWait();
         } catch (Exception e) {
             LOGGER.error("farlands: fsa shutdown flush failed", e);
@@ -150,6 +152,10 @@ public class InfFarlands {
     private void onServerTick(ServerTickEvent.Post event) {
         if (++tickCounter % TRIM_INTERVAL == 0) {
             HashUtil.trimLookups(tickCounter);
+        }
+        if (tickCounter % com.inf.farlands.serialize.SectionLifecycle.PERSIST_INTERVAL == 0) {
+            // fsa 定期持久化：窗口内脏 section 写盘（崩溃语义兜底，5 分钟一次）
+            com.inf.farlands.serialize.SectionLifecycle.flushAllDirty(event.getServer());
         }
 
         // §4.2 管线：窗口变化检测 → difference → 入队 → 限量发送
@@ -178,6 +184,9 @@ public class InfFarlands {
         for (ServerPlayer player : players) {
             flushPendingSections(player);
         }
+
+        // fsa：每 tick 编码消费（drain 预算，主线程现取现编码）
+        com.inf.farlands.serialize.SectionLifecycle.tick();
 
         // 地形管线：每 tick 唤醒生成消费（≤ maxGenTasksPerTick）
         GenQueue.tick();
