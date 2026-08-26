@@ -13,12 +13,6 @@ public final class BetaTerrainFormula {
     // ±256 block，山可顶到 384 格世界顶。实测确认影响巨大）。
     private static final double heightScale = 1.0 / 512.0;
 
-    // C11：顶部渐变（beta 语义：世界顶部 3 cell 线性渐变到 -10 强制空气）。
-    // beta 固定世界 128 高（var33 > 13 → y 96-128）；这里顶部相对 TOP_Y（现代可玩
-    // 高度顶，默认 320）——待实测调参。cy > TOP_CELL 不应用（320 以上保留边境之地）。
-    private static final double TOP_Y = 320.0;
-    private static final double TOP_RANGE_CELLS = 3.0;
-
     private BetaTerrainFormula() {
     }
 
@@ -97,16 +91,6 @@ public final class BetaTerrainFormula {
         }
 
         double density = height - bias;
-
-        // C11：顶部渐变（beta L292-295：var33 > var6-4 → t=(var33-(var6-4))/3 →
-        // density*(1-t) + (-10)*t）。beta 语义：顶部以上无条件渐变为空气（t 无上限，
-        // cy 越大 density 越负——320 以上全部空气，与 beta 世界顶以上一致）。
-        double topCell = TOP_Y / CELL_V;
-        double topStart = topCell - TOP_RANGE_CELLS;
-        if (cy > topStart) {
-            double t = (cy - topStart) / TOP_RANGE_CELLS;
-            density = density * (1.0 - t) + (-10.0) * t;
-        }
 
         return density;
     }
