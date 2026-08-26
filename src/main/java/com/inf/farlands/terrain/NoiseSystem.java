@@ -1,10 +1,15 @@
 package com.inf.farlands.terrain;
 
+import javax.annotation.Nullable;
+
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.Aquifer;
 import net.minecraft.world.level.levelgen.DensityFunction;
+import net.minecraft.world.level.levelgen.NoiseChunk;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.NoiseRouter;
+import net.minecraft.world.level.levelgen.PositionalRandomFactory;
 
 /**
  * 噪声系统抽象：决定地形密度函数来源。
@@ -25,6 +30,18 @@ public interface NoiseSystem {
      * 不空气化会得到全水世界。
      */
     default Aquifer.FluidPicker createFluidPicker(NoiseGeneratorSettings settings) {
+        return null;
+    }
+
+    /**
+     * 管线 fill 的 aquifer；null = 默认（vanilla NoiseBasedAquifer）。
+     * 全空气系统（VOID）覆盖为空气 aquifer——computeSubstance 恒返回 AIR（非 null）
+     * → MaterialRuleList 短路 → 矿脉规则不执行 → 全空气且 O(1)（默认 aquifer 在负
+     * density 下跑网格/表面采样全逻辑，VOID 全负 density 会卡）。
+     */
+    @Nullable
+    default Aquifer createAquifer(NoiseChunk chunk, ChunkPos pos, NoiseRouter router,
+            PositionalRandomFactory random, int minY, int height, Aquifer.FluidPicker picker) {
         return null;
     }
 
