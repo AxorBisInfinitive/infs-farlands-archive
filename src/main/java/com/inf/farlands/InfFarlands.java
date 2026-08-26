@@ -186,6 +186,8 @@ public class InfFarlands {
     private void onServerTick(ServerTickEvent.Post event) {
         if (++tickCounter % TRIM_INTERVAL == 0) {
             HashUtil.trimLookups(tickCounter);
+            // 诊断：播种/重播/putBlock 计数器（临时，实测后删）
+            com.inf.farlands.diag.SeedDiag.dump(tickCounter);
         }
         if (tickCounter % Config.fsaPersistInterval == 0) {
             // fsa 定期持久化：窗口内脏 section 写盘（崩溃语义兜底，5 分钟一次）

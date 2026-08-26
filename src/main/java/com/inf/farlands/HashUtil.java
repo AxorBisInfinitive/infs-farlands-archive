@@ -36,8 +36,14 @@ public class HashUtil {
 
     public static void putBlock(long key, IntBlockPos val) {
         IntBlockPos prev = blockLookup.putIfAbsent(key, val);
-        if (prev != null && (prev.x != val.x || prev.y != val.y || prev.z != val.z)) {
-            logConflict("block", key, prev.x, prev.y, prev.z, val.x, val.y, val.z);
+        if (prev != null) {
+            // 诊断：已存在（调用点 new 的对象成垃圾，分配浪费量）
+            com.inf.farlands.diag.SeedDiag.blockHit.increment();
+            if (prev.x != val.x || prev.y != val.y || prev.z != val.z) {
+                logConflict("block", key, prev.x, prev.y, prev.z, val.x, val.y, val.z);
+            }
+        } else {
+            com.inf.farlands.diag.SeedDiag.blockNew.increment();
         }
     }
 
@@ -70,7 +76,12 @@ public class HashUtil {
 
     public static void putAquiferBlock(long key, IntBlockPos val) {
         val.lastAccess = InfFarlands.getServerTickCount();
-        aquiferLookup.put(key, val);
+        IntBlockPos prev = aquiferLookup.put(key, val);
+        if (prev != null) {
+            com.inf.farlands.diag.SeedDiag.aquiferHit.increment();
+        } else {
+            com.inf.farlands.diag.SeedDiag.aquiferNew.increment();
+        }
     }
 
     public static void trimAquiferLookup(long currentTick) {
@@ -89,8 +100,13 @@ public class HashUtil {
 
     public static void putSection(long key, IntSectionPos val) {
         IntSectionPos prev = sectionLookup.putIfAbsent(key, val);
-        if (prev != null && (prev.x != val.x || prev.y != val.y || prev.z != val.z)) {
-            logConflict("section", key, prev.x, prev.y, prev.z, val.x, val.y, val.z);
+        if (prev != null) {
+            com.inf.farlands.diag.SeedDiag.sectionHit.increment();
+            if (prev.x != val.x || prev.y != val.y || prev.z != val.z) {
+                logConflict("section", key, prev.x, prev.y, prev.z, val.x, val.y, val.z);
+            }
+        } else {
+            com.inf.farlands.diag.SeedDiag.sectionNew.increment();
         }
     }
 

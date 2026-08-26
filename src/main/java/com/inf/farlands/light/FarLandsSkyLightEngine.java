@@ -686,11 +686,17 @@ taskLocal.clear(); // 批次入口
 
     /** 该 chunk 所有已建 section 是否全空（纯空气 = 全露天）。 */
     private static boolean isAllAir(WindowedChunk wc) {
+        // 诊断：isAllAir 扫描计数（含 section 数）
+        com.inf.farlands.diag.SeedDiag.isAllAirScans.increment();
+        int scanned = 0;
         for (LevelChunkSection s : wc.windowedAllSections().values()) {
+            scanned++;
             if (s != null && !s.hasOnlyAir()) {
+                com.inf.farlands.diag.SeedDiag.isAllAirSections.add(scanned);
                 return false;
             }
         }
+        com.inf.farlands.diag.SeedDiag.isAllAirSections.add(scanned);
         return true;
     }
 
@@ -740,6 +746,8 @@ taskLocal.clear(); // 批次入口
 
     private void propagateLightSourcesLocked(ChunkPos pos) {
         int cx = pos.x, cz = pos.z;
+        // 诊断：本批播种 putBlock 格数（局部累加，方法末尾一次性 add）
+        long cellsLocal = 0;
 
         var lc = getChunk(cx, cz);
         if (lc instanceof WindowedChunk wc) {
@@ -809,6 +817,7 @@ taskLocal.clear(); // 批次入口
                                 HashUtil.putBlock(bKey, new IntBlockPos(bx + rx, by, bz + rz));
                                 enqueueIncrease(bKey, LightEngine.QueueEntry.increaseSkySourceInDirections(
                                         by == baseY, by < lowestN, by < lowestS, by < lowestW, by < lowestE));
+                                cellsLocal++;
                             }
                             continue;
                         }
@@ -828,12 +837,14 @@ taskLocal.clear(); // 批次入口
                                 HashUtil.putBlock(bKey, new IntBlockPos(bx + rx, by, bz + rz));
                                 enqueueIncrease(bKey, LightEngine.QueueEntry.increaseSkySourceInDirections(
                                         by == lowest0, by < lowestN, by < lowestS, by < lowestW, by < lowestE));
+                                cellsLocal++;
                             }
                         }
                     }
                 }
             }
         }
+        com.inf.farlands.diag.SeedDiag.seedCells.add(cellsLocal);
     }
 
     // ==================== chunk 缓存 ====================
