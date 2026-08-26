@@ -181,10 +181,9 @@ public final class SectionIO {
     /**
      * 批量读回：IO 线程读全部条目 + decode → 主线程回调（仅成功解码的，带 sectionY）。
      * 损坏/读失败的条目跳过（调用方对其走生成管线）。
-     * 诊断：FSDEC 失败打点（H2a 数据损坏证据）+ FSDEC-SUM（fail>0 时汇总）。
      */
     public static void submitRead(ServerLevel level, Path path, List<SectionStorage.SlotRef> refs,
-            int chunkX, int chunkZ, Consumer<List<DecodedWithSy>> onFound) {
+            Consumer<List<DecodedWithSy>> onFound) {
         if (refs.isEmpty()) {
             runOnMainThread(() -> onFound.accept(List.of()), level);
             return;
@@ -193,8 +192,6 @@ public final class SectionIO {
         Registry<Biome> biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
         submit(() -> {
             List<DecodedWithSy> decoded = new ArrayList<>(refs.size());
-            int ok = 0;
-            int fail = 0;
             for (SectionStorage.SlotRef ref : refs) {
                 try {
                     byte[] entry = storage.readData(ref.sectorOffset(), ref.sectorCount());
@@ -202,22 +199,10 @@ public final class SectionIO {
                         SectionSerializer.DecodedSection d =
                                 SectionSerializer.decode(entry, biomes, ref.sectionY());
                         decoded.add(new DecodedWithSy(ref.sectionY(), d));
-                        ok++;
-                    } else {
-                        fail++;
-                        com.inf.farlands.InfFarlands.LOGGER.info(
-                                "FSDEC chunk={},{} sy={} ok=false reason=entry-null",
-                                chunkX, chunkZ, ref.sectionY());
                     }
                 } catch (Exception e) {
-                    fail++;
-                    com.inf.farlands.InfFarlands.LOGGER.info("FSDEC chunk={},{} sy={} ok=false err={}",
-                            chunkX, chunkZ, ref.sectionY(), e);
+                    // 损坏视为不存在：跳过（生成管线接管）
                 }
-            }
-            if (fail > 0) {
-                com.inf.farlands.InfFarlands.LOGGER.info("FSDEC-SUM chunk={},{} refs={} ok={} fail={}",
-                        chunkX, chunkZ, refs.size(), ok, fail);
             }
             runOnMainThread(() -> onFound.accept(decoded), level);
         });

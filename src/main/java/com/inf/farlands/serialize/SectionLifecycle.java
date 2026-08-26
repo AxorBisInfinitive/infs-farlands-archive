@@ -222,8 +222,6 @@ public final class SectionLifecycle {
     public static void shutdownSyncFlush(MinecraftServer server) {
         Map<Path, List<SectionStorage.PendingWrite>> byFile = new LinkedHashMap<>();
         Map<Path, List<CleanupUnit>> unitsByFile = new LinkedHashMap<>();
-        int dirtyCount = 0;
-        int busySkip = 0;
         for (ServerLevel level : server.getAllLevels()) {
             for (ChunkHolder holder : getChunks(level)) {
                 // getLatestChunk（非 getTickingChunk）：关服/暂停后 chunk 降级非 TICKING →
@@ -233,15 +231,13 @@ public final class SectionLifecycle {
                     continue;
                 }
                 if (GenQueue.isChunkBusy(lc)) {
-                    busySkip++; // 诊断：关服等待超时后仍在途（A+B 候选丢失路径）
-                    continue;
+                    continue; // 关服等待超时后仍有在途：跳过（重进重生成，兜底）
                 }
                 WindowedChunk wc = (WindowedChunk) lc;
                 for (Integer sy : wc.windowedAllSections().keySet()) {
                     if (!wc.isSectionDirty(sy)) {
                         continue;
                     }
-                    dirtyCount++;
                     byte[] entry = encodeNow(new EncodeUnit(lc, sy, false)); // PERSIST 语义
                     if (entry == null) {
                         continue;
@@ -259,10 +255,6 @@ public final class SectionLifecycle {
                 }
             }
         }
-        // 诊断：关服汇总（dirty/busySkip/encodeFail——A+B 超时跳过 + H1a 证据）
-        InfFarlands.LOGGER.info("SHUTDOWN-SUM dirty={} busySkip={} encodeFail={} files={} entries={}",
-                dirtyCount, busySkip, ENCODE_FAIL_COUNT.get(), byFile.size(),
-                byFile.values().stream().mapToInt(List::size).sum());
         // 同步写（主线程 file.write）+ commit + 清 dirty
         for (Map.Entry<Path, List<SectionStorage.PendingWrite>> e : byFile.entrySet()) {
             Path path = e.getKey();
@@ -380,7 +372,6 @@ public final class SectionLifecycle {
 
         Map<Path, List<SectionStorage.SlotRef>> byFile = new LinkedHashMap<>();
         Map<Path, ServerLevel> levelByPath = new HashMap<>();
-        int refCount = 0;
         for (int sy : windowSy) {
             Path path = SectionIO.filePath(level, cp.x, cp.z, sy);
             if (!Files.exists(path)) {
@@ -392,12 +383,8 @@ public final class SectionLifecycle {
             if (ref != null) {
                 byFile.computeIfAbsent(path, k -> new ArrayList<>()).add(ref);
                 levelByPath.put(path, level);
-                refCount++;
             }
         }
-        // 诊断：读回收集（windowSy=0 → H2b 窗口未建立；refs=0 → H1 磁盘/offsets 无数据）
-        InfFarlands.LOGGER.info("FSALOAD-R chunk={},{} windowSy={} files={} refs={}",
-                cp.x, cp.z, windowSy.size(), byFile.size(), refCount);
         if (byFile.isEmpty()) {
             SectionIO.unmarkReadingBatch(lc, windowSy);
             onDone.run();
@@ -405,7 +392,7 @@ public final class SectionLifecycle {
         }
         AtomicInteger pending = new AtomicInteger(byFile.size());
         for (Map.Entry<Path, List<SectionStorage.SlotRef>> e : byFile.entrySet()) {
-            SectionIO.submitRead(levelByPath.get(e.getKey()), e.getKey(), e.getValue(), cp.x, cp.z,
+            SectionIO.submitRead(levelByPath.get(e.getKey()), e.getKey(), e.getValue(),
                     decodedList -> {
                 for (SectionIO.DecodedWithSy d : decodedList) {
                     applyDecoded(lc, d.sectionY(), d.decoded());
@@ -453,15 +440,12 @@ public final class SectionLifecycle {
         SectionStorage st = SectionIO.getOrOpen(path);
         SectionStorage.SlotRef ref = st.getSlot(
                 SectionStorage.slotIndex(cp.x & 31, cp.z & 31, sectionY & 31), sectionY);
-        // 诊断：单 section 读回收集（H2b/H1 判定）
-        InfFarlands.LOGGER.info("FSALOAD-S chunk={},{} sy={} exist={} slot={}",
-                cp.x, cp.z, sectionY, exist, ref != null);
         if (ref == null) {
             SectionIO.unmarkReading(lc, sectionY);
             onDone.run();
             return;
         }
-        SectionIO.submitRead(level, path, List.of(ref), cp.x, cp.z, decodedList -> {
+        SectionIO.submitRead(level, path, List.of(ref), decodedList -> {
             SectionIO.unmarkReading(lc, sectionY);
             for (SectionIO.DecodedWithSy d : decodedList) {
                 applyDecoded(lc, d.sectionY(), d.decoded());
@@ -472,9 +456,6 @@ public final class SectionLifecycle {
 
     /** 读回结果应用（主线程）：数据 + 光照 + stage + §5 补发。读回不标脏（磁盘已有）。 */
     private static void applyDecoded(LevelChunk lc, int sy, SectionSerializer.DecodedSection decoded) {
-        // 诊断：读回成功落地（H3 判定——decode ok 但此处未执行 = 回调丢失）
-        InfFarlands.LOGGER.info("FSAPPLY chunk={},{} sy={} stage={}",
-                lc.getPos().x, lc.getPos().z, sy, decoded.stage());
         WindowedChunk wc = (WindowedChunk) lc;
         wc.windowedAllSections().put(sy, decoded.section());
         wc.addActiveSection(sy);
