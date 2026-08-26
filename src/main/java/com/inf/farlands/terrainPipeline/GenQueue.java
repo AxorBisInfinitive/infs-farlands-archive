@@ -17,6 +17,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ChunkTrackingView;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.server.level.ThreadedLevelLightEngine;
 import net.minecraft.server.level.ServerPlayer;
@@ -123,11 +124,14 @@ public final class GenQueue {
         // 的由 completeTask 再检查兜底
     }
 
-    /** XZ 触发：chunk 短路完成（主线程）→ 在任一玩家追踪范围（含外圈）内才入队。
+    /** XZ 触发：chunk 短路完成（主线程）→ 在任一玩家视距（含外圈）内才入队。
      *  过滤视距外 chunk：Beardifier.getChunk(STRUCTURE_REFERENCES, require=true) 强制加载
-     *  远处触发短路 → 不入队（防洪水级联 + 客户端 0 层黑）。 */
+     *  远处触发短路 → 不入队（防洪水级联 + 客户端 0 层黑）。
+     *  距离判断（不依赖 tracking view 时序）：玩家快速移动时 tracking view 每 tick 才更新，
+     *  新加载 chunk 若此刻不在 tracking 内会永远错过入队（跑动时前方完全不生成、停下 burst）——
+     *  chunk 能加载 = 视距 ticket 驱动 = 必然在视距内，直接按玩家坐标算距离。 */
     public static void enqueueChunk(LevelChunk chunk) {
-        if (!isTrackedByAnyPlayer(chunk)) {
+        if (!isNearPlayer(chunk)) {
             return; // 视距外：不入队（远处语义=未生成）
         }
         long key = chunk.getPos().toLong();
@@ -170,15 +174,19 @@ public final class GenQueue {
         }
     }
 
-    /** 该 chunk 是否在任一玩家的 chunk 追踪范围（含外圈）内。 */
-    private static boolean isTrackedByAnyPlayer(LevelChunk chunk) {
+    /** 该 chunk 是否在任一玩家的视距（含外圈 1）内——直接距离判断，
+     *  不依赖 tracking view（其每 tick 更新，快速移动时会滞后错过入队）。 */
+    private static boolean isNearPlayer(LevelChunk chunk) {
         Level level = chunk.getLevel();
         if (!(level instanceof ServerLevel sl)) {
             return false;
         }
         ChunkPos cp = chunk.getPos();
         for (ServerPlayer p : sl.players()) {
-            if (p.getChunkTrackingView().contains(cp)) {
+            ChunkTrackingView view = p.getChunkTrackingView();
+            int viewDistance = view instanceof ChunkTrackingView.Positioned pos ? pos.viewDistance() : 8;
+            if (ChunkTrackingView.isWithinDistance(
+                    p.chunkPosition().x, p.chunkPosition().z, viewDistance, cp.x, cp.z, true)) {
                 return true;
             }
         }
