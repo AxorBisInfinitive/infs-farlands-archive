@@ -8,16 +8,17 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.levelgen.NoiseRouter;
 
-/** 谢尔宾斯基棱锥（Sierpinski Pyramid）噪声系统：巨型黑曜石镂空棱锥分形。
- * 底面 y=-2^30（半径 2147483647 覆盖全 XZ）→ 顶点 y=2^30-1，居中。
- * 3×2×3 单元递归：y0 层四角实（iu,iv∈{0,2}）+ y1 层中心实（1,1）；锥体外/空隙 = 虚空。 */
+/** 谢尔宾斯基棱锥：3×2×3 结构树递归（黑曜石结点，1 格实体）。
+ * 结构 = 中心黑曜石（y1）+ 四角黑曜石（y0，±1）——3×2×3 格空间内 5 格。
+ * 递归：每个结构在 y-2 有 4 个子结构（四角，中心偏移 (±1, -2, ±1)）。
+ * 顶点 (0, 2^30-1, 0)，底 y=-2^30 半径覆盖全 XZ；锥体外虚空。
+ * 判定：中心层 y=H-2n：|x|,|z| ≤ n 且与 n 同奇偶；四角层 y=H-1-2n：|x|,|z| ≤ n+1 且与 n+1 同奇偶。 */
 public final class SierpinskiPyramidNoiseSystem implements NoiseSystem {
 
     private static final int Y_MIN = -(1 << 30);
     private static final int Y_MAX = (1 << 30) - 1;
     private static final int SPAN = Y_MAX - Y_MIN;   // 2147483647
     private static final double W = 2147483647.0;    // 底半径（覆盖全 XZ）
-    private static final int MAX_ITER = 64;
 
     @Override
     public BlockState fillBlock(int x, int y, int z) {
@@ -33,30 +34,37 @@ public final class SierpinskiPyramidNoiseSystem implements NoiseSystem {
         if (Math.abs((double) x) > r || Math.abs((double) z) > r) {
             return Blocks.AIR.defaultBlockState();
         }
-        double u = x / (2.0 * r) + 0.5;
-        double v = z / (2.0 * r) + 0.5;
-        return sierpinski(u, v, w) ? Blocks.OBSIDIAN.defaultBlockState() : Blocks.AIR.defaultBlockState();
+        return isStructureNode(x, y, z) ? Blocks.OBSIDIAN.defaultBlockState() : Blocks.AIR.defaultBlockState();
     }
 
-    /** 3×2×3 单元递归：实心位置继续缩放（u,v ×3、w ×2），空隙/出界 → 空，64 层仍实 → 实（极限点）。 */
-    private static boolean sierpinski(double u, double v, double w) {
-        for (int i = 0; i < MAX_ITER; i++) {
-            int iu = (int) (u * 3.0);
-            int iv = (int) (v * 3.0);
-            int iw = (int) (w * 2.0);
-            if (iu < 0 || iu > 2 || iv < 0 || iv > 2 || iw < 0 || iw > 1) {
-                return false;
-            }
-            boolean solid = iw == 0 ? ((iu == 0 || iu == 2) && (iv == 0 || iv == 2))
-                                    : (iu == 1 && iv == 1);
-            if (!solid) {
-                return false;
-            }
-            u = u * 3.0 - iu;
-            v = v * 3.0 - iv;
-            w = w * 2.0 - iw;
+    /** 黑曜石 = 某结构中心（cy=y）或某结构四角（cy=y+1）。 */
+    private static boolean isStructureNode(int x, int y, int z) {
+        return isCenter(x, y, z) || isCorner(x, y, z);
+    }
+
+    /** 中心层 y = H-2n：|x| ≤ n 且 |z| ≤ n 且与 n 同奇偶。 */
+    private static boolean isCenter(int x, int y, int z) {
+        int dy = Y_MAX - y;
+        if ((dy & 1) != 0) {
+            return false;
         }
-        return true;
+        int n = dy / 2;
+        return inRange(x, n) && inRange(z, n);
+    }
+
+    /** 四角层 y = H-1-2n：|x| ≤ n+1 且 |z| ≤ n+1 且与 n+1 同奇偶（中心 ±1）。 */
+    private static boolean isCorner(int x, int y, int z) {
+        int dy = Y_MAX - 1 - y;
+        if ((dy & 1) != 0) {
+            return false;
+        }
+        int n = dy / 2;
+        return inRange(x, n + 1) && inRange(z, n + 1);
+    }
+
+    private static boolean inRange(int v, int bound) {
+        int a = Math.abs(v);
+        return a <= bound && ((bound - a) & 1) == 0;
     }
 
     @Override
