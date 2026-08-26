@@ -68,7 +68,7 @@ dependencies {
     // NeoForge 已内置 MixinExtras 0.5.3（jarjar）——compileOnly 仅编译期可见，运行期用 neoforge 自带
     compileOnly 'io.github.llamalad7:mixinextras-neoforge:0.5.3'
     // localRuntime 'spark:spark:1.10.124-neoforge'
-    localRuntime files('libs/spark-1.10.124-neoforge.jar')  // spark profiler（开发环境）
+    localRuntime files('libs/spark-1.10.124-neoforge.jar')  // spark profiler（runClient 启动时加入游戏 classpath）
 
 }
 
