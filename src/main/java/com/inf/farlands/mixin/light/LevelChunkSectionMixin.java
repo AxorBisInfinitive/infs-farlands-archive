@@ -49,7 +49,12 @@ public abstract class LevelChunkSectionMixin implements IColumnMasks {
             CallbackInfoReturnable<BlockState> cir) {
         short[] m = this.farlands$colMasks;
         if (m == null) {
-            return; // 掩码未使用（fillFrom 未访问过）——ensure 时重建覆盖
+            // 首次写入初始化掩码（增量维护起点）：fill 路径（NoiseFiller setBlockState）
+            // 逐格写——初始化后逐格更新——fill 完成掩码 = 实际状态，fillFrom ensure
+            // 不 rebuild（rebuild 扫 4096 格会抵消省——此前懒创建 + rebuild 无效）。
+            m = new short[256];
+            this.farlands$colMasks = m;
+            this.farlands$colMasksValid = true;
         }
         int idx = x + z * 16;
         if (state.isEmpty()) {
