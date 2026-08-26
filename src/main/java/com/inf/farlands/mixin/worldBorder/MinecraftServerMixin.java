@@ -1,21 +1,30 @@
 package com.inf.farlands.mixin.worldBorder;
 
 import com.inf.farlands.Config;
+import com.inf.farlands.Constants;
+import com.inf.farlands.terrainPipeline.FarLandsGenState;
+import com.inf.farlands.terrainPipeline.GenQueue;
 
 import it.unimi.dsi.fastutil.longs.LongIterator;
 
 import java.util.Map;
 
+import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.server.level.progress.ChunkProgressListener;
-import net.minecraft.Util;
+import net.minecraft.util.Unit;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ForcedChunksSavedData;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 
 import net.neoforged.neoforge.common.world.chunk.ForcedChunkManager;
 
@@ -24,6 +33,7 @@ import org.slf4j.Logger;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 
 @Mixin(MinecraftServer.class)
 public class MinecraftServerMixin {
@@ -67,6 +77,80 @@ public class MinecraftServerMixin {
     private void updateMobSpawningFlags() {
     }
 
+    /** 预加载 ticket（radius 0 = ticketLevel 33 = FULL 加载；预加载完成后移除，不常驻——
+     * 不恢复 spawn chunk START 常驻语义）。 */
+    @Unique
+    private static final TicketType<Unit> PRELOAD_TICKET =
+            TicketType.create("inf_farlands_preload", (a, b) -> 0, 0);
+
+    /**
+     * 预加载出生点 7×7×7（XZ ±3 chunk × Y ±3 section，中心出生点 y）——阻塞等待完成
+     * （Preparing start region 进度可见）。不恢复 START 常驻：完成后移除预加载 ticket，
+     * chunk 可卸载（生成数据落盘），玩家出生读回（stage=LIGHTED 直接有地形）。
+     *
+     * 驱动链（关键）：ticket → chunk 调度依赖 ServerChunkCache.tick 的
+     * runDistanceManagerUpdates（prepareLevels 期间主循环未开始 → 手动调 cache.tick 驱动）；
+     * 短路链（scheduleChunkLoad 的 thenApplyAsync mainThreadExecutor）由 waitUntilNextTick
+     * （runAllTasks）驱动；生成（GenQueue.preload 指定 section）由 genPool 异步推进。
+     */
+    @Unique
+    private void preloadSpawnArea(ServerLevel level, BlockPos spawnPos, ChunkProgressListener listener) {
+        int spawnCx = SectionPos.blockToSectionCoord(spawnPos.getX());
+        int spawnCz = SectionPos.blockToSectionCoord(spawnPos.getZ());
+        int spawnSy = SectionPos.blockToSectionCoord(spawnPos.getY());
+        int minSy = Math.max(spawnSy - 3, -Constants.MAX_CHUNK);
+        int maxSy = Math.min(spawnSy + 3, Constants.MAX_CHUNK - 1);
+        ServerChunkCache cache = level.getChunkSource();
+        int total = (maxSy - minSy + 1) * 49;
+        long deadline = Util.getNanos() + 60_000_000_000L; // 超时 60s 兜底（不阻塞进世界）
+
+        for (int dx = -3; dx <= 3; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
+                cache.addRegionTicket(PRELOAD_TICKET, new ChunkPos(spawnCx + dx, spawnCz + dz), 0, Unit.INSTANCE);
+            }
+        }
+
+        int ready = 0;
+        int lastPct = -1;
+        while (Util.getNanos() < deadline) {
+            cache.tick(() -> false, false); // 手动驱动 ticket → chunk 调度（runDistanceManagerUpdates）
+            this.waitUntilNextTick(); // 驱动短路链（mainThreadExecutor thenApplyAsync → 空壳 + fsa 读回）
+            ready = 0;
+            for (int dx = -3; dx <= 3; dx++) {
+                for (int dz = -3; dz <= 3; dz++) {
+                    ChunkAccess ca = cache.getChunk(spawnCx + dx, spawnCz + dz, ChunkStatus.FULL, false);
+                    if (!(ca instanceof LevelChunk lc)) {
+                        continue; // 未加载：ticket 驱动中，下轮
+                    }
+                    GenQueue.preload(lc, minSy, maxSy);
+                    for (int sy = minSy; sy <= maxSy; sy++) {
+                        if (FarLandsGenState.isOrAfter(lc, sy, FarLandsGenState.LIGHTED)) {
+                            ready++;
+                        }
+                    }
+                }
+            }
+            int pct = ready * 100 / total;
+            if (pct != lastPct) {
+                lastPct = pct;
+                listener.onStatusChange(new ChunkPos(spawnCx, spawnCz), ChunkStatus.FULL); // Preparing 画面刷新
+                LOGGER.info("Preload spawn 7x7x7: {}/{} ({}%)", ready, total, pct);
+            }
+            if (ready >= total) {
+                break;
+            }
+            this.nextTickTimeNanos = Util.getNanos() + PREPARE_LEVELS_DEFAULT_DELAY_NANOS;
+            this.waitUntilNextTick();
+        }
+
+        for (int dx = -3; dx <= 3; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
+                cache.removeRegionTicket(PRELOAD_TICKET, new ChunkPos(spawnCx + dx, spawnCz + dz), 0, Unit.INSTANCE);
+            }
+        }
+        LOGGER.info("Preload spawn done: {}/{} (超时={})", ready, total, ready < total);
+    }
+
     @Overwrite
     private void prepareLevels(ChunkProgressListener listener) {
         ServerLevel serverlevel = this.overworld();
@@ -91,6 +175,8 @@ public class MinecraftServerMixin {
                 ForcedChunkManager.reinstatePersistentChunks(serverlevel1, forcedchunkssaveddata);
             }
         }
+        // 预加载出生点 7×7×7（阻塞等待，Preparing 进度可见）——不恢复 START 常驻
+        preloadSpawnArea(serverlevel, blockpos, listener);
         this.nextTickTimeNanos = Util.getNanos() + PREPARE_LEVELS_DEFAULT_DELAY_NANOS;
         this.waitUntilNextTick();
         listener.stop();

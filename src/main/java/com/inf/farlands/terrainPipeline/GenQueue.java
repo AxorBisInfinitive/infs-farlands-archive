@@ -140,6 +140,36 @@ public final class GenQueue {
         }
     }
 
+    /** 预加载：出生点指定 section 范围入队（绕过 tracking view 过滤——玩家未加入；
+     * 幂等：范围内全已生成（isOrAfter GEN）则不入队）。fill 在途 ticket 保加载。 */
+    public static void preload(LevelChunk chunk, int minSy, int maxSy) {
+        boolean anyPending = false;
+        for (int sy = minSy; sy <= maxSy; sy++) {
+            if (sy > Constants.MAX_CHUNK - 1 || sy < -Constants.MAX_CHUNK) {
+                continue;
+            }
+            if (!FarLandsGenState.isOrAfter(chunk, sy, FarLandsGenState.GEN)) {
+                anyPending = true;
+                break;
+            }
+        }
+        if (!anyPending) {
+            return;
+        }
+        long key = chunk.getPos().toLong();
+        if (CHUNK_IN_FLIGHT.computeIfAbsent(key, k -> new AtomicBoolean()).compareAndSet(false, true)) {
+            addGenTicket(chunk); // fill 在途保加载
+            int[] range = new int[maxSy - minSy + 1];
+            for (int i = 0; i < range.length; i++) {
+                range[i] = minSy + i;
+            }
+            synchronized (QUEUE) {
+                QUEUE.add(new GenTask(chunk, range));
+            }
+            wakeConsumer();
+        }
+    }
+
     /** 该 chunk 是否在任一玩家的 chunk 追踪范围（含外圈）内。 */
     private static boolean isTrackedByAnyPlayer(LevelChunk chunk) {
         Level level = chunk.getLevel();
