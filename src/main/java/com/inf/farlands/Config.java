@@ -12,9 +12,9 @@ public class Config {
 
     private static final ModConfigSpec.EnumValue<NoiseSystemType> NOISE_SYSTEM = BUILDER.comment(
             "",
-            " Noise system for terrain density,",
+            " Noise system for terrain density.",
             "",
-            " 地形密度噪声系统，",
+            " 地形密度噪声系统。",
             "")
             .defineEnum("noiseSystem", NoiseSystemType.BETA_1_7_3);
 
