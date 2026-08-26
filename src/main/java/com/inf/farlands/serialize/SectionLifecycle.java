@@ -191,9 +191,10 @@ public final class SectionLifecycle {
         submitBatches(levelByPath, persistByFile, persistUnits, false);
     }
 
-    /** 诊断：服务端 allSections 非空 section 总数快照（区分"生成范围本身" vs "数据写盘前消失"）。 */
+    /** 诊断：服务端 allSections 快照（条目总数 + 非空数——区分"删除 section" vs "清空内容"）。 */
     public static void liveNonEmpty(MinecraftServer server) {
         int nonEmpty = 0;
+        int entries = 0;
         int holders = 0;
         for (ServerLevel level : server.getAllLevels()) {
             for (ChunkHolder holder : getChunks(level)) {
@@ -203,13 +204,14 @@ public final class SectionLifecycle {
                     continue;
                 }
                 for (LevelChunkSection s : ((WindowedChunk) lc).windowedAllSections().values()) {
+                    entries++;
                     if (s != null && !s.hasOnlyAir()) {
                         nonEmpty++;
                     }
                 }
             }
         }
-        InfFarlands.LOGGER.info("LIVE-NONEMPTY holders={} nonEmpty={}", holders, nonEmpty);
+        InfFarlands.LOGGER.info("LIVE-NONEMPTY holders={} entries={} nonEmpty={}", holders, entries, nonEmpty);
     }
 
     /** 关服同步兜底（方向 1）：仍脏 section 同步 encode+prepare+doWrite+commit + 同步刷盘。
