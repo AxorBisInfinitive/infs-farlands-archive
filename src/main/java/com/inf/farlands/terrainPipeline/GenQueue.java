@@ -280,6 +280,15 @@ public final class GenQueue {
                     // pendingEncode 线程安全）——fill+光照已完成，数据完整，不再落盘半成品/旧光照；
                     // 卸载时在途的 chunk 也由此兜底写盘（数据在强引用 chunk 内存，完整）。
                     com.inf.farlands.serialize.SectionLifecycle.persistChunkDirty(chunk);
+                    // 播种完成 → 主动广播该 chunk 全部光照（含空 sec 的 15）：
+                    // 增量包链（sectionLightChanged 收集 + broadcastChanges）依赖 chunk 达
+                    // ENTITY_TICKING，而空壳先发+光照后补的管线里播种时往往未达 → 客户端
+                    // 永远收不到播种后的光照（保持邻居传播写入的渐黑 → 空 sec 黑）。主动广播
+                    // 绕开 ticking 依赖，播种完成即发（lightPool 线程 → 回主线程）。
+                    com.inf.farlands.serialize.SectionIO.runOnMainThread(
+                            () -> InfFarlands.broadcastChunkLight(
+                                    (ServerLevel) chunk.getLevel(), chunk),
+                            (ServerLevel) chunk.getLevel());
                 } else {
                     InfFarlands.LOGGER.error("farlands: light failed chunk={}", chunk.getPos(), t);
                 }

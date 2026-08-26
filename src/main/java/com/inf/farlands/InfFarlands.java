@@ -311,6 +311,40 @@ int s = sy;
         }
     }
 
+    /** 播种完成主动广播该 chunk 全部光照（含空 sec 的 15）。
+     * 增量包链（ChunkHolder.sectionLightChanged 收集 + broadcastChanges 广播）依赖 chunk
+     * 达 ENTITY_TICKING，而"空壳先发 + 光照后补"的管线里播种时往往未达 → 客户端永远收不到
+     * 播种后的光照（保持邻居传播写入的渐黑 → 空 sec 黑）。本方法绕开 ticking 依赖，
+     * 播种完成（lightChunk whenComplete）即对 tracking 玩家发全窗口 sec 光照增量包。 */
+    public static void broadcastChunkLight(ServerLevel level, LevelChunk chunk) {
+        ChunkPos cp = chunk.getPos();
+        List<ServerPlayer> players = new ArrayList<>();
+        for (ServerPlayer p : level.players()) {
+            if (p.getChunkTrackingView().contains(cp)) {
+                players.add(p);
+            }
+        }
+        if (players.isEmpty()) {
+            return;
+        }
+        LevelLightEngine le = level.getChunkSource().getLightEngine();
+        List<FarLandsLightUpdatePacket.SectionLight> sky = new ArrayList<>();
+        List<FarLandsLightUpdatePacket.SectionLight> block = new ArrayList<>();
+        for (Integer sy : ((WindowedChunk) chunk).windowedAllSections().keySet()) {
+            SectionPos spos = SectionPos.of(cp, sy);
+            sky.add(new FarLandsLightUpdatePacket.SectionLight(sy,
+                    FarLandsLightUpdatePacket.encodeSectionLight(
+                            le.getLayerListener(LightLayer.SKY).getDataLayerData(spos))));
+            block.add(new FarLandsLightUpdatePacket.SectionLight(sy,
+                    FarLandsLightUpdatePacket.encodeSectionLight(
+                            le.getLayerListener(LightLayer.BLOCK).getDataLayerData(spos))));
+        }
+        FarLandsLightUpdatePacket pkt = new FarLandsLightUpdatePacket(cp.x, cp.z, sky, block);
+        for (ServerPlayer p : players) {
+            p.connection.send(new ClientboundCustomPayloadPacket(pkt));
+        }
+    }
+
     private static Set<UUID> lastPlayerRoster = new HashSet<>();
 
     private static final Field F_ENTITY_MANAGER;
