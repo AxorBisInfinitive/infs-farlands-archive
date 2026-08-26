@@ -41,8 +41,9 @@ runs {
         systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         jvmArguments "-javaagent:${layout.projectDirectory.file("build/libs/${mod_id}-${mod_version}.jar").asFile.absolutePath}"
         jvmArguments '-XX:+HeapDumpOnOutOfMemoryError', '-XX:HeapDumpPath=D:/Desktop/inf_farlands/heap.hprof'
-        // 诊断：堆容量验证（GC 风暴是否因默认堆临界——side-channel 驻留 2-3GB + 播种期瞬时分配）
-        jvmArguments '-Xms16G', '-Xmx16G'
+        // 诊断：堆容量验证（Xms 4G 启动预留——-Xms16G 启动即吃满 16G 会把
+        // 系统内存顶爆 OOM killer；Xmx 16G 上限按需增长）
+        jvmArguments '-Xms4G', '-Xmx16G'
     }
 
     server {
