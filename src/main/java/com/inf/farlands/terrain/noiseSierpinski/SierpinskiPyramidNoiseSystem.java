@@ -29,7 +29,8 @@ public final class SierpinskiPyramidNoiseSystem implements NoiseSystem {
         double w = (double) (y - Y_MIN) / (double) SPAN;
         double r = W * (1.0 - w);
         if (r <= 0.0) {
-            return Blocks.OBSIDIAN.defaultBlockState(); // 顶点（帽子递归的极限）
+            // 顶点：截面半径 0，只有原点在锥内
+            return (x == 0 && z == 0) ? Blocks.OBSIDIAN.defaultBlockState() : Blocks.AIR.defaultBlockState();
         }
         if (Math.abs((double) x) > r || Math.abs((double) z) > r) {
             return Blocks.AIR.defaultBlockState(); // 锥体外
