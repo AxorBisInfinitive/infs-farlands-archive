@@ -2,6 +2,7 @@ package com.inf.farlands.mixin.worldBorder;
 
 import com.inf.farlands.Config;
 import com.inf.farlands.Constants;
+import com.inf.farlands.InfFarlands;
 import com.inf.farlands.terrainPipeline.FarLandsGenState;
 import com.inf.farlands.terrainPipeline.GenQueue;
 
@@ -16,7 +17,6 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.TicketType;
 import net.minecraft.server.level.progress.ChunkProgressListener;
 import net.minecraft.util.Unit;
 import net.minecraft.world.level.ChunkPos;
@@ -77,21 +77,17 @@ public class MinecraftServerMixin {
     private void updateMobSpawningFlags() {
     }
 
-    /** 预加载 ticket（radius 0 = ticketLevel 33 = FULL 加载；预加载完成后移除，不常驻——
-     * 不恢复 spawn chunk START 常驻语义）。 */
-    @Unique
-    private static final TicketType<Unit> PRELOAD_TICKET =
-            TicketType.create("inf_farlands_preload", (a, b) -> 0, 0);
-
     /**
      * 预加载出生点 7×7×7（XZ ±3 chunk × Y ±3 section，中心出生点 y）——阻塞等待完成
-     * （Preparing start region 进度可见）。不恢复 START 常驻：完成后移除预加载 ticket，
-     * chunk 可卸载（生成数据落盘），玩家出生读回（stage=LIGHTED 直接有地形）。
+     * （Preparing start region 进度可见）。不恢复 START 常驻：ticket 保留到第一个玩家
+     * 加入（InfFarlands.onPlayerJoin 移除，视距 ticket 接管）——chunk 不卸载不重载，
+     * 避免卸载-重载读回/写盘竞态（预加载退化 + 掉虚空）；玩家离开后仍按需卸载落盘。
      *
      * 驱动链（关键）：ticket → chunk 调度依赖 ServerChunkCache.tick 的
      * runDistanceManagerUpdates（prepareLevels 期间主循环未开始 → 手动调 cache.tick 驱动）；
      * 短路链（scheduleChunkLoad 的 thenApplyAsync mainThreadExecutor）由 waitUntilNextTick
      * （runAllTasks）驱动；生成（GenQueue.preload 指定 section）由 genPool 异步推进。
+     * 每轮 sleep(2ms) 让出 CPU（否则 Server thread 忙循环饿死同 JVM 渲染线程——画面动画不动）。
      */
     @Unique
     private void preloadSpawnArea(ServerLevel level, BlockPos spawnPos, ChunkProgressListener listener) {
@@ -106,12 +102,13 @@ public class MinecraftServerMixin {
 
         for (int dx = -3; dx <= 3; dx++) {
             for (int dz = -3; dz <= 3; dz++) {
-                cache.addRegionTicket(PRELOAD_TICKET, new ChunkPos(spawnCx + dx, spawnCz + dz), 0, Unit.INSTANCE);
+                ChunkPos cp = new ChunkPos(spawnCx + dx, spawnCz + dz);
+                cache.addRegionTicket(InfFarlands.PRELOAD_TICKET, cp, 0, Unit.INSTANCE);
+                InfFarlands.registerPreloadChunk(cp); // 玩家加入后移除（onPlayerJoin）
             }
         }
 
         int ready = 0;
-        int lastPct = -1;
         while (Util.getNanos() < deadline) {
             cache.tick(() -> false, false); // 手动驱动 ticket → chunk 调度（runDistanceManagerUpdates）
             this.waitUntilNextTick(); // 驱动短路链（mainThreadExecutor thenApplyAsync → 空壳 + fsa 读回）
@@ -130,25 +127,20 @@ public class MinecraftServerMixin {
                     }
                 }
             }
-            int pct = ready * 100 / total;
-            if (pct != lastPct) {
-                lastPct = pct;
-                listener.onStatusChange(new ChunkPos(spawnCx, spawnCz), ChunkStatus.FULL); // Preparing 画面刷新
-                LOGGER.info("Preload spawn 7x7x7: {}/{} ({}%)", ready, total, pct);
-            }
             if (ready >= total) {
+                break;
+            }
+            // 让出 CPU：Server thread 忙循环会饿死同 JVM 渲染线程（画面动画不动）
+            try {
+                Thread.sleep(2);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
                 break;
             }
             this.nextTickTimeNanos = Util.getNanos() + PREPARE_LEVELS_DEFAULT_DELAY_NANOS;
             this.waitUntilNextTick();
         }
-
-        for (int dx = -3; dx <= 3; dx++) {
-            for (int dz = -3; dz <= 3; dz++) {
-                cache.removeRegionTicket(PRELOAD_TICKET, new ChunkPos(spawnCx + dx, spawnCz + dz), 0, Unit.INSTANCE);
-            }
-        }
-        LOGGER.info("Preload spawn done: {}/{} (超时={})", ready, total, ready < total);
+        LOGGER.info("Preload spawn 7x7x7 done: {}/{} {}", ready, total, ready < total ? "TIMEOUT" : "");
     }
 
     @Overwrite
