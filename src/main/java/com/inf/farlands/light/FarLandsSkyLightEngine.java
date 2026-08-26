@@ -364,7 +364,7 @@ taskLocal.clear(); // 批次入口
             int nbpY = src.y + dir.getStepY();
             int nbpZ = src.z + dir.getStepZ();
             long nPos = HashUtil.hashPos((long) nbpX, (long) nbpY, (long) nbpZ);
-            HashUtil.putBlock(nPos, new IntBlockPos(nbpX, nbpY, nbpZ));
+            HashUtil.putBlock(nPos, nbpX, nbpY, nbpZ);
             long nSec = HashUtil.hashSection((long) (nbpX >> 4), (long) (nbpY >> 4), (long) (nbpZ >> 4));
             DataLayer ndl = localGet(nSec); // 按需建层：先 get，需要写时才 getOrCreate（消除传播白建空层积累）
             int nVal = ndl == null ? 0 : ndl.get(nbpX & 15, nbpY & 15, nbpZ & 15);
@@ -419,7 +419,7 @@ taskLocal.clear(); // 批次入口
             int nbpY = src.y + dir.getStepY();
             int nbpZ = src.z + dir.getStepZ();
             long nPos = HashUtil.hashPos((long) nbpX, (long) nbpY, (long) nbpZ);
-            HashUtil.putBlock(nPos, new IntBlockPos(nbpX, nbpY, nbpZ));
+            HashUtil.putBlock(nPos, nbpX, nbpY, nbpZ);
             long nSec = HashUtil.hashSection((long) (nbpX >> 4), (long) (nbpY >> 4), (long) (nbpZ >> 4));
             if (!localContains(nSec)) continue;
 
@@ -515,7 +515,7 @@ taskLocal.clear(); // 批次入口
             int blockY = sy << 4;
             for (int ry = 15; ry >= 0; ry--) {
                 long bPos = HashUtil.hashPos((long) x, (long) (blockY + ry), (long) z);
-                HashUtil.putBlock(bPos, new IntBlockPos(x, blockY + ry, z));
+                HashUtil.putBlock(bPos, x, blockY + ry, z);
                 if (increase) {
                     dl.set(x & 15, ry, z & 15, level);
                     markAffected(bPos);
@@ -589,7 +589,7 @@ taskLocal.clear(); // 批次入口
 
             for (int by = topY; by >= baseY; by--) {
                 long bKey = HashUtil.hashPos((long) x, (long) by, (long) z);
-                HashUtil.putBlock(bKey, new IntBlockPos(x, by, z));
+                HashUtil.putBlock(bKey, x, by, z);
                 if (!isSourceLevel(dl.get(x & 15, by - baseY, z & 15))) return;
                 dl.set(x & 15, by - baseY, z & 15, 0);
                 enqueueDecrease(bKey, by == minY - 1 ? REMOVE_TOP_SKY_SOURCE_ENTRY : REMOVE_SKY_SOURCE_ENTRY);
@@ -623,7 +623,7 @@ taskLocal.clear(); // 批次入口
             // int by++ 溢出为负 → 无限循环 → DataLayer.get 越界 CTD。
             for (long by = Math.max((long) baseY, (long) effectiveMax); by <= topY; by++) {
                 long bKey = HashUtil.hashPos((long) x, by, (long) z);
-                HashUtil.putBlock(bKey, new IntBlockPos(x, (int) by, z));
+                HashUtil.putBlock(bKey, x, (int) by, z);
                 if (isSourceLevel(dl.get(x & 15, (int) by - baseY, z & 15))) return;
                 dl.set(x & 15, (int) by - baseY, z & 15, 15);
                 if (by < neighMin || by == maxY) {
@@ -771,7 +771,7 @@ taskLocal.clear(); // 批次入口
                     long secKey = HashUtil.hashSection((long) cx, (long) sy, (long) cz);
                     // 注册 side-channel：getOrCreate 区顶逻辑内部反查 sp 依赖此条目，
                     // 否则 fallback 位解码垃圾坐标 → 区顶 fill 15 判断错误。
-                    HashUtil.putSection(secKey, new IntSectionPos(cx, sy, cz));
+                    HashUtil.putSection(secKey, cx, sy, cz);
                     getOrCreate(secKey, ChunkPos.asLong(cx, cz));
                 }
             }
@@ -814,7 +814,7 @@ taskLocal.clear(); // 批次入口
                             for (int by = maxY; by >= baseY; by--) {
                                 dl.set(rx, by - baseY, rz, 15);
                                 long bKey = HashUtil.hashPos((long) (bx + rx), (long) by, (long) (bz + rz));
-                                HashUtil.putBlock(bKey, new IntBlockPos(bx + rx, by, bz + rz));
+                                HashUtil.putBlock(bKey, bx + rx, by, bz + rz);
                                 enqueueIncrease(bKey, LightEngine.QueueEntry.increaseSkySourceInDirections(
                                         by == baseY, by < lowestN, by < lowestS, by < lowestW, by < lowestE));
                                 cellsLocal++;
@@ -834,7 +834,7 @@ taskLocal.clear(); // 批次入口
                             dl.set(rx, by - baseY, rz, 15);
                             if (by == lowest0 || by < neighborMin) {
                                 long bKey = HashUtil.hashPos((long) (bx + rx), (long) by, (long) (bz + rz));
-                                HashUtil.putBlock(bKey, new IntBlockPos(bx + rx, by, bz + rz));
+                                HashUtil.putBlock(bKey, bx + rx, by, bz + rz);
                                 enqueueIncrease(bKey, LightEngine.QueueEntry.increaseSkySourceInDirections(
                                         by == lowest0, by < lowestN, by < lowestS, by < lowestW, by < lowestE));
                                 cellsLocal++;

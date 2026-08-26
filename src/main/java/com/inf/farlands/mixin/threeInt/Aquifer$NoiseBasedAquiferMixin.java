@@ -165,7 +165,7 @@ public abstract class Aquifer$NoiseBasedAquiferMixin {
                         ly = gridY * 12 + r.nextInt(9);
                         lz = gridZ * 16 + r.nextInt(10);
                         longPos = BlockPos.asLong(lx, ly, lz);
-                        HashUtil.putAquiferBlock(longPos, new IntBlockPos(lx, ly, lz));
+                        HashUtil.putAquiferBlock(longPos, lx, ly, lz);
                         this.aquiferLocationCache[index] = longPos;
                     }
 
@@ -207,9 +207,9 @@ public abstract class Aquifer$NoiseBasedAquiferMixin {
         int max2 = nearestDist[1];
         int max3 = nearestDist[2];
 
-        HashUtil.putAquiferBlock(i2, new IntBlockPos(j2x, j2y, j2z));
-        HashUtil.putAquiferBlock(j2, new IntBlockPos(k2x, k2y, k2z));
-        HashUtil.putAquiferBlock(k2, new IntBlockPos(l2x, l2y, l2z));
+        HashUtil.putAquiferBlock(i2, j2x, j2y, j2z);
+        HashUtil.putAquiferBlock(j2, k2x, k2y, k2z);
+        HashUtil.putAquiferBlock(k2, l2x, l2y, l2z);
 
         Aquifer.FluidStatus fluidStatus1 = getAquiferStatus(i2);
         BlockState blockState = fluidStatus1.at(j);

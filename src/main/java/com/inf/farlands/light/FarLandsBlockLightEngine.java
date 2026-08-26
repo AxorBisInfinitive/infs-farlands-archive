@@ -307,7 +307,7 @@ taskLocal.clear(); // 批次入口
             int nbpY = src.y + dir.getStepY();
             int nbpZ = src.z + dir.getStepZ();
             long nPos = HashUtil.hashPos((long) nbpX, (long) nbpY, (long) nbpZ);
-            HashUtil.putBlock(nPos, new IntBlockPos(nbpX, nbpY, nbpZ));
+            HashUtil.putBlock(nPos, nbpX, nbpY, nbpZ);
             long nSec = HashUtil.hashSection((long) (nbpX >> 4), (long) (nbpY >> 4), (long) (nbpZ >> 4));
             DataLayer ndl = localGet(nSec); // 按需建层：先 get，需要写时才 getOrCreate（消除传播白建空层积累）
             int nVal = ndl == null ? 0 : ndl.get(nbpX & 15, nbpY & 15, nbpZ & 15);
@@ -356,7 +356,7 @@ taskLocal.clear(); // 批次入口
             int nbpY = src.y + dir.getStepY();
             int nbpZ = src.z + dir.getStepZ();
             long nPos = HashUtil.hashPos((long) nbpX, (long) nbpY, (long) nbpZ);
-            HashUtil.putBlock(nPos, new IntBlockPos(nbpX, nbpY, nbpZ));
+            HashUtil.putBlock(nPos, nbpX, nbpY, nbpZ);
             long nSec = HashUtil.hashSection((long) (nbpX >> 4), (long) (nbpY >> 4), (long) (nbpZ >> 4));
             if (!localContains(nSec)) continue;
 
