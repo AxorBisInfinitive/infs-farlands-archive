@@ -183,8 +183,11 @@ public class InfFarlands {
             com.inf.farlands.serialize.SectionLifecycle.cleanup(server);
         }
         // 重试"窗口未建立时加载"的 chunk 读回（重进瞬间 loadChunkSections 空转的兜底——
-        // 磁盘数据在但重进漏读 → 窗口 section 消失）
-        com.inf.farlands.serialize.SectionLifecycle.retryPendingReads(server);
+        // 磁盘数据在但重进漏读 → 窗口 section 消失）。降频每 5 tick + 内部 budget——
+        // 初次进入世界 Preparing 期 ranges 空零开销（早退），玩家生成后分批补读。
+        if (tickCounter % 5 == 0) {
+            com.inf.farlands.serialize.SectionLifecycle.retryPendingReads(server);
+        }
 
         for (ServerPlayer player : players) {
             flushPendingSections(player);

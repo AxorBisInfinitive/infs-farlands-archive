@@ -422,10 +422,15 @@ public final class SectionLifecycle {
      * 重新 loadChunkSections（windowSy>0 → 读回窗口 section，含重进瞬间漏读的）；
      * 窗口仍空 → loadChunkSections 内重新标记（下 tick 再试）；已卸载 → 数据已落盘不再处理。 */
     public static void retryPendingReads(MinecraftServer server) {
-        if (pendingWindowRead.isEmpty()) {
-            return;
+        if (pendingWindowRead.isEmpty() || EntitySectionWindow.ranges().length == 0) {
+            return; // 无 pending 或窗口未建立（Preparing/玩家未注册期）：零开销早退——
+                    // 此前 ranges 空也全量重试 → 初次进入世界每 tick 巨量 stat 卡死（jstack 实测）
         }
+        int budget = 32; // 每 tick 最多重试 32 个（防单 tick 巨量 Files.exists stat）
         for (LevelChunk lc : pendingWindowRead) {
+            if (budget-- <= 0) {
+                break; // 剩余留到下轮（pending 不减少，下轮继续）
+            }
             pendingWindowRead.remove(lc); // 先移除（防重入）；windowSy 仍空会在 loadChunkSections 内重新标记
             if (lc.getLevel() instanceof ServerLevel) {
                 loadChunkSections(lc, () -> GenQueue.enqueueChunk(lc));
