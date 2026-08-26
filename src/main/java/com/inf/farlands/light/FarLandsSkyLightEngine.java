@@ -270,10 +270,10 @@ taskLocal.clear(); // 批次入口
 
     // ==================== affected-section 通知（对齐 vanilla swapSectionMap → onLightUpdate）====================
 
-    /** 写入影响 block 周围所有 section（对齐 vanilla setStoredLevel 的 aroundAndAtBlockPos）。 */
-    private void markAffected(long packedPos) {
-        IntBlockPos bp = IntBlockPos.getBlockPos(packedPos);
-        SectionPos.aroundAndAtBlockPos(bp.x, bp.y, bp.z, affectedSections::add);
+    /** 写入影响 block 周围所有 section（对齐 vanilla setStoredLevel 的 aroundAndAtBlockPos）。
+     * 传坐标（调用点已知 x/y/z）——省 IntBlockPos.getBlockPos 反查（传播 get 优化）。 */
+    private void markAffected(int x, int y, int z) {
+        SectionPos.aroundAndAtBlockPos(x, y, z, affectedSections::add);
     }
 
     /** 传播后通知（服务端 → sectionLightChanged → 增量包；客户端 → setSectionDirty 渲染刷新）。 */
@@ -347,15 +347,15 @@ taskLocal.clear(); // 批次入口
         long sec = HashUtil.hashSection((long) (bp.x >> 4), (long) (bp.y >> 4), (long) (bp.z >> 4));
         DataLayer dl = localGetOrCreate(sec, ChunkPos.asLong(bp.x >> 4, bp.z >> 4));
         dl.set(bp.x & 15, bp.y & 15, bp.z & 15, level);
-        markAffected(packedPos);
+        markAffected(bp.x, bp.y, bp.z);
     }
 
     // ---- propagateIncrease (ported from SkyLightEngine L139-175) ----
 
     private void propagateIncrease(long packedPos, long queueEntry, int lightLevel) {
         BlockState blockstate = null;
-        int emptyBelow = countEmptySectionsBelowIfAtBorder(packedPos);
         IntBlockPos src = IntBlockPos.getBlockPos(packedPos);
+        int emptyBelow = countEmptySectionsBelowIfAtBorder(src.x, src.y, src.z);
 
         for (Direction dir : PROPAGATION_DIRECTIONS) {
             if (!LightEngine.QueueEntry.shouldPropagateInDirection(queueEntry, dir)) continue;
@@ -400,7 +400,7 @@ taskLocal.clear(); // 批次入口
                 ndl = localGetOrCreate(nSec, ChunkPos.asLong(nbpX >> 4, nbpZ >> 4));
             }
             ndl.set(nbpX & 15, nbpY & 15, nbpZ & 15, afterOpacity);
-            markAffected(nPos);
+            markAffected(nbpX, nbpY, nbpZ);
             if (afterOpacity > 1) {
                 enqueueIncrease(nPos, LightEngine.QueueEntry.increaseSkipOneDirection(
                         afterOpacity, isEmptyShape(bs1), dir.getOpposite()));
@@ -412,9 +412,9 @@ taskLocal.clear(); // 批次入口
     // ---- propagateDecrease (ported from SkyLightEngine L178-199) ----
 
     private void propagateDecrease(long packedPos, long lightLevel) {
-        int emptyBelow = countEmptySectionsBelowIfAtBorder(packedPos);
-        int fromLevel = LightEngine.QueueEntry.getFromLevel(lightLevel);
         IntBlockPos src = IntBlockPos.getBlockPos(packedPos);
+        int emptyBelow = countEmptySectionsBelowIfAtBorder(src.x, src.y, src.z);
+        int fromLevel = LightEngine.QueueEntry.getFromLevel(lightLevel);
 
         for (Direction dir : PROPAGATION_DIRECTIONS) {
             if (!LightEngine.QueueEntry.shouldPropagateInDirection(lightLevel, dir)) continue;
@@ -438,7 +438,7 @@ taskLocal.clear(); // 批次入口
 
             if (nVal <= fromLevel - 1) {
                 ndl.set(nbpX & 15, nbpY & 15, nbpZ & 15, 0);
-                markAffected(nPos);
+                markAffected(nbpX, nbpY, nbpZ);
                 enqueueDecrease(nPos, LightEngine.QueueEntry.decreaseSkipOneDirection(nVal, dir.getOpposite()));
                 propagateFromEmptySections(nPos, dir, nVal, false, emptyBelow);
             } else {
@@ -483,15 +483,14 @@ taskLocal.clear(); // 批次入口
 
     // ---- countEmptySectionsBelowIfAtBorder (ported from SkyLightEngine L201-226) ----
 
-    private int countEmptySectionsBelowIfAtBorder(long packedPos) {
-        IntBlockPos bp = IntBlockPos.getBlockPos(packedPos);
-        int relY = bp.y & 15;
+    private int countEmptySectionsBelowIfAtBorder(int x, int y, int z) {
+        int relY = y & 15;
         if (relY != 0) return 0;
 
-        int relX = bp.x & 15, relZ = bp.z & 15;
+        int relX = x & 15, relZ = z & 15;
         if (relX != 0 && relX != 15 && relZ != 0 && relZ != 15) return 0;
 
-        int cx = bp.x >> 4, sy = bp.y >> 4, cz = bp.z >> 4;
+        int cx = x >> 4, sy = y >> 4, cz = z >> 4;
         int subRegion = sy >> 4;
         int bottomSY = subRegion * 16;
         int count = 0;
@@ -526,14 +525,14 @@ taskLocal.clear(); // 批次入口
                 HashUtil.putBlock(bPos, x, blockY + ry, z);
                 if (increase) {
                     dl.set(x & 15, ry, z & 15, level);
-                    markAffected(bPos);
+                    markAffected(x, blockY + ry, z);
                     if (level > 1) {
                         enqueueIncrease(bPos, LightEngine.QueueEntry.increaseSkipOneDirection(
                                 level, true, dir.getOpposite()));
                     }
                 } else {
                     dl.set(x & 15, ry, z & 15, 0);
-                    markAffected(bPos);
+                    markAffected(x, blockY + ry, z);
                     enqueueDecrease(bPos, LightEngine.QueueEntry.decreaseSkipOneDirection(
                             level, dir.getOpposite()));
                 }

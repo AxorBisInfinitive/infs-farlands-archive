@@ -169,6 +169,11 @@ public class ChunkSkyLightSourcesMixin implements ISkyLightSourcesAccessor {
         return this.farlandsFillFromDone;
     }
 
+    /** AIR 常量缓存（fillFrom 每列/每 section 调 defaultBlockState——省调用链）。 */
+    @Unique
+    private static final net.minecraft.world.level.block.state.BlockState FARLANDS_AIR =
+            net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+
     /** 复刻 vanilla findLowestSourceY，但用 allSections（绝对 section Y）逐格向下找遮挡。 */
     @Unique
     @SuppressWarnings("null")
@@ -177,10 +182,10 @@ public class ChunkSkyLightSourcesMixin implements ISkyLightSourcesAccessor {
             IntSet nonEmpty) {
         this.mutablePos1.set(x, highestSection * 16 + 16, z);
         this.mutablePos2.set(x, highestSection * 16 + 15, z);
-        BlockState above = Blocks.AIR.defaultBlockState();
+        BlockState above = FARLANDS_AIR;
         for (int sy = highestSection; sy >= lowestSection; sy--) {
             if (!nonEmpty.contains(sy)) {
-                above = Blocks.AIR.defaultBlockState();
+                above = FARLANDS_AIR;
                 this.mutablePos1.setY(sy * 16 + 15);
                 this.mutablePos2.setY(sy * 16 + 14);
                 continue;
@@ -193,7 +198,7 @@ public class ChunkSkyLightSourcesMixin implements ISkyLightSourcesAccessor {
             short mask = masks[x + z * 16];
             if (mask == 0) {
                 // 该列该 section 全空——免 16 次 getBlockState
-                above = Blocks.AIR.defaultBlockState();
+                above = FARLANDS_AIR;
                 this.mutablePos1.setY(sy * 16 + 15);
                 this.mutablePos2.setY(sy * 16 + 14);
                 continue;
@@ -201,7 +206,7 @@ public class ChunkSkyLightSourcesMixin implements ISkyLightSourcesAccessor {
             for (int k = 15; k >= 0; k--) {
                 if ((mask >> k & 1) == 0) {
                     // 该行无方块（空气）——above=AIR，下移（免 getBlockState）
-                    above = Blocks.AIR.defaultBlockState();
+                    above = FARLANDS_AIR;
                     this.mutablePos1.set(this.mutablePos2);
                     this.mutablePos2.move(Direction.DOWN);
                     continue;

@@ -193,10 +193,10 @@ taskLocal.clear(); // 批次入口
 
     // ==================== affected-section 通知（对齐 vanilla swapSectionMap → onLightUpdate）====================
 
-    /** 写入影响 block 周围所有 section（对齐 vanilla setStoredLevel 的 aroundAndAtBlockPos）。 */
-    private void markAffected(long packedPos) {
-        IntBlockPos bp = IntBlockPos.getBlockPos(packedPos);
-        SectionPos.aroundAndAtBlockPos(bp.x, bp.y, bp.z, affectedSections::add);
+    /** 写入影响 block 周围所有 section（对齐 vanilla setStoredLevel 的 aroundAndAtBlockPos）。
+     * 传坐标（调用点已知 x/y/z）——省 IntBlockPos.getBlockPos 反查（传播 get 优化）。 */
+    private void markAffected(int x, int y, int z) {
+        SectionPos.aroundAndAtBlockPos(x, y, z, affectedSections::add);
     }
 
     /** 传播后通知（服务端 → sectionLightChanged → 增量包；客户端 → setSectionDirty 渲染刷新）。 */
@@ -268,7 +268,7 @@ taskLocal.clear(); // 批次入口
         long sec = HashUtil.hashSection((long) (bp.x >> 4), (long) (bp.y >> 4), (long) (bp.z >> 4));
         DataLayer dl = localGetOrCreate(sec, ChunkPos.asLong(bp.x >> 4, bp.z >> 4));
         dl.set(bp.x & 15, bp.y & 15, bp.z & 15, level);
-        markAffected(packedPos);
+        markAffected(bp.x, bp.y, bp.z);
     }
 
     // ==================== checkNode（移植自 BlockLightEngine L26-43）====================
@@ -339,7 +339,7 @@ taskLocal.clear(); // 批次入口
                 ndl = localGetOrCreate(nSec, ChunkPos.asLong(nbpX >> 4, nbpZ >> 4));
             }
             ndl.set(nbpX & 15, nbpY & 15, nbpZ & 15, afterOpacity);
-            markAffected(nPos);
+            markAffected(nbpX, nbpY, nbpZ);
             if (afterOpacity > 1) {
                 enqueueIncrease(nPos, LightEngine.QueueEntry.increaseSkipOneDirection(
                         afterOpacity, isEmptyShape(bs1), dir.getOpposite()));
@@ -378,7 +378,7 @@ taskLocal.clear(); // 批次入口
                 BlockState state = getState(mutablePos);
                 int emission = getEmission(nPos, state);
                 ndl.set(nbpX & 15, nbpY & 15, nbpZ & 15, 0);
-                markAffected(nPos);
+                markAffected(nbpX, nbpY, nbpZ);
                 if (emission < nVal) {
                     enqueueDecrease(nPos,
                             LightEngine.QueueEntry.decreaseSkipOneDirection(nVal, dir.getOpposite()));
