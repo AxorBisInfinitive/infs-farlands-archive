@@ -365,7 +365,6 @@ taskLocal.clear(); // 批次入口
             int nbpY = src.y + dir.getStepY();
             int nbpZ = src.z + dir.getStepZ();
             long nPos = HashUtil.hashPos((long) nbpX, (long) nbpY, (long) nbpZ);
-            HashUtil.putBlock(nPos, nbpX, nbpY, nbpZ);
             long nSec = HashUtil.hashSection((long) (nbpX >> 4), (long) (nbpY >> 4), (long) (nbpZ >> 4));
             DataLayer ndl = localGet(nSec); // 按需建层：先 get，需要写时才 getOrCreate（消除传播白建空层积累）
             int nVal = ndl == null ? 0 : ndl.get(nbpX & 15, nbpY & 15, nbpZ & 15);
@@ -377,6 +376,11 @@ taskLocal.clear(); // 批次入口
             BlockState bs1 = getState(mutablePos);
             int afterOpacity = lightLevel - getOpacity(bs1, mutablePos);
             if (afterOpacity <= nVal) continue;
+
+            // A'：putBlock 后移到写光前——白检查（reduced<=nVal / afterOpacity<=nVal）
+            // 的格子不注册（它们不写光不入队不被反查）；nPos 的 shapeOccludes/
+            // markAffected/setStoredLevel/enqueue/propagateFromEmptySections 反查全在其后。
+            HashUtil.putBlock(nPos, nbpX, nbpY, nbpZ);
 
             if (blockstate == null) {
                 blockstate = LightEngine.QueueEntry.isFromEmptyShape(queueEntry)
@@ -420,7 +424,6 @@ taskLocal.clear(); // 批次入口
             int nbpY = src.y + dir.getStepY();
             int nbpZ = src.z + dir.getStepZ();
             long nPos = HashUtil.hashPos((long) nbpX, (long) nbpY, (long) nbpZ);
-            HashUtil.putBlock(nPos, nbpX, nbpY, nbpZ);
             long nSec = HashUtil.hashSection((long) (nbpX >> 4), (long) (nbpY >> 4), (long) (nbpZ >> 4));
             if (!localContains(nSec)) continue;
 
@@ -428,6 +431,10 @@ taskLocal.clear(); // 批次入口
             if (ndl == null) continue;
             int nVal = ndl.get(nbpX & 15, nbpY & 15, nbpZ & 15);
             if (nVal == 0) continue;
+
+            // A'：putBlock 后移——白检查（无层/空值）不注册；两分支的
+            // markAffected/enqueueDecrease/enqueueIncrease/propagateFromEmptySections 反查在其后。
+            HashUtil.putBlock(nPos, nbpX, nbpY, nbpZ);
 
             if (nVal <= fromLevel - 1) {
                 ndl.set(nbpX & 15, nbpY & 15, nbpZ & 15, 0);
@@ -808,17 +815,23 @@ taskLocal.clear(); // 批次入口
                             // 露天列（fillFrom 从最高到最低非空 section 该列无遮挡——真露天）：
                             // 天空直射 → 全 15。每层最低格 down 传播（下方 sec 若露天自己填 15，
                             // 有遮挡则衰减进入）；水平方向位与正常列同语义（by < lowestN 等）。
+                            // B 优化：只 enqueue 边界格（by==baseY 向下 + by<neighborMin 水平阴影）
+                            // ——其余格方向位全 false（by!=baseY && by>=neighborMin → 6 方向
+                            // shouldPropagate 全 false → 入队零扩散纯浪费）。与非露天列对称。
                             int lowestN = rz == 0 ? neighborLowest(cx, cz - 1, rx, 15) : s0.getLowestSourceY(rx, rz - 1);
                             int lowestS = rz == 15 ? neighborLowest(cx, cz + 1, rx, 0) : s0.getLowestSourceY(rx, rz + 1);
                             int lowestW = rx == 0 ? neighborLowest(cx - 1, cz, 15, rz) : s0.getLowestSourceY(rx - 1, rz);
                             int lowestE = rx == 15 ? neighborLowest(cx + 1, cz, 0, rz) : s0.getLowestSourceY(rx + 1, rz);
+                            int neighborMin = Math.max(Math.max(lowestN, lowestS), Math.max(lowestW, lowestE));
                             for (int by = maxY; by >= baseY; by--) {
                                 dl.set(rx, by - baseY, rz, 15);
-                                long bKey = HashUtil.hashPos((long) (bx + rx), (long) by, (long) (bz + rz));
-                                HashUtil.putBlock(bKey, bx + rx, by, bz + rz);
-                                enqueueIncrease(bKey, LightEngine.QueueEntry.increaseSkySourceInDirections(
-                                        by == baseY, by < lowestN, by < lowestS, by < lowestW, by < lowestE));
-                                cellsLocal++;
+                                if (by == baseY || by < neighborMin) {
+                                    long bKey = HashUtil.hashPos((long) (bx + rx), (long) by, (long) (bz + rz));
+                                    HashUtil.putBlock(bKey, bx + rx, by, bz + rz);
+                                    enqueueIncrease(bKey, LightEngine.QueueEntry.increaseSkySourceInDirections(
+                                            by == baseY, by < lowestN, by < lowestS, by < lowestW, by < lowestE));
+                                    cellsLocal++;
+                                }
                             }
                             continue;
                         }
