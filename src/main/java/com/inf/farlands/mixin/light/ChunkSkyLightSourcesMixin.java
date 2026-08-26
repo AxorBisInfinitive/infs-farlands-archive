@@ -3,6 +3,8 @@ package com.inf.farlands.mixin.light;
 import com.inf.farlands.Config;
 import com.inf.farlands.WindowedChunk;
 import com.inf.farlands.light.ISkyLightSourcesAccessor;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+import it.unimi.dsi.fastutil.ints.IntSet;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.BlockPos;
@@ -143,9 +145,19 @@ public class ChunkSkyLightSourcesMixin implements ISkyLightSourcesAccessor {
             this.farlandsFillFromDone = true;
             return;
         }
+        // 预计算非空 section 集合：findLowestSourceYAll 每列每 section 调 hasOnlyAir
+        // （内部扫 4096 格）——256 列 × 34 section = 8704 次重复扫描 → fillFrom 每 chunk ~1 秒。
+        // 每 section 只算一次 hasOnlyAir，列扫描用集合查（O(1)）。
+        IntSet nonEmpty = new IntOpenHashSet();
+        for (Integer sy : all.keySet()) {
+            LevelChunkSection s = all.get(sy);
+            if (s != null && !s.hasOnlyAir()) {
+                nonEmpty.add(sy);
+            }
+        }
         for (int gx = 0; gx < 16; gx++) {
             for (int gz = 0; gz < 16; gz++) {
-                int lowest = this.findLowestSourceYAll(chunk, all, highest, lowestSection, gx, gz);
+                int lowest = this.findLowestSourceYAll(chunk, all, highest, lowestSection, gx, gz, nonEmpty);
                 this.set(gx + gz * 16, Math.max(lowest, this.minY));
             }
         }
@@ -161,18 +173,19 @@ public class ChunkSkyLightSourcesMixin implements ISkyLightSourcesAccessor {
     @Unique
     @SuppressWarnings("null")
     private int findLowestSourceYAll(ChunkAccess chunk,
-            Map<Integer, LevelChunkSection> all, int highestSection, int lowestSection, int x, int z) {
+            Map<Integer, LevelChunkSection> all, int highestSection, int lowestSection, int x, int z,
+            IntSet nonEmpty) {
         this.mutablePos1.set(x, highestSection * 16 + 16, z);
         this.mutablePos2.set(x, highestSection * 16 + 15, z);
         BlockState above = Blocks.AIR.defaultBlockState();
         for (int sy = highestSection; sy >= lowestSection; sy--) {
-            LevelChunkSection sec = all.get(sy);
-            if (sec == null || sec.hasOnlyAir()) {
+            if (!nonEmpty.contains(sy)) {
                 above = Blocks.AIR.defaultBlockState();
                 this.mutablePos1.setY(sy * 16 + 15);
                 this.mutablePos2.setY(sy * 16 + 14);
                 continue;
             }
+            LevelChunkSection sec = all.get(sy);
             for (int k = 15; k >= 0; k--) {
                 BlockState state = sec.getBlockState(x, k, z);
                 if (isEdgeOccluded(chunk, this.mutablePos1, above, this.mutablePos2, state)) {
