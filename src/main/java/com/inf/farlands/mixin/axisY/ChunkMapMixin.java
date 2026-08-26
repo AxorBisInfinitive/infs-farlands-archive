@@ -33,9 +33,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ChunkMap.class)
 public abstract class ChunkMapMixin {
@@ -70,18 +67,6 @@ public abstract class ChunkMapMixin {
     @Shadow
     private boolean save(ChunkAccess chunk) {
         return false; // stub：@Shadow 方法仅编译解析用，运行时不执行
-    }
-
-    // ---- 诊断：saveAllChunks（Esc 保存/关服）前后非空统计（区分骤降在保存内/外）----
-
-    @Inject(method = "saveAllChunks", at = @At("HEAD"))
-    private void onSaveAllChunksHead(boolean flush, CallbackInfo ci) {
-        com.inf.farlands.serialize.SectionLifecycle.liveNonEmpty(this.level.getServer());
-    }
-
-    @Inject(method = "saveAllChunks", at = @At("RETURN"))
-    private void onSaveAllChunksReturn(boolean flush, CallbackInfo ci) {
-        com.inf.farlands.serialize.SectionLifecycle.liveNonEmpty(this.level.getServer());
     }
 
     @Unique

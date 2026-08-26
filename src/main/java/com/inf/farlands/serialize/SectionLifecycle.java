@@ -120,16 +120,10 @@ public final class SectionLifecycle {
     /** 卸载时写该 chunk 全部脏 section（ChunkMap.scheduleUnload 调用，unloadQueue 线程）。 */
     public static void flushChunk(LevelChunk lc) {
         WindowedChunk wc = (WindowedChunk) lc;
-        int enqueued = 0;
         for (Integer sy : wc.windowedAllSections().keySet()) {
             if (wc.isSectionDirty(sy)) {
                 pendingEncode.add(new EncodeUnit(lc, sy, false));
-                enqueued++;
             }
-        }
-        if (enqueued > 0) {
-            InfFarlands.LOGGER.info("PENDING-ENQUEUE chunk={},{} count={}",
-                    lc.getPos().x, lc.getPos().z, enqueued);
         }
     }
 
@@ -195,45 +189,14 @@ public final class SectionLifecycle {
         submitBatches(levelByPath, persistByFile, persistUnits, false);
     }
 
-    /** 诊断：服务端 allSections 快照（条目总数 + 非空数——区分"删除 section" vs "清空内容"）。 */
-    public static void liveNonEmpty(MinecraftServer server) {
-        int nonEmpty = 0;
-        int entries = 0;
-        int holders = 0;
-        for (ServerLevel level : server.getAllLevels()) {
-            for (ChunkHolder holder : getChunks(level)) {
-                holders++;
-                ChunkAccess ca = holder.getLatestChunk();
-                if (!(ca instanceof LevelChunk lc)) {
-                    continue;
-                }
-                for (LevelChunkSection s : ((WindowedChunk) lc).windowedAllSections().values()) {
-                    entries++;
-                    if (s != null && !s.hasOnlyAir()) {
-                        nonEmpty++;
-                    }
-                }
-            }
-        }
-        InfFarlands.LOGGER.info("LIVE-NONEMPTY holders={} entries={} nonEmpty={}", holders, entries, nonEmpty);
-    }
-
     /** 关服同步兜底（方向 1）：仍脏 section 同步 encode+prepare+doWrite+commit + 同步刷盘。
      * 调用方已 awaitIODrain（IO 队列空）+ drainMainThreadTasks（commit 回调执行完）——
      * 本方法处理屏障后新标脏的（罕见），全主线程同步，无异步回调依赖。 */
     public static void shutdownSyncFlush(MinecraftServer server) {
-        InfFarlands.LOGGER.info("SHUTDOWN-PENDING pendingEncode={}", pendingEncode.size());
-        // 诊断：关服前非空总数（与 fsa 写盘对照）
-        liveNonEmpty(server);
         Map<Path, List<SectionStorage.PendingWrite>> byFile = new LinkedHashMap<>();
         Map<Path, List<CleanupUnit>> unitsByFile = new LinkedHashMap<>();
-        int holders = 0;
-        int dirtyCount = 0;
-        int encodeNull = 0;
-        int notDirtyNonEmpty = 0;
         for (ServerLevel level : server.getAllLevels()) {
             for (ChunkHolder holder : getChunks(level)) {
-                holders++;
                 // getLatestChunk（非 getTickingChunk）：关服/暂停后 chunk 降级非 TICKING →
                 // getTickingChunk 返回 null → 漏写盘（数据丢根因）；getLatestChunk 不依赖 ticking。
                 ChunkAccess ca = holder.getLatestChunk();
@@ -243,25 +206,10 @@ public final class SectionLifecycle {
                 WindowedChunk wc = (WindowedChunk) lc;
                 for (Integer sy : wc.windowedAllSections().keySet()) {
                     if (!wc.isSectionDirty(sy)) {
-                        // 诊断：未标脏但非空 = 数据在内存但不会写盘（H-A/H-B 判别）
-                        LevelChunkSection s = wc.windowedAllSections().get(sy);
-                        if (s != null && !s.hasOnlyAir()) {
-                            if (notDirtyNonEmpty < 5) {
-                                InfFarlands.LOGGER.info("SHUTDOWN-NONDIRTY chunk={},{} sy={}",
-                                        lc.getPos().x, lc.getPos().z, sy);
-                            }
-                            notDirtyNonEmpty++;
-                        }
                         continue;
                     }
-                    dirtyCount++;
                     byte[] entry = encodeNow(new EncodeUnit(lc, sy, false)); // PERSIST 语义
                     if (entry == null) {
-                        if (encodeNull < 5) {
-                            InfFarlands.LOGGER.info("SHUTDOWN-ENCODE-NULL chunk={},{} sy={}",
-                                    lc.getPos().x, lc.getPos().z, sy);
-                        }
-                        encodeNull++;
                         continue;
                     }
                     ChunkPos cp = lc.getPos();
@@ -277,9 +225,6 @@ public final class SectionLifecycle {
                 }
             }
         }
-        int totalEntries = byFile.values().stream().mapToInt(List::size).sum();
-        InfFarlands.LOGGER.info("SHUTDOWN-FLUSH holders={} dirty={} notDirtyNonEmpty={} encodeNull={} encodeFailTotal={} files={} entries={}",
-                holders, dirtyCount, notDirtyNonEmpty, encodeNull, ENCODE_FAIL_COUNT.get(), byFile.size(), totalEntries);
         // 同步写（主线程 file.write）+ commit + 清 dirty
         for (Map.Entry<Path, List<SectionStorage.PendingWrite>> e : byFile.entrySet()) {
             Path path = e.getKey();
@@ -299,7 +244,6 @@ public final class SectionLifecycle {
         }
         // 同步刷盘全部缓存文件
         SectionIO.flushAllSync();
-        InfFarlands.LOGGER.info("SHUTDOWN-DONE files={} entries={}", byFile.size(), totalEntries);
     }
 
     /** 提交写批；onAllDone 按 mode：cleanup → commit + 删内存；persist → commit + 清 dirty。 */
@@ -328,9 +272,6 @@ public final class SectionLifecycle {
         }
     }
 
-    /** 诊断：运行中写盘 encode 失败计数（静默 catch——数据不写盘 → 丢）。 */
-    private static final AtomicInteger ENCODE_FAIL_COUNT = new AtomicInteger();
-
     /** 主线程现取并编码（等待期间的变化被捕捉；编码时刻与主线程写串行 → 无竞态）。 */
     private static byte[] encodeNow(EncodeUnit u) {
         try {
@@ -348,13 +289,7 @@ public final class SectionLifecycle {
             Registry<Biome> biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
             return SectionSerializer.encode(section, bl, sl, stage, biomes, sy);
         } catch (Exception e) {
-            // 诊断：encode 失败静默 → 数据不写盘 → 丢（运行中写盘路径唯一静默点）
-            int n = ENCODE_FAIL_COUNT.incrementAndGet();
-            if (n <= 10) {
-                InfFarlands.LOGGER.info("ENCODE-FAIL chunk={},{} sy={} err={}",
-                        u.chunk().getPos().x, u.chunk().getPos().z, u.sectionY(),
-                        e.toString());
-            }
+            // encode 失败静默 → 数据不写盘 → 丢（dirty 保留重试）
             return null;
         }
     }
@@ -389,7 +324,6 @@ public final class SectionLifecycle {
 
         Map<Path, List<SectionStorage.SlotRef>> byFile = new LinkedHashMap<>();
         Map<Path, ServerLevel> levelByPath = new HashMap<>();
-        int refCount = 0;
         for (int sy : windowSy) {
             Path path = SectionIO.filePath(level, cp.x, cp.z, sy);
             if (!Files.exists(path)) {
@@ -401,11 +335,8 @@ public final class SectionLifecycle {
             if (ref != null) {
                 byFile.computeIfAbsent(path, k -> new ArrayList<>()).add(ref);
                 levelByPath.put(path, level);
-                refCount++;
             }
         }
-        InfFarlands.LOGGER.info("FSALOAD-R chunk={},{} windowSy={} files={} refs={}",
-                cp.x, cp.z, windowSy.size(), byFile.size(), refCount);
         if (byFile.isEmpty()) {
             SectionIO.unmarkReadingBatch(lc, windowSy);
             onDone.run();
@@ -440,8 +371,6 @@ public final class SectionLifecycle {
         SectionStorage st = SectionIO.getOrOpen(path);
         SectionStorage.SlotRef ref = st.getSlot(
                 SectionStorage.slotIndex(cp.x & 31, cp.z & 31, sectionY & 31), sectionY);
-        InfFarlands.LOGGER.info("FSALOAD-S chunk={},{} sy={} exist=true slot={}",
-                cp.x, cp.z, sectionY, ref != null);
         if (ref == null) {
             SectionIO.unmarkReading(lc, sectionY);
             onDone.run();
@@ -458,8 +387,6 @@ public final class SectionLifecycle {
 
     /** 读回结果应用（主线程）：数据 + 光照 + stage + §5 补发。读回不标脏（磁盘已有）。 */
     private static void applyDecoded(LevelChunk lc, int sy, SectionSerializer.DecodedSection decoded) {
-        InfFarlands.LOGGER.info("FSALOAD-D chunk={},{} sy={} stage={}",
-                lc.getPos().x, lc.getPos().z, sy, decoded.stage());
         WindowedChunk wc = (WindowedChunk) lc;
         wc.windowedAllSections().put(sy, decoded.section());
         wc.addActiveSection(sy);

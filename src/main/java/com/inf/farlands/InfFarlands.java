@@ -128,7 +128,6 @@ public class InfFarlands {
      * 顺序保证：数据扇区 → offsets → 刷盘全部完成，重进可读。
      */
     private static void onServerStopping(net.neoforged.neoforge.event.server.ServerStoppingEvent event) {
-        InfFarlands.LOGGER.info("SHUTDOWN-START");
         try {
             MinecraftServer server = event.getServer();
             com.inf.farlands.serialize.SectionIO.awaitIODrain();
@@ -183,11 +182,6 @@ public class InfFarlands {
 
         // fsa：每 tick 编码消费（drain 预算，主线程现取现编码）
         com.inf.farlands.serialize.SectionLifecycle.tick();
-
-        // 诊断：每 5 秒快照服务端非空 section 总数（LIVE-NONEMPTY）
-        if (tickCounter % 100 == 0) {
-            com.inf.farlands.serialize.SectionLifecycle.liveNonEmpty(server);
-        }
 
         // 地形管线：每 tick 唤醒生成消费（≤ maxGenTasksPerTick）
         GenQueue.tick();
@@ -330,8 +324,6 @@ int s = sy;
 
         List<FarLandsChunkDataPacket.SectionEntry> batch = new ArrayList<>();
         int used = 0;
-        int skipEmpty = 0;
-        int skipLight = 0;
         outer: for (Map.Entry<Long, IntSet> e : sorted) {
             int cx = ChunkPos.getX(e.getKey());
             int cz = ChunkPos.getZ(e.getKey());
@@ -344,12 +336,10 @@ int s = sy;
                 int sy = it.nextInt();
                 LevelChunkSection section = ((WindowedChunk) lc).windowedAllSections().get(sy);
                 if (section == null || section.hasOnlyAir()) {
-                    skipEmpty++;
                     it.remove(); // 空 section 无需发送
                     continue;
                 }
                 if (GenQueue.isLightInFlight(lc) && ((WindowedChunk) lc).isSectionDirty(sy)) {
-                    skipLight++;
                     continue; // 生成 fill 的 section 光照播种未完成：留队列等光照；
                               // 读回的 section 光照已从磁盘恢复（未脏）→ 放行，不受同 chunk 生成牵连
                 }
@@ -380,8 +370,6 @@ int s = sy;
             player.connection.send(new ClientboundCustomPayloadPacket(
                     new FarLandsChunkDataPacket(windowMinY, batch)));
         }
-        InfFarlands.LOGGER.info("FLUSH player={} queue={} sent={} skipEmpty={} skipLight={} used={}",
-                player.getName().getString(), queue.size(), batch.size(), skipEmpty, skipLight, used);
     }
 
     private static long distSq(long chunkKey, ChunkPos playerChunk) {
@@ -458,14 +446,9 @@ int s = sy;
                         ChunkAccess chunk = level.getChunkSource()
                                 .getChunk(e.chunkX(), e.chunkZ(), ChunkStatus.FULL, false);
                         if (!(chunk instanceof LevelChunk lc)) {
-                            // 诊断：§5 到达时 chunk 未加载 → 丢弃（服务端已出队不重发）——与
-                            // CHUNKPKT 时序对比验证竞态（H1）
-                            InfFarlands.LOGGER.info("P5RECV chunk={},{} sy={} loaded=false",
-                                    e.chunkX(), e.chunkZ(), e.sectionY());
+                            // §5 到达时 chunk 未加载 → 丢弃（服务端已出队不重发）
                             continue;
                         }
-                        InfFarlands.LOGGER.debug("P5RECV chunk={},{} sy={} loaded=true",
-                                e.chunkX(), e.chunkZ(), e.sectionY());
                         ((WindowedChunk) lc).setLastPacketWindow(minY, minY + ((WindowedChunk) lc).windowHalfBelow() + ((WindowedChunk) lc).windowHalfAbove());
                         // 不可变切换：新建 section 整体替换（PalettedContainer.read 的 createOrReuseData
                         // 会复用现有 Data 原地改 palette——与渲染编译线程并发读时读到 palette 中间状态
@@ -484,10 +467,6 @@ int s = sy;
                             le.queueSectionData(LightLayer.SKY, SectionPos.of(lc.getPos(), e.sectionY()), sl);
                         }
                         level.setSectionDirtyWithNeighbors(e.chunkX(), e.sectionY(), e.chunkZ());
-                        InfFarlands.LOGGER.debug("P5APPLY chunk={},{} sy={} held=[{},{}]",
-                                e.chunkX(), e.chunkZ(), e.sectionY(),
-                                ((WindowedChunk) lc).lastPacketMinY(),
-                                ((WindowedChunk) lc).lastPacketMaxY());
                     }
                 });
 

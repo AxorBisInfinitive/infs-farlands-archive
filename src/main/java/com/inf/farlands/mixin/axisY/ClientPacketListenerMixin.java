@@ -164,13 +164,6 @@ public abstract class ClientPacketListenerMixin {
         }
     }
 
-    @Inject(method = "handleLevelChunkWithLight", at = @At("HEAD"))
-    private void onLevelChunkWithLightHead(ClientboundLevelChunkWithLightPacket packet, CallbackInfo ci) {
-        // 诊断：chunk 包到达（客户端 chunk 就绪）——与 P5RECV 同 chunk 时序对比验证
-        // §5 vs chunk 包竞态（H1）
-        InfFarlands.LOGGER.info("CHUNKPKT chunk={},{}", packet.getX(), packet.getZ());
-    }
-
     @Inject(method = "handleLevelChunkWithLight", at = @At("RETURN"))
     private void onLevelChunkWithLight(ClientboundLevelChunkWithLightPacket packet, CallbackInfo ci) {
         if (!(this.level.getLightEngine() instanceof FarLandsLightEngine fle)) return;

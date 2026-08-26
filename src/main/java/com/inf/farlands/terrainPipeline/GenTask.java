@@ -69,29 +69,10 @@ public final class GenTask {
         if (!segments.isEmpty()) {
             for (int[] seg : segments) {
                 GenQueue.filler(serverLevel).fill(serverLevel, chunk, seg[0], seg[1]);
-                // 诊断：fill 实际执行范围（累计 → 生成 chunk 数，区分 H-生成 vs H-地形 vs H-序列化）
-                InfFarlands.LOGGER.info("GENFILL chunk={},{} seg=[{},{}] secCount={}",
-                        chunk.getPos().x, chunk.getPos().z, seg[0], seg[1], seg[1] - seg[0] + 1);
                 for (int sy = seg[0]; sy <= seg[1]; sy++) {
                     FarLandsGenState.setStage(chunk, sy, FarLandsGenState.GEN);
                     // fsa 脏标记：fill 写 section 内容（genPool 线程，CHM 安全）
                     ((com.inf.farlands.WindowedChunk) chunk).markSectionDirty(sy);
-                }
-                // 诊断：fill+标脏后立即检查"非空未标脏"（标脏覆盖是否完整——H-A）
-                int missed = 0;
-                for (var e : ((com.inf.farlands.WindowedChunk) chunk).windowedAllSections().entrySet()) {
-                    if (e.getValue() != null && !e.getValue().hasOnlyAir()
-                            && !((com.inf.farlands.WindowedChunk) chunk).isSectionDirty(e.getKey())) {
-                        if (missed < 3) {
-                            InfFarlands.LOGGER.info("GENFILL-MISSED chunk={},{} sy={}",
-                                    chunk.getPos().x, chunk.getPos().z, e.getKey());
-                        }
-                        missed++;
-                    }
-                }
-                if (missed > 0) {
-                    InfFarlands.LOGGER.info("GENFILL-MISSED chunk={},{} missed={}",
-                            chunk.getPos().x, chunk.getPos().z, missed);
                 }
             }
             GenQueue.notifyGenerated(chunk); // 光照触发（chunk 级去重，见 GenQueue）——LIGHT_IN_FLIGHT 置位
