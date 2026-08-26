@@ -114,10 +114,15 @@ public final class SectionIO {
             storage = SectionStorage.open(path, false);
             cache.put(path, storage);
             if (cache.size() > CACHE_LIMIT) {
-                // 淘汰最旧：缓存移除 + IO 队列 close（pending 写先执行，队列顺序保证）
+                // 淘汰最旧：缓存移除 + 先刷偏移表脏页（否则被淘汰文件的偏移表永不落盘 → 重进
+                // getSlot 读陈旧 offset → 丢 section）+ IO 队列 close（pending 写先执行，队列顺序保证）
                 Path oldest = cache.keySet().iterator().next();
                 SectionStorage old = cache.remove(oldest);
                 if (old != null) {
+                    List<SectionStorage.PageWrite> pages = old.flushAggregate();
+                    if (!pages.isEmpty()) {
+                        submitWritePages(oldest, pages);
+                    }
                     submit(() -> {
                         try {
                             old.close();
@@ -216,6 +221,21 @@ public final class SectionIO {
                 com.inf.farlands.InfFarlands.LOGGER.error("fsa writePages failed {}", path, e);
             }
         });
+    }
+
+    /** 主线程：全部缓存文件偏移表脏页刷盘（定期持久化配套——运行中磁盘偏移表陈旧会致重进
+     * getSlot 错位丢 section；崩溃/强退兜底。LRU 淘汰路径另有单独刷盘）。 */
+    public static void flushAllOffsetTables() {
+        for (Path p : new ArrayList<>(cache.keySet())) {
+            SectionStorage st = cache.get(p);
+            if (st == null) {
+                continue;
+            }
+            List<SectionStorage.PageWrite> pages = st.flushAggregate();
+            if (!pages.isEmpty()) {
+                submitWritePages(p, pages);
+            }
+        }
     }
 
     // ---- 刷盘/关闭 ----
