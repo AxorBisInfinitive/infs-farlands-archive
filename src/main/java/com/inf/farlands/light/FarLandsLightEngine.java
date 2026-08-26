@@ -72,7 +72,7 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
 
     /** 播种任务（lightChunk + 邻居 fillFrom 触发的边界修正重播共用）。 */
     private void enqueueLightSeeding(ChunkPos pos) {
-        queue.queueChunkLighting(pos, () -> {
+        FarLandsLightQueue.ChunkWork tasks = queue.queueChunkLighting(pos, () -> {
             FarLandsSkyLightEngine sky = getSkyForTask();
             FarLandsBlockLightEngine blk = getBlockForTask();
             try {
@@ -89,6 +89,11 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
                 releaseBlock(blk);
             }
         });
+        // 必须 onEnqueued（addWorkRef + CHUNK_WORK_TICKET）：executeTask 完成时无条件
+        // removeWorkRef，若重播不 add 会误扣同 chunk 在途 light 任务的 ticket 引用 →
+        // 保加载被抽 → 卸载竞态 → 光照损坏（"预加载区外光照全坏"根因）。顺带唤醒
+        // 后台调度（否则队列空闲时重播任务永不执行，边界修正丢失）。
+        onEnqueued(tasks);
     }
 
     // ---- 服务端并行（客户端为 null）----
