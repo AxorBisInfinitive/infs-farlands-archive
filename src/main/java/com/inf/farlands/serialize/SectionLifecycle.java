@@ -8,6 +8,8 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -71,6 +73,11 @@ public final class SectionLifecycle {
 
     /** 待编码队列（unloadQueue 线程入队 + 主线程 tick 消费，线程安全）。 */
     private static final ConcurrentLinkedDeque<EncodeUnit> pendingEncode = new ConcurrentLinkedDeque<>();
+
+    /** 窗口未建立时加载的 chunk（loadChunkSections windowSy=0 → 标记延迟读回；强引用，
+     * 生命周期短——窗口建立后 1 tick 内清空）。重进瞬间 ranges 空 → 读回空转的兜底：
+     * 窗口建立后 retryPendingReads 重新触发读回（磁盘数据在但重进漏读 → section 消失）。 */
+    private static final Set<LevelChunk> pendingWindowRead = ConcurrentHashMap.newKeySet();
 
     private static final Method M_GET_CHUNKS;
 
@@ -360,6 +367,15 @@ public final class SectionLifecycle {
         ChunkPos cp = lc.getPos();
         List<Integer> windowSy = new ArrayList<>();
         EntitySectionWindow.forEachSectionInAnyWindow(windowSy::add);
+        if (windowSy.isEmpty()) {
+            // 窗口未建立（重进瞬间 ranges 空）→ 标记延迟读回，窗口建立后 retryPendingReads
+            // 重新触发；onDone 照常（enqueueChunk 的 collectSegments 窗口空 → 不生成，等待重试）
+            pendingWindowRead.add(lc);
+            SectionIO.unmarkReadingBatch(lc, windowSy);
+            onDone.run();
+            return;
+        }
+        pendingWindowRead.remove(lc); // 读回已发起（幂等，可能未标记过）
         SectionIO.markReadingBatch(lc, windowSy);
 
         Map<Path, List<SectionStorage.SlotRef>> byFile = new LinkedHashMap<>();
@@ -399,6 +415,21 @@ public final class SectionLifecycle {
                     onDone.run();
                 }
             });
+        }
+    }
+
+    /** 每 tick（onServerTick）：重试"窗口未建立时加载"的 chunk 读回——窗口已建立 →
+     * 重新 loadChunkSections（windowSy>0 → 读回窗口 section，含重进瞬间漏读的）；
+     * 窗口仍空 → loadChunkSections 内重新标记（下 tick 再试）；已卸载 → 数据已落盘不再处理。 */
+    public static void retryPendingReads(MinecraftServer server) {
+        if (pendingWindowRead.isEmpty()) {
+            return;
+        }
+        for (LevelChunk lc : pendingWindowRead) {
+            pendingWindowRead.remove(lc); // 先移除（防重入）；windowSy 仍空会在 loadChunkSections 内重新标记
+            if (lc.getLevel() instanceof ServerLevel) {
+                loadChunkSections(lc, () -> GenQueue.enqueueChunk(lc));
+            }
         }
     }
 

@@ -182,6 +182,9 @@ public class InfFarlands {
             // fsa 清理：窗口变化时扫描（窗口并集外 section 持久化即删除，≤ 1024/tick）
             com.inf.farlands.serialize.SectionLifecycle.cleanup(server);
         }
+        // 重试"窗口未建立时加载"的 chunk 读回（重进瞬间 loadChunkSections 空转的兜底——
+        // 磁盘数据在但重进漏读 → 窗口 section 消失）
+        com.inf.farlands.serialize.SectionLifecycle.retryPendingReads(server);
 
         for (ServerPlayer player : players) {
             flushPendingSections(player);
