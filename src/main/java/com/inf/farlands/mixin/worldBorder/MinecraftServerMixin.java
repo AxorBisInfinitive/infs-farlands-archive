@@ -109,6 +109,7 @@ public class MinecraftServerMixin {
         }
 
         int ready = 0;
+        int lastPct = -1;
         while (Util.getNanos() < deadline) {
             cache.tick(() -> false, false); // 手动驱动 ticket → chunk 调度（runDistanceManagerUpdates）
             this.waitUntilNextTick(); // 驱动短路链（mainThreadExecutor thenApplyAsync → 空壳 + fsa 读回）
@@ -126,6 +127,13 @@ public class MinecraftServerMixin {
                         }
                     }
                 }
+            }
+            // 画面进度驱动：onStatusChange 每调一次 listener 计数 +1（固定 spawnChunk——vanilla
+            // ProgressListener 按调用次数算百分比）；日志不重复（vanilla 已打"准备生成区域中"）
+            int pct = ready * 100 / total;
+            if (pct != lastPct) {
+                lastPct = pct;
+                listener.onStatusChange(new ChunkPos(spawnCx, spawnCz), ChunkStatus.FULL);
             }
             if (ready >= total) {
                 break;
