@@ -2,21 +2,27 @@ package com.inf.farlands;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 
+import java.util.concurrent.locks.StampedLock;
 import java.util.function.LongFunction;
 import java.util.function.Predicate;
 
 /**
- * 无装箱分段 map：fastutil Long2ObjectOpenHashMap × 64 段 + synchronized。
+ * 无装箱分段 map：fastutil Long2ObjectOpenHashMap × 64 段 + StampedLock。
  *
  * 替代 ConcurrentHashMap&lt;Long, V&gt;——后者在传播热路径（每秒 ~2800 万次 get/put）
  * 的 Long key 自动装箱（JFR 134.5G）+ 桶树化 comparableClassFor 反射（已由 hashPos
  * 外层 fmix 消除）+ 扩容 Node 分配 ≈ 每秒 0.96G 垃圾 → young GC 风暴。
  *
  * 本实现：long key 直接进 fastutil 原始类型 map（零装箱）、线性探测（无 Node）、
- * 64 段锁（吞吐余量 7 倍：基准 192M ops/s vs 游戏需求 28M）。
+ * 64 段 StampedLock——**get 用乐观读（tryOptimisticRead 无锁快路径 + validate 失败
+ * 退化 readLock）**——传播实际 get:put ≈ 85:15（读多）——基准 put15% 场景
+ * Stamp64 198-249M vs Sync64 150-213M（+32%）——get 方法 CPU 降。
  *
- * 并发：所有操作在段锁内（每段互斥，无数据竞争）；swap（双 map 窗口）在引用级。
- * putIfAbsent/computeIfAbsent 的原子性由段锁保证（fastutil 自身非线程安全）。
+ * 并发：写操作（put/putIfAbsent/remove/computeIfAbsent）writeLock 段内互斥；
+ * get 乐观读 validate 保证结构一致（写中读 → validate 失败 → readLock 重读）；
+ * 值对象内部状态（DataLayer 内容）由调用方管理（返回引用后锁外读写——与
+ * synchronized 版/CHM 语义一致，非新问题）；swap（双 map 窗口）在引用级。
+ * StampedLock 不可重入——方法内不嵌套（mapping 不回调 map）。
  */
 public final class Long2ObjectStripedMap<V> {
 
@@ -25,17 +31,17 @@ public final class Long2ObjectStripedMap<V> {
     private static final int SEG_MASK = SEG_COUNT - 1;
 
     private final Long2ObjectOpenHashMap<V>[] segments;
-    private final Object[] locks;
+    private final StampedLock[] locks;
 
     /** expectedCapacity = 预期条目峰值（每段容量 = peak/64，预分配防扩容）。 */
     @SuppressWarnings("unchecked")
     public Long2ObjectStripedMap(int expectedCapacity) {
         int perSeg = Math.max(16, (expectedCapacity >> SEG_BITS) + 1);
         segments = new Long2ObjectOpenHashMap[SEG_COUNT];
-        locks = new Object[SEG_COUNT];
+        locks = new StampedLock[SEG_COUNT];
         for (int i = 0; i < SEG_COUNT; i++) {
             segments[i] = new Long2ObjectOpenHashMap<>(perSeg);
-            locks[i] = new Object();
+            locks[i] = new StampedLock();
         }
     }
 
@@ -44,57 +50,90 @@ public final class Long2ObjectStripedMap<V> {
         return (int) ((key ^ (key >>> 32)) & SEG_MASK);
     }
 
+    /** 乐观读（无锁快路径）——写中读则 validate 失败 → readLock 重读（一致）。 */
     public V get(long key) {
-        synchronized (locks[seg(key)]) {
-            return segments[seg(key)].get(key);
+        StampedLock l = locks[seg(key)];
+        long stamp = l.tryOptimisticRead();
+        V v = segments[seg(key)].get(key);
+        if (!l.validate(stamp)) {
+            stamp = l.readLock();
+            try {
+                v = segments[seg(key)].get(key);
+            } finally {
+                l.unlockRead(stamp);
+            }
         }
+        return v;
     }
 
     public V put(long key, V val) {
-        synchronized (locks[seg(key)]) {
+        StampedLock l = locks[seg(key)];
+        long stamp = l.writeLock();
+        try {
             return segments[seg(key)].put(key, val);
+        } finally {
+            l.unlockWrite(stamp);
         }
     }
 
     /** 返回被删旧值（null = 不存在）。 */
     public V remove(long key) {
-        synchronized (locks[seg(key)]) {
+        StampedLock l = locks[seg(key)];
+        long stamp = l.writeLock();
+        try {
             return segments[seg(key)].remove(key);
+        } finally {
+            l.unlockWrite(stamp);
         }
     }
 
     /** 返回旧值（null = 首次）——语义与 CHM.putIfAbsent 一致（SeedDiag/logConflict 依赖）。 */
     public V putIfAbsent(long key, V val) {
-        synchronized (locks[seg(key)]) {
+        StampedLock l = locks[seg(key)];
+        long stamp = l.writeLock();
+        try {
             return segments[seg(key)].putIfAbsent(key, val);
+        } finally {
+            l.unlockWrite(stamp);
         }
     }
 
-    /** 已存在不重算（storage.getOrCreate / LightTaskLock 依赖）。 */
+    /** 已存在不重算（storage.getOrCreate / LightTaskLock 依赖）。mapping 轻量且不回调 map。 */
     public V computeIfAbsent(long key, LongFunction<V> mapping) {
-        int s = seg(key);
-        synchronized (locks[s]) {
-            Long2ObjectOpenHashMap<V> m = segments[s];
+        StampedLock l = locks[seg(key)];
+        long stamp = l.writeLock();
+        try {
+            Long2ObjectOpenHashMap<V> m = segments[seg(key)];
             V v = m.get(key);
             if (v == null) {
                 v = mapping.apply(key);
                 m.put(key, v);
             }
             return v;
+        } finally {
+            l.unlockWrite(stamp);
         }
     }
 
     public boolean containsKey(long key) {
-        synchronized (locks[seg(key)]) {
+        StampedLock l = locks[seg(key)];
+        long stamp = l.readLock();
+        try {
             return segments[seg(key)].containsKey(key);
+        } finally {
+            l.unlockRead(stamp);
         }
     }
 
-    /** 逐段锁内 removeIf（section/aquifer 的 lastAccess TTL 清理用）。 */
+    /** 逐段写锁内 removeIf（section/aquifer 的 lastAccess TTL 清理用——低频）。 */
     public void removeIf(Predicate<V> predicate) {
         for (int i = 0; i < SEG_COUNT; i++) {
-            synchronized (locks[i]) {
+            StampedLock l = locks[i];
+            long stamp = l.writeLock();
+            try {
                 segments[i].values().removeIf(predicate);
+            } finally {
+                l.unlockWrite(stamp);
             }
         }
     }
@@ -102,8 +141,12 @@ public final class Long2ObjectStripedMap<V> {
     public int size() {
         int n = 0;
         for (int i = 0; i < SEG_COUNT; i++) {
-            synchronized (locks[i]) {
+            StampedLock l = locks[i];
+            long stamp = l.readLock();
+            try {
                 n += segments[i].size();
+            } finally {
+                l.unlockRead(stamp);
             }
         }
         return n;
@@ -111,10 +154,14 @@ public final class Long2ObjectStripedMap<V> {
 
     public boolean isEmpty() {
         for (int i = 0; i < SEG_COUNT; i++) {
-            synchronized (locks[i]) {
+            StampedLock l = locks[i];
+            long stamp = l.readLock();
+            try {
                 if (!segments[i].isEmpty()) {
                     return false;
                 }
+            } finally {
+                l.unlockRead(stamp);
             }
         }
         return true;
