@@ -28,6 +28,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
@@ -92,8 +93,11 @@ public final class SectionLifecycle {
         int[] budget = { CLEANUP_BUDGET };
         for (ServerLevel level : server.getAllLevels()) {
             for (ChunkHolder holder : getChunks(level)) {
-                LevelChunk lc = holder.getTickingChunk();
-                if (lc == null || GenQueue.isChunkBusy(lc)) {
+                // getLatestChunk（非 getTickingChunk）：暂停/登出后 chunk 降级（tickingChunkFuture
+                // 完成成 UNLOADED）→ getTickingChunk 返回 null → 漏遍历；getLatestChunk 不依赖
+                // ticking 状态，只要 chunk 在 holder 即返回。
+                ChunkAccess ca = holder.getLatestChunk();
+                if (!(ca instanceof LevelChunk lc) || GenQueue.isChunkBusy(lc)) {
                     continue;
                 }
                 WindowedChunk wc = (WindowedChunk) lc;
@@ -133,8 +137,8 @@ public final class SectionLifecycle {
     public static void flushAllDirty(MinecraftServer server) {
         for (ServerLevel level : server.getAllLevels()) {
             for (ChunkHolder holder : getChunks(level)) {
-                LevelChunk lc = holder.getTickingChunk();
-                if (lc == null) {
+                ChunkAccess ca = holder.getLatestChunk();
+                if (!(ca instanceof LevelChunk lc)) {
                     continue;
                 }
                 WindowedChunk wc = (WindowedChunk) lc;
@@ -199,8 +203,8 @@ public final class SectionLifecycle {
         for (ServerLevel level : server.getAllLevels()) {
             for (ChunkHolder holder : getChunks(level)) {
                 holders++;
-                LevelChunk lc = holder.getTickingChunk();
-                if (lc == null) {
+                ChunkAccess ca = holder.getLatestChunk();
+                if (!(ca instanceof LevelChunk lc)) {
                     continue;
                 }
                 for (LevelChunkSection s : ((WindowedChunk) lc).windowedAllSections().values()) {
@@ -230,8 +234,10 @@ public final class SectionLifecycle {
         for (ServerLevel level : server.getAllLevels()) {
             for (ChunkHolder holder : getChunks(level)) {
                 holders++;
-                LevelChunk lc = holder.getTickingChunk();
-                if (lc == null) {
+                // getLatestChunk（非 getTickingChunk）：关服/暂停后 chunk 降级非 TICKING →
+                // getTickingChunk 返回 null → 漏写盘（数据丢根因）；getLatestChunk 不依赖 ticking。
+                ChunkAccess ca = holder.getLatestChunk();
+                if (!(ca instanceof LevelChunk lc)) {
                     continue;
                 }
                 WindowedChunk wc = (WindowedChunk) lc;
