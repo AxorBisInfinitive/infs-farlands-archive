@@ -57,9 +57,9 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
     private final ConcurrentHashMap<Long, Integer> topSections;
 
     // ---- propagation queues ----
-    // 初始 16384：播种/传播每批 enqueue 巨量（默认 4 扩容频繁，JFR LongArrayFIFOQueue.resize 8.8G）
-    private final LongArrayFIFOQueue increaseQueue = new LongArrayFIFOQueue(16384);
-    private final LongArrayFIFOQueue decreaseQueue = new LongArrayFIFOQueue(16384);
+    // 初始 65536：播种/传播每批 enqueue 巨量（16384 仍扩容，JFR resize 9.3G）
+    private final LongArrayFIFOQueue increaseQueue = new LongArrayFIFOQueue(65536);
+    private final LongArrayFIFOQueue decreaseQueue = new LongArrayFIFOQueue(65536);
     final LongOpenHashSet blockNodesToCheck = new LongOpenHashSet(512, 0.5F);
     private final Object queueLock = new Object();
 
@@ -887,7 +887,19 @@ taskLocal.clear(); // 批次入口
         int cx = pos.getX() >> 4;
         int cz = pos.getZ() >> 4;
         LightChunk lc = getChunk(cx, cz);
-        return lc == null ? Blocks.BEDROCK.defaultBlockState() : lc.getBlockState(pos);
+        if (lc == null) {
+            return Blocks.BEDROCK.defaultBlockState();
+        }
+        // 优化：直接用窗口仓库（allSections）——绕过 vanilla LevelChunk.getSection
+        // （Integer.valueOf 装箱 7% + 窗口索引计算）。null section → BEDROCK 语义与
+        // 原 getBlockState（getChunk null → BEDROCK）一致。
+        if (lc instanceof WindowedChunk wc) {
+            LevelChunkSection s = wc.windowedAllSections().get(pos.getY() >> 4);
+            if (s != null) {
+                return s.getBlockState(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15);
+            }
+        }
+        return Blocks.BEDROCK.defaultBlockState();
     }
 
     private int getOpacity(BlockState state, BlockPos pos) {

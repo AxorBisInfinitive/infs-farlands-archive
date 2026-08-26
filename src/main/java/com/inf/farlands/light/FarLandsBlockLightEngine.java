@@ -3,6 +3,7 @@ package com.inf.farlands.light;
 import com.inf.farlands.HashUtil;
 import com.inf.farlands.IntBlockPos;
 import com.inf.farlands.IntSectionPos;
+import com.inf.farlands.WindowedChunk;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
@@ -42,9 +43,9 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
     private static final Direction[] PROPAGATION_DIRECTIONS = Direction.values();
 
     final FarLandsDataLayerStorage storage;
-    // 初始 16384：传播 enqueue 巨量（默认 4 扩容频繁，JFR resize 8.8G）
-    private final LongArrayFIFOQueue increaseQueue = new LongArrayFIFOQueue(16384);
-    private final LongArrayFIFOQueue decreaseQueue = new LongArrayFIFOQueue(16384);
+    // 初始 65536：传播 enqueue 巨量（16384 仍扩容，JFR resize 9.3G）
+    private final LongArrayFIFOQueue increaseQueue = new LongArrayFIFOQueue(65536);
+    private final LongArrayFIFOQueue decreaseQueue = new LongArrayFIFOQueue(65536);
     final LongOpenHashSet blockNodesToCheck = new LongOpenHashSet(512, 0.5F);
     private final Object queueLock = new Object();
 
@@ -471,7 +472,18 @@ taskLocal.clear(); // 批次入口
         int cx = pos.getX() >> 4;
         int cz = pos.getZ() >> 4;
         LightChunk lc = getChunk(cx, cz);
-        return lc == null ? Blocks.BEDROCK.defaultBlockState() : lc.getBlockState(pos);
+        if (lc == null) {
+            return Blocks.BEDROCK.defaultBlockState();
+        }
+        // 优化：直接用窗口仓库（allSections）——绕过 vanilla getSection 装箱 + 索引
+        if (lc instanceof WindowedChunk wc) {
+            net.minecraft.world.level.chunk.LevelChunkSection s =
+                    wc.windowedAllSections().get(pos.getY() >> 4);
+            if (s != null) {
+                return s.getBlockState(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15);
+            }
+        }
+        return Blocks.BEDROCK.defaultBlockState();
     }
 
     private int getOpacity(BlockState state, BlockPos pos) {
