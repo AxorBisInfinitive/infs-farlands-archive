@@ -39,10 +39,12 @@ public class HashUtil {
         return h;
     }
 
-    // 双 Map
+    // 双 Map（Long2ObjectStripedMap：无装箱分段 map——消 CHM Long key 装箱 0.67G/s）
 
-    private static volatile Map<Long, IntBlockPos> blockLookup = new ConcurrentHashMap<>();
-    private static volatile Map<Long, IntBlockPos> oldBlockLookup;
+    private static final int INITIAL_BLOCK_CAP = 1 << 22; // 4M 初始（峰值 ~29M 会锁内扩容）
+
+    private static volatile Long2ObjectStripedMap<IntBlockPos> blockLookup = new Long2ObjectStripedMap<>(INITIAL_BLOCK_CAP);
+    private static volatile Long2ObjectStripedMap<IntBlockPos> oldBlockLookup;
 
     public static void putBlock(long key, int x, int y, int z) {
         IntBlockPos prev = blockLookup.get(key);
@@ -70,13 +72,13 @@ public class HashUtil {
     public static IntBlockPos getBlock(long key) {
         IntBlockPos bp = blockLookup.get(key);
         if (bp != null) return bp;
-        Map<Long, IntBlockPos> old = oldBlockLookup;
+        Long2ObjectStripedMap<IntBlockPos> old = oldBlockLookup;
         return old != null ? old.get(key) : null;
     }
 
     public static void swapBlockLookup() {
         oldBlockLookup = blockLookup;
-        blockLookup = new ConcurrentHashMap<>();
+        blockLookup = new Long2ObjectStripedMap<>(INITIAL_BLOCK_CAP);
     }
 
     // ------------------------------------------------------------
@@ -84,7 +86,7 @@ public class HashUtil {
     // 通用 blockLookup（swap 瞬态，400 tick 无条件丢弃）会 miss → fallback 位解码
     // 垃圾坐标污染。专用表用 lastAccess 保活（生成期活跃不清理），反查不 miss。
 
-    private static final Map<Long, IntBlockPos> aquiferLookup = new ConcurrentHashMap<>();
+    private static final Long2ObjectStripedMap<IntBlockPos> aquiferLookup = new Long2ObjectStripedMap<>(1 << 20);
 
     public static IntBlockPos getAquiferBlock(long key) {
         IntBlockPos bp = aquiferLookup.get(key);
@@ -116,7 +118,7 @@ public class HashUtil {
 
     public static void trimAquiferLookup(long currentTick) {
         long cutoff = currentTick - 600;
-        aquiferLookup.values().removeIf(p -> p.lastAccess < cutoff);
+        aquiferLookup.removeIf(p -> p.lastAccess < cutoff);
     }
 
     // ------------------------------------------------------------
@@ -126,7 +128,7 @@ public class HashUtil {
     }
 // ------------------------------------------------------------
 
-    public static final Map<Long, IntSectionPos> sectionLookup = new ConcurrentHashMap<>();
+    public static final Long2ObjectStripedMap<IntSectionPos> sectionLookup = new Long2ObjectStripedMap<>(1 << 20);
 
     public static void putSection(long key, int x, int y, int z) {
         IntSectionPos prev = sectionLookup.get(key);
@@ -173,7 +175,7 @@ public class HashUtil {
     public static void trimLookups(long currentTick) {
         long cutoff = currentTick - 600;
         swapBlockLookup();
-        sectionLookup.values().removeIf(p -> p.lastAccess < cutoff);
+        sectionLookup.removeIf(p -> p.lastAccess < cutoff);
         trimAquiferLookup(currentTick);
     }
 

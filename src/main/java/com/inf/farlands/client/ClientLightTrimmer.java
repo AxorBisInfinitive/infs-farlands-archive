@@ -29,6 +29,6 @@ public class ClientLightTrimmer {
         int pz = mc.player.blockPosition().getZ() >> 4;
         int range = mc.options.renderDistance().get() + 2;
 
-        HashUtil.sectionLookup.values().removeIf(sp -> Math.abs(sp.x - px) > range || Math.abs(sp.z - pz) > range);
+        HashUtil.sectionLookup.removeIf(sp -> Math.abs(sp.x - px) > range || Math.abs(sp.z - pz) > range);
     }
 }

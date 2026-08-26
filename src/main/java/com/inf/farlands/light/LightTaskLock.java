@@ -1,7 +1,8 @@
 package com.inf.farlands.light;
 
+import com.inf.farlands.Long2ObjectStripedMap;
+
 import java.util.Arrays;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import net.minecraft.world.level.ChunkPos;
@@ -20,7 +21,8 @@ public final class LightTaskLock {
 
     public static final int RADIUS = 2;
 
-    private final ConcurrentHashMap<Long, AtomicBoolean> locks = new ConcurrentHashMap<>();
+    /** 无装箱分段 map（key = ChunkPos.asLong——相邻 chunk 位布局低位聚集，CHM 会树化）。 */
+    private final Long2ObjectStripedMap<AtomicBoolean> locks = new Long2ObjectStripedMap<>(1 << 8);
 
     /** 尝试获取中心 chunk 半径 {@link #RADIUS} 内全部锁。 */
     public boolean tryLock(int chunkX, int chunkZ) {

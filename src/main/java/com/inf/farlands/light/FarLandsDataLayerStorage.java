@@ -1,24 +1,23 @@
 package com.inf.farlands.light;
 
+import com.inf.farlands.Long2ObjectStripedMap;
+
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Predicate;
 
 import net.minecraft.world.level.chunk.DataLayer;
 
 /**
  * 单层光照存储，替代 vanilla 的 queued/updating/visible 三层缓冲 + swap + COW。
- * 每引擎一个 {@code ConcurrentHashMap<Long, DataLayer>}。
+ * 每引擎一个 {@code Long2ObjectStripedMap<DataLayer>}（无装箱分段 map——
+ * 传播热路径 CHM Long key 装箱是 young GC 主源之一，JFR 134.5G）。
  *
- * <p>ConcurrentHashMap（JDK）在热查询路径上提供无锁读（{@code getLightValue}
- * 每帧跑在渲染线程，传播写在服务端线程，{@code initializeLight} 在后台线程）。
- * 所有调用点都是单方法操作（无跨方法复合依赖），单方法原子性足够。
- * 弱一致：与 {@code remove} 并发的 {@code get} 可能返回刚移除的引用——
- * 瞬时快照，下一帧修正，无害。
+ * <p>分段锁：所有操作锁内（每段互斥）；与旧 CHM 的弱一致语义不同——读写严格
+ * 串行于段内，无瞬时快照（更强的一致）。
  */
 public class FarLandsDataLayerStorage {
-    private final ConcurrentHashMap<Long, DataLayer> map = new ConcurrentHashMap<>();
+    private final Long2ObjectStripedMap<DataLayer> map = new Long2ObjectStripedMap<>(1 << 16);
 
     /** chunkKey → 该 chunk 的 section key 集合（removeChunk O(k) 用，替代全遍历）。 */
     private final ConcurrentHashMap<Long, LongOpenHashSet> chunkSections = new ConcurrentHashMap<>();
@@ -73,13 +72,5 @@ public class FarLandsDataLayerStorage {
         synchronized (set) {
             set.add(key);
         }
-    }
-
-    /**
-     * 按谓词移除（旧接口，removeChunk 已用索引替代；保留供未来批量清理）。
-     * ConcurrentHashMap keySet.removeIf 线程安全；弱一致遍历可能漏掉并发加入的条目。
-     */
-    public void removeIf(Predicate<Long> predicate) {
-        map.keySet().removeIf(predicate);
     }
 }
