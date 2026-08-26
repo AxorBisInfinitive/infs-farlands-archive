@@ -31,19 +31,11 @@ import net.minecraft.world.level.chunk.LevelChunk;
 public final class GenTask {
 
     private final LevelChunk chunk;
-    /** 预加载模式：指定 section 集合（null = 窗口模式——collectSegments 用玩家窗口并集）。 */
-    private final int[] preloadSections;
     /** 该 chunk 到最近玩家的 XZ Chebyshev 距离（入队快照）——GenQueue PriorityQueue 排序，近先生成。 */
     private final int priority;
 
     public GenTask(LevelChunk chunk) {
-        this(chunk, null);
-    }
-
-    /** 预加载构造：指定 section 范围（出生点预加载用，绕过窗口/tracking view）。 */
-    public GenTask(LevelChunk chunk, int[] preloadSections) {
         this.chunk = chunk;
-        this.preloadSections = preloadSections;
         this.priority = computePriority(chunk);
     }
 
@@ -101,25 +93,22 @@ public final class GenTask {
         }
     }
 
-    /** 收集该 chunk 的待生成 section 连续段（窗口并集 或 预加载指定集合），
-     * 过滤：已生成（isOrAfter GEN）/ 可玩范围（clamp 段顶防 cellStartBlockY 溢出）。
-     * 窗口模式额外跳过读回在途（isReading——读回完成回调会入队）；预加载模式不跳
-     * （isOrAfter 兜底 + applyDecoded 幂等覆盖，语义安全）。 */
+    /** 收集该 chunk 在窗口并集内、未 GEN、可玩范围（clamp 段顶防 cellStartBlockY 溢出）的连续段。 */
     private List<int[]> collectSegments() {
         List<int[]> segments = new ArrayList<>();
         int[] curMin = {0};
         int[] curMax = {-1};
         boolean[] open = {false};
-        java.util.function.IntConsumer consider = sy -> {
+        EntitySectionWindow.forEachSectionInAnyWindow(sy -> {
             if (sy > Constants.MAX_CHUNK - 1 || sy < -Constants.MAX_CHUNK) {
                 return;
             }
             if (FarLandsGenState.isOrAfter(chunk, sy, FarLandsGenState.GEN)) {
                 return;
             }
-            if (preloadSections == null
-                    && com.inf.farlands.serialize.SectionIO.isReading(chunk.getPos().toLong(), sy)) {
-                return; // 窗口模式：读回在途跳过（预加载模式不跳——isOrAfter 兜底）
+            // fsa 读回在途：跳过（读回完成回调会单 section 入队，stage 恢复后不再生成）
+            if (com.inf.farlands.serialize.SectionIO.isReading(chunk.getPos().toLong(), sy)) {
+                return;
             }
             if (open[0] && sy == curMax[0] + 1) {
                 curMax[0] = sy;
@@ -131,14 +120,7 @@ public final class GenTask {
                 curMax[0] = sy;
                 open[0] = true;
             }
-        };
-        if (preloadSections != null) {
-            for (int sy : preloadSections) {
-                consider.accept(sy);
-            }
-        } else {
-            EntitySectionWindow.forEachSectionInAnyWindow(consider);
-        }
+        });
         if (open[0]) {
             segments.add(new int[]{curMin[0], curMax[0]});
         }

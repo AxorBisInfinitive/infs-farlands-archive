@@ -702,7 +702,7 @@ taskLocal.clear(); // 批次入口
 
     private boolean isSkyReady(int cx, int cz) {
         LightChunk lc = getChunk(cx, cz);
-        if (lc == null) return false; // 未加载 = 未就绪 → 登记 waiter，加载后 fillFrom 触发重播（边界修正）
+        if (lc == null) return true; // 未加载 = 空气
         ChunkSkyLightSources src = lc.getSkyLightSources();
         if (src == null) return false; // 已加载未 initialize = fill 中
         return src instanceof ISkyLightSourcesAccessor acc && acc.farlands$isFillFromDone();

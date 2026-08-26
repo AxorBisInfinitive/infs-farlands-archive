@@ -38,9 +38,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.level.TicketType;
 import net.minecraft.util.Mth;
-import net.minecraft.util.Unit;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LightLayer;
@@ -113,7 +111,6 @@ public class InfFarlands {
         FarLandsGenState.ATTACHMENTS.register(modBus);
         NeoForge.EVENT_BUS.addListener(this::onServerTick);
         NeoForge.EVENT_BUS.addListener(this::onOverworldLoad);
-        NeoForge.EVENT_BUS.addListener(this::onPlayerJoin);
         NeoForge.EVENT_BUS.addListener(this::onPlayerLogout);
         NeoForge.EVENT_BUS.addListener(InfFarlands::onServerStopping);
         NeoForge.EVENT_BUS.addListener(FarLandsCommands::register);
@@ -148,38 +145,6 @@ public class InfFarlands {
         UUID id = event.getEntity().getUUID();
         windowStates.remove(id);
         pendingQueues.remove(id);
-    }
-
-    // ---- 出生点预加载（MinecraftServerMixin.preloadSpawnArea 配合）----
-    // ticket 保留到第一个玩家加入：chunk 保持加载，玩家出生直接内存数据——避免卸载-重载
-    // 读回/写盘竞态（预加载退化 + 掉虚空）；玩家加入后移除（视距 ticket 接管，仍非常驻——
-    // 玩家离开 chunk 卸载落盘）。
-
-    public static final TicketType<Unit> PRELOAD_TICKET =
-            TicketType.create("inf_farlands_preload", (a, b) -> 0, 0);
-
-    private static final Set<Long> PRELOAD_CHUNKS = ConcurrentHashMap.newKeySet();
-
-    /** preloadSpawnArea 注册预加载 chunk（ticket 已加）。 */
-    public static void registerPreloadChunk(ChunkPos pos) {
-        PRELOAD_CHUNKS.add(pos.toLong());
-    }
-
-    /** 玩家加入：移除预加载 ticket（一次；视距 ticket 接管）。 */
-    public static void clearPreloadTickets(ServerLevel level) {
-        if (PRELOAD_CHUNKS.isEmpty()) {
-            return;
-        }
-        for (Long key : PRELOAD_CHUNKS) {
-            level.getChunkSource().removeRegionTicket(PRELOAD_TICKET, new ChunkPos(key), 0, Unit.INSTANCE);
-        }
-        PRELOAD_CHUNKS.clear();
-    }
-
-    private void onPlayerJoin(PlayerEvent.PlayerLoggedInEvent event) {
-        if (event.getEntity() instanceof ServerPlayer sp) {
-            clearPreloadTickets(sp.serverLevel());
-        }
     }
 
     private void onServerTick(ServerTickEvent.Post event) {
