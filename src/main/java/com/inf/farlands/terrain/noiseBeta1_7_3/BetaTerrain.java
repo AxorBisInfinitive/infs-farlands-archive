@@ -1,4 +1,4 @@
-package com.inf.farlands.terrain;
+package com.inf.farlands.terrain.noiseBeta1_7_3;
 
 import net.minecraft.world.level.chunk.ChunkAccess;
 

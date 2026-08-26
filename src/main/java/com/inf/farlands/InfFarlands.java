@@ -3,7 +3,7 @@ package com.inf.farlands;
 import com.inf.farlands.network.FarLandsChunkDataPacket;
 import com.inf.farlands.network.FarLandsLightUpdatePacket;
 import com.inf.farlands.network.FarLandsSectionBlocksUpdatePacket;
-import com.inf.farlands.terrain.BetaTerrain;
+import com.inf.farlands.terrain.NoiseSystemRegistry;
 import com.inf.farlands.terrainPipeline.FarLandsGenState;
 import com.inf.farlands.terrainPipeline.GenQueue;
 import com.inf.farlands.tool.clamp.ClampMode;
@@ -465,7 +465,7 @@ int s = sy;
 
     private void onOverworldLoad(LevelEvent.Load event) {
         if (event.getLevel() instanceof ServerLevel sl && sl.dimension() == Level.OVERWORLD) {
-            BetaTerrain.initialize(sl.getSeed());
+            NoiseSystemRegistry.onLevelLoad(sl.getSeed());
         }
     }
 

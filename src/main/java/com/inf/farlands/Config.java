@@ -1,5 +1,7 @@
 package com.inf.farlands;
 
+import com.inf.farlands.terrain.NoiseSystemType;
+
 import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
@@ -8,13 +10,13 @@ public class Config {
 
     // ---- 世界生成 / 地形 ----
 
-    private static final ModConfigSpec.BooleanValue BETA_TERRAIN = BUILDER.comment(
+    private static final ModConfigSpec.EnumValue<NoiseSystemType> NOISE_SYSTEM = BUILDER.comment(
             "",
-            " Use beta 1.7.3 terrain density function instead of vanilla noise.",
+            " Noise system for terrain density: VANILLA or BETA_1_7_3.",
             "",
-            " 使用 beta 1.7.3 地形密度函数替代 vanilla 噪声。",
+            " 地形密度噪声系统：VANILLA（原版噪声链）或 BETA_1_7_3（beta 1.7.3 边境之地）。",
             "")
-            .define("betaTerrain", true);
+            .defineEnum("noiseSystem", NoiseSystemType.BETA_1_7_3);
 
     private static final ModConfigSpec.IntValue WORLD_GEN_MAX_Y = BUILDER.comment(
             "",
@@ -165,7 +167,7 @@ public class Config {
 
     static final ModConfigSpec SPEC = BUILDER.build();
 
-    public static boolean betaTerrain = true;
+    public static NoiseSystemType noiseSystem = NoiseSystemType.BETA_1_7_3;
     public static int worldGenMaxY = Constants.MAX_BLOCK;
     public static int worldGenMinY = -Constants.MAX_BLOCK;
     public static boolean disableFluidSpread = true;
@@ -184,7 +186,7 @@ public class Config {
     public static int maxLightTasksPerTick = 4;
 
     static void onLoad(final ModConfigEvent event) {
-        betaTerrain = BETA_TERRAIN.get();
+        noiseSystem = NOISE_SYSTEM.get();
         worldGenMaxY = WORLD_GEN_MAX_Y.get();
         worldGenMinY = WORLD_GEN_MIN_Y.get();
         disableFluidSpread = DISABLE_FLUID_SPREAD.get();

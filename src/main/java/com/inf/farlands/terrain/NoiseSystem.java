@@ -1,0 +1,25 @@
+package com.inf.farlands.terrain;
+
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.levelgen.DensityFunction;
+import net.minecraft.world.level.levelgen.NoiseRouter;
+
+/**
+ * 噪声系统抽象：决定地形密度函数来源。
+ *
+ * 由 {@link NoiseSystemRegistry} 按 {@link Config#noiseSystem} 选择实现并持有单例。
+ * 线程模型：onLevelLoad 主线程（世界加载时）；createFinalDensity 在 NoiseChunk
+ * 构造器（genPool/主线程，实现必须返回新实例——DensityFunction 有状态缓存，禁止共享）；
+ * onChunkFillStart 在 fill 入口（genPool 线程，实现设置自己的 chunk 上下文）。
+ */
+public interface NoiseSystem {
+
+    /** 每次 NoiseChunk 构造调用：返回该系统的 finalDensity（vanilla 链或 beta 密度函数）。 */
+    DensityFunction createFinalDensity(NoiseRouter router);
+
+    /** 主世界加载时调用（InfFarlands.onOverworldLoad）：按 seed 初始化系统噪声。 */
+    void onLevelLoad(long seed);
+
+    /** 每次 fill 开始调用（NoiseFiller.fill 入口）：实现设置 chunk 上下文。 */
+    void onChunkFillStart(ChunkAccess chunk);
+}
