@@ -40,12 +40,24 @@ public final class SierpinskiPyramidNoiseSystem implements NoiseSystem {
         return sierpinski(u, v, w) ? Blocks.OBSIDIAN.defaultBlockState() : Blocks.AIR.defaultBlockState();
     }
 
-    /** 递归：帽子（w>0.5）归一化继续；4 角子棱锥命中 → 变换缩放 2 → 递归；空隙 → 空。 */
+    /** 递归：帽子（w>0.5）一次性归一化 w'=1-2ᵐ(1-w)∈(0,0.5]；4 角子棱锥命中 → 变换缩放 2 → 递归；空隙 → 空。 */
     private static boolean sierpinski(double u, double v, double w) {
         for (int i = 0; i < 64; i++) {
             if (w > 0.5) {
-                // 帽子：缩放 1/2 的完整棱锥（底 = 当前截面，顶 = 大棱锥顶点）——归一化继续递归
-                w = 2.0 * w - 1.0;
+                // 帽子归一化：w' = 1 - scale·(1-w)，scale=2ᵐ 递增到 w' ≤ 0.5。
+                // 一次性乘法（非 2w-1 循环）——避免 w≈1 时浮点误差累积导致 4 分路径错位。
+                double inv = 1.0 - w;
+                double scale = 1.0;
+                while (scale < 1e15) {
+                    scale *= 2.0;
+                    if (1.0 - scale * inv <= 0.5) {
+                        break;
+                    }
+                }
+                w = 1.0 - scale * inv;
+                if (w < 0.0) {
+                    w = 0.0;
+                }
                 continue;
             }
             boolean found = false;
@@ -59,6 +71,9 @@ public final class SierpinskiPyramidNoiseSystem implements NoiseSystem {
                         u = 2.0 * u - j;
                         v = 2.0 * v - k;
                         w = 2.0 * w;
+                        if (w < 0.0) {
+                            w = 0.0;
+                        }
                         found = true;
                     }
                 }
