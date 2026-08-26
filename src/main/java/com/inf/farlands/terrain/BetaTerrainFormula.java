@@ -99,10 +99,11 @@ public final class BetaTerrainFormula {
         double density = height - bias;
 
         // C11：顶部渐变（beta L292-295：var33 > var6-4 → t=(var33-(var6-4))/3 →
-        // density*(1-t) + (-10)*t）。cy > TOP_CELL 不应用（边境之地保留）。
+        // density*(1-t) + (-10)*t）。beta 语义：顶部以上无条件渐变为空气（t 无上限，
+        // cy 越大 density 越负——320 以上全部空气，与 beta 世界顶以上一致）。
         double topCell = TOP_Y / CELL_V;
         double topStart = topCell - TOP_RANGE_CELLS;
-        if (cy > topStart && cy <= topCell) {
+        if (cy > topStart) {
             double t = (cy - topStart) / TOP_RANGE_CELLS;
             density = density * (1.0 - t) + (-10.0) * t;
         }
