@@ -1,7 +1,9 @@
 package com.inf.farlands.terrain;
 
 import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.levelgen.Aquifer;
 import net.minecraft.world.level.levelgen.DensityFunction;
+import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.NoiseRouter;
 
 /**
@@ -16,6 +18,15 @@ public interface NoiseSystem {
 
     /** 每次 NoiseChunk 构造调用：返回该系统的 finalDensity（vanilla 链或 beta 密度函数）。 */
     DensityFunction createFinalDensity(NoiseRouter router);
+
+    /**
+     * 管线 fill 的 fluidPicker；null = 管线默认（lava y&lt;-54、water seaLevel）。
+     * 全空气系统（VOID）覆盖为空气 picker——密度恒负时 aquifer 按 fluidPicker 填流体，
+     * 不空气化会得到全水世界。
+     */
+    default Aquifer.FluidPicker createFluidPicker(NoiseGeneratorSettings settings) {
+        return null;
+    }
 
     /** 主世界加载时调用（InfFarlands.onOverworldLoad）：按 seed 初始化系统噪声。 */
     void onLevelLoad(long seed);

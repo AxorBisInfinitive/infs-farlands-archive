@@ -3,6 +3,7 @@ package com.inf.farlands.terrain;
 import com.inf.farlands.Config;
 import com.inf.farlands.terrain.noiseBeta1_7_3.Beta173NoiseSystem;
 import com.inf.farlands.terrain.noiseVanilla.VanillaNoiseSystem;
+import com.inf.farlands.terrain.noiseVoid.VoidNoiseSystem;
 
 import net.minecraft.world.level.chunk.ChunkAccess;
 
@@ -29,6 +30,7 @@ public final class NoiseSystemRegistry {
                     s = switch (Config.noiseSystem) {
                         case VANILLA -> new VanillaNoiseSystem();
                         case BETA_1_7_3 -> new Beta173NoiseSystem();
+                        case VOID -> new VoidNoiseSystem();
                     };
                     current = s;
                 }

@@ -2,6 +2,7 @@ package com.inf.farlands.terrainPipeline;
 
 import com.inf.farlands.InfFarlands;
 import com.inf.farlands.mixin.noise.NoiseChunkInvoker;
+import com.inf.farlands.terrain.NoiseSystemRegistry;
 
 import java.lang.reflect.Constructor;
 
@@ -96,11 +97,16 @@ public final class NoiseFiller {
             Beardifier beardifier = Beardifier.forStructuresInChunk(level.structureManager(), chunk.getPos());
 
             int cellCountXZ = 16 / cellW;
+            // fluidPicker 按噪声系统取（VOID 空气 picker；null = 本类默认）
+            Aquifer.FluidPicker picker = NoiseSystemRegistry.get().createFluidPicker(settings);
+            if (picker == null) {
+                picker = this.fluidPicker;
+            }
             NoiseChunk nc = CTOR_NOISE_CHUNK.newInstance(
                     cellCountXZ, randomState,
                     chunk.getPos().getMinBlockX(), chunk.getPos().getMinBlockZ(),
                     customNS, beardifier, settings,
-                    this.fluidPicker, Blender.empty());
+                    picker, Blender.empty());
 
             int minCellY = Mth.floorDiv(customNS.minY(), cellH);
             int cellCountY = Mth.floorDiv(customNS.height(), cellH);
