@@ -247,8 +247,8 @@ public final class SectionLifecycle {
             }
         }
         int totalEntries = byFile.values().stream().mapToInt(List::size).sum();
-        InfFarlands.LOGGER.info("SHUTDOWN-FLUSH holders={} dirty={} notDirtyNonEmpty={} encodeNull={} files={} entries={}",
-                holders, dirtyCount, notDirtyNonEmpty, encodeNull, byFile.size(), totalEntries);
+        InfFarlands.LOGGER.info("SHUTDOWN-FLUSH holders={} dirty={} notDirtyNonEmpty={} encodeNull={} encodeFailTotal={} files={} entries={}",
+                holders, dirtyCount, notDirtyNonEmpty, encodeNull, ENCODE_FAIL_COUNT.get(), byFile.size(), totalEntries);
         // 同步写（主线程 file.write）+ commit + 清 dirty
         for (Map.Entry<Path, List<SectionStorage.PendingWrite>> e : byFile.entrySet()) {
             Path path = e.getKey();
@@ -297,6 +297,9 @@ public final class SectionLifecycle {
         }
     }
 
+    /** 诊断：运行中写盘 encode 失败计数（静默 catch——数据不写盘 → 丢）。 */
+    private static final AtomicInteger ENCODE_FAIL_COUNT = new AtomicInteger();
+
     /** 主线程现取并编码（等待期间的变化被捕捉；编码时刻与主线程写串行 → 无竞态）。 */
     private static byte[] encodeNow(EncodeUnit u) {
         try {
@@ -314,6 +317,13 @@ public final class SectionLifecycle {
             Registry<Biome> biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
             return SectionSerializer.encode(section, bl, sl, stage, biomes, sy);
         } catch (Exception e) {
+            // 诊断：encode 失败静默 → 数据不写盘 → 丢（运行中写盘路径唯一静默点）
+            int n = ENCODE_FAIL_COUNT.incrementAndGet();
+            if (n <= 10) {
+                InfFarlands.LOGGER.info("ENCODE-FAIL chunk={},{} sy={} err={}",
+                        u.chunk().getPos().x, u.chunk().getPos().z, u.sectionY(),
+                        e.toString());
+            }
             return null;
         }
     }
