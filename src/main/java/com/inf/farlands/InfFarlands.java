@@ -109,6 +109,7 @@ public class InfFarlands {
 
     public InfFarlands(IEventBus modBus, ModContainer container) {
         modBus.addListener(this::registerPayloads);
+        modBus.addListener(Config::onLoad); // 配置读取：ModConfigEvent → 静态字段（缺失则全部配置失效）
         container.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
         FarLandsGenState.ATTACHMENTS.register(modBus);
         NeoForge.EVENT_BUS.addListener(this::onServerTick);
