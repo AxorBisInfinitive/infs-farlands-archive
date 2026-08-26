@@ -12,9 +12,11 @@ public class Config {
 
     private static final ModConfigSpec.EnumValue<NoiseSystemType> NOISE_SYSTEM = BUILDER.comment(
             "",
-            " Noise system for terrain density: VANILLA or BETA_1_7_3.",
+            " Noise system for terrain density,",
+            " Value: VANILLA, BETA_1_7_3.",
             "",
-            " 地形密度噪声系统：VANILLA（原版噪声链）或 BETA_1_7_3（beta 1.7.3 边境之地）。",
+            " 地形密度噪声系统，",
+            " 取值：VANILLA, BETA_1_7_3",
             "")
             .defineEnum("noiseSystem", NoiseSystemType.BETA_1_7_3);
 
@@ -36,10 +38,9 @@ public class Config {
 
     private static final ModConfigSpec.BooleanValue DISABLE_FLUID_SPREAD = BUILDER.comment(
             "",
-            " Disable water and lava spreading. Useful when massive water bodies",
-            " in Far Lands cause severe TPS drops.",
+            " Disable water and lava spreading.",
             "",
-            " 禁用水和岩浆蔓延。边境之地大量水体造成严重 TPS 下降时有用。",
+            " 禁用水和岩浆蔓延。",
             "")
             .define("disableFluidSpread", true);
 
@@ -65,19 +66,17 @@ public class Config {
 
     private static final ModConfigSpec.IntValue VERTICAL_RENDER_DISTANCE = BUILDER.comment(
             "",
-            " Vertical render distance, in sections.",
+            " Vertical render distance.",
             "",
-            " 垂直渲染距离，单位 section。",
+            " 垂直渲染距离。",
             "")
             .defineInRange("verticalRenderDistance", 17, 1, 34);
 
     private static final ModConfigSpec.IntValue VERTICAL_SIMULATION_DISTANCE = BUILDER.comment(
             "",
-            " Vertical simulation distance, in sections (single-sided radius).",
-            " Controls the loaded/simulated Y window, entity ticking, random ticks and light.",
+            " Radius of the vertical simulation distance.",
             "",
-            " 垂直模拟距离，单位 section（单侧半径）。",
-            " 控制加载/模拟的 Y 窗口、实体 tick、随机刻与光照。",
+            " 垂直模拟距离的半径。",
             "")
             .defineInRange("verticalSimulationDistance", 17, 1, 64);
 
@@ -105,7 +104,7 @@ public class Config {
             "",
             " Max terrain-pipeline gen tasks consumed per wake (loose cap).",
             "",
-            " 地形管线每次唤醒消费的生成任务上限（宽松防风暴）。",
+            " 地形管线每次唤醒消费的生成任务上限。",
             "")
             .defineInRange("maxGenTasksPerTick", 2000, 1, 65536);
 
