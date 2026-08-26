@@ -3,8 +3,6 @@ package com.inf.farlands.mixin.light;
 import com.inf.farlands.Config;
 import com.inf.farlands.WindowedChunk;
 import com.inf.farlands.light.ISkyLightSourcesAccessor;
-import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
-import it.unimi.dsi.fastutil.ints.IntSet;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.BlockPos;
@@ -127,37 +125,30 @@ public class ChunkSkyLightSourcesMixin implements ISkyLightSourcesAccessor {
             return;
         }
         Map<Integer, LevelChunkSection> all = wc.windowedAllSections();
-        int highest = Integer.MIN_VALUE;
-        int lowestSection = Integer.MAX_VALUE;
+        // 预计算非空 section 升序数组（一次遍历；findLowestSourceYAll 倒序访问）。
+        // 方案 A：section 循环不再按数字区间 [最低非空, 最高非空] 逐 1 空转——塔顶
+        // 塔身 chunk 的区间跨度几千万（highest≈2^30/16，lowest≈0）但实际非空 section
+        // 只有几百个 → 每列空转几千万次（JFR：58 块 chunk 每块 ~37s，9 线程卡 4 分钟）。
+        // 降序访问实际非空 section：循环次数 = section 数，与跨度无关；空 section
+        // 本就走 continue（above 语义由 findLowestSourceYAll 的 prevY 绝对 Y 判定保持）。
+        int[] buf = new int[all.size()];
+        int n = 0;
         for (Integer sy : all.keySet()) {
             LevelChunkSection s = all.get(sy);
             if (s != null && !s.hasOnlyAir()) {
-                if (sy > highest) {
-                    highest = sy;
-                }
-                if (sy < lowestSection) {
-                    lowestSection = sy;
-                }
+                buf[n++] = sy;
             }
         }
-        if (highest == Integer.MIN_VALUE) {
+        if (n == 0) {
             this.fill(this.minY);
             this.farlandsFillFromDone = true;
             return;
         }
-        // 预计算非空 section 集合：findLowestSourceYAll 每列每 section 调 hasOnlyAir
-        // （内部扫 4096 格）——256 列 × 34 section = 8704 次重复扫描 → fillFrom 每 chunk ~1 秒。
-        // 每 section 只算一次 hasOnlyAir，列扫描用集合查（O(1)）。
-        IntSet nonEmpty = new IntOpenHashSet();
-        for (Integer sy : all.keySet()) {
-            LevelChunkSection s = all.get(sy);
-            if (s != null && !s.hasOnlyAir()) {
-                nonEmpty.add(sy);
-            }
-        }
+        int[] nonEmpty = n == buf.length ? buf : java.util.Arrays.copyOf(buf, n);
+        java.util.Arrays.sort(nonEmpty); // 升序；findLowestSourceYAll 倒序遍历
         for (int gx = 0; gx < 16; gx++) {
             for (int gz = 0; gz < 16; gz++) {
-                int lowest = this.findLowestSourceYAll(chunk, all, highest, lowestSection, gx, gz, nonEmpty);
+                int lowest = this.findLowestSourceYAll(chunk, all, nonEmpty, gx, gz);
                 this.set(gx + gz * 16, Math.max(lowest, this.minY));
             }
         }
@@ -174,26 +165,23 @@ public class ChunkSkyLightSourcesMixin implements ISkyLightSourcesAccessor {
     private static final net.minecraft.world.level.block.state.BlockState FARLANDS_AIR =
             net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
 
-    /** 复刻 vanilla findLowestSourceY，但用 allSections（绝对 section Y）找遮挡；掩码位跳只访问方块行。 */
+    /** 复刻 vanilla findLowestSourceY，但用 allSections（绝对 section Y）找遮挡；非空 section 倒序 + 掩码位跳。 */
     @Unique
     @SuppressWarnings("null")
     private int findLowestSourceYAll(ChunkAccess chunk,
-            Map<Integer, LevelChunkSection> all, int highestSection, int lowestSection, int x, int z,
-            IntSet nonEmpty) {
-        this.mutablePos1.set(x, highestSection * 16 + 16, z);
-        this.mutablePos2.set(x, highestSection * 16 + 15, z);
-        // 掩码位跳（方向 X）：numberOfLeadingZeros 直接定位最高 1 位行，跳过中间空气行
+            Map<Integer, LevelChunkSection> all, int[] nonEmpty, int x, int z) {
+        this.mutablePos1.set(x, nonEmpty[nonEmpty.length - 1] * 16 + 16, z);
+        this.mutablePos2.set(x, nonEmpty[nonEmpty.length - 1] * 16 + 15, z);
+        // 方案 A：降序遍历实际非空 section（升序数组倒序）——循环次数 = section 数，
+        // 与数字跨度无关（现状 sy-- 逐 1 空转，塔身 chunk 跨度几千万 → 每块 37s）。
+        // 空 section 不访问（现状也是 continue），above 语义由 prevY 绝对 Y 判定保持
+        // （方向 X）：跳过的空气行/空洞 section 使 prevY 与当前行不相邻 → above=AIR。
+        // 掩码位跳：numberOfLeadingZeros 直接定位最高 1 位行，跳过中间空气行
         // ——塔顶露天世界每 section 只有几行方块，循环从 16 次/列降到方块行数/列。
-        // above = 上一访问行与当前行差 1 Y ? 上一行状态 : AIR——跳过的都是 0 位空气行，
-        // 与逐行扫描 above=AIR 语义一致。prevY 用绝对 Y：跨 section 相邻（上 section
-        // k=0 与下 section k=15 差 1 Y）同样命中；空 section/空列不产生访问行，prevY
-        // 保留，中间隔空气行 → 相邻判否 → above=AIR。
         int prevY = Integer.MIN_VALUE; // 哨兵：首访问行上方无访问行 → above=AIR
         BlockState prevState = null;
-        for (int sy = highestSection; sy >= lowestSection; sy--) {
-            if (!nonEmpty.contains(sy)) {
-                continue; // 全空 section——无访问行
-            }
+        for (int idx = nonEmpty.length - 1; idx >= 0; idx--) {
+            int sy = nonEmpty[idx];
             LevelChunkSection sec = all.get(sy);
             // 列级非空掩码（LevelChunkSectionMixin）：bit k = 该行有方块——免逐格
             // getBlockState（palette 查找）——JFR farlands-gen findLowestSourceYAll 占 80%。
