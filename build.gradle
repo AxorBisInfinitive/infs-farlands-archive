@@ -47,6 +47,9 @@ runs {
         // 诊断：Xmx 8G——16G 会让系统内存耗尽连带杀 VSCode；8G 安全（堆满时
         // 占大头对象与 16G 相同），OOM 自动 dump 定位驻留
         jvmArguments '-Xms4G', '-Xmx8G'
+        // 诊断：启动即录 JFR（不需要 attach——主菜单 attach 触发系统 OOM killer；
+        // allocation=10m 降采样防上次的 JFR 写盘崩溃；dumponexit 正常退出落盘）
+        jvmArguments '-XX:StartFlightRecording=settings=profile,allocation=10m,dumponexit=true,filename=/data/code/Codey/inf_farlands/run/client/jfr_full.jfr,maxsize=1g'
     }
 
     server {
