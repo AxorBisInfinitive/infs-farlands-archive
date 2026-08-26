@@ -16,6 +16,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ChunkTrackingView;
 import net.minecraft.server.level.TicketType;
@@ -24,7 +25,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Unit;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 
 /**
  * 地形管线生成任务队列（静态）。per-section 瞬态任务，全局并发队列，4 worker
@@ -232,6 +235,69 @@ public final class GenQueue {
     /** onServerTick 每 tick 唤醒（submit 一批）。 */
     public static void tick() {
         wakeConsumer();
+    }
+
+    /** 每 tick 扫描入队预算（渐进：视距内未生成 chunk 分批补，不 burst）。 */
+    private static final int SCAN_BUDGET = 32;
+
+    /**
+     * 动态扫描（治本）：每 tick 从每个玩家当前位置螺旋向外扫描视距（含外圈）内
+     * chunk，未生成的入队（按当前距离近先）——生成顺序天然跟随玩家位置：
+     * 覆盖"入队快照 priority 旧"（队列顺序不随玩家移动更新）与"一次性触发错过"
+     * （enqueueChunk 只在加载时、Beardifier 远载/时序错过无补——玩家停空 chunk
+     * 5 分钟不生成、飞出去才触发）两个缺陷。budget 限量防风暴。
+     */
+    public static void scanAndEnqueue(MinecraftServer server) {
+        int budget = SCAN_BUDGET;
+        for (ServerLevel level : server.getAllLevels()) {
+            for (ServerPlayer p : level.players()) {
+                ChunkPos pc = p.chunkPosition();
+                ChunkTrackingView viewObj = p.getChunkTrackingView();
+                int view = viewObj instanceof ChunkTrackingView.Positioned pos ? pos.viewDistance() : 8;
+                for (int d = 0; d <= view + 1 && budget > 0; d++) {
+                    if (d == 0) {
+                        if (scanChunk(level, pc.x, pc.z)) {
+                            budget--;
+                        }
+                        continue;
+                    }
+                    for (int x = -d; x <= d && budget > 0; x++) {
+                        if (scanChunk(level, pc.x + x, pc.z - d) && --budget <= 0) {
+                            break;
+                        }
+                        if (scanChunk(level, pc.x + x, pc.z + d) && --budget <= 0) {
+                            break;
+                        }
+                    }
+                    for (int z = -d + 1; z <= d - 1 && budget > 0; z++) {
+                        if (scanChunk(level, pc.x - d, pc.z + z) && --budget <= 0) {
+                            break;
+                        }
+                        if (scanChunk(level, pc.x + d, pc.z + z) && --budget <= 0) {
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** 扫描单个 chunk：已加载 LevelChunk + 窗口并集内有未 GEN section → enqueueChunk（幂等）。 */
+    private static boolean scanChunk(ServerLevel level, int cx, int cz) {
+        ChunkAccess ca = level.getChunk(cx, cz, ChunkStatus.FULL, false);
+        if (!(ca instanceof LevelChunk lc)) {
+            return false; // 未加载（ticket 驱动中）：下 tick 再扫
+        }
+        long key = lc.getPos().toLong();
+        AtomicBoolean inflight = CHUNK_IN_FLIGHT.get(key);
+        if (inflight != null && inflight.get()) {
+            return false; // 在途：等当前任务完成（completeTask 会再检查）
+        }
+        if (!hasUnprocessed(lc)) {
+            return false; // 窗口并集内全已生成
+        }
+        enqueueChunk(lc); // CAS + ticket + QUEUE（幂等）
+        return true;
     }
 
     // ---- 光照衔接（chunk 级去重） ----

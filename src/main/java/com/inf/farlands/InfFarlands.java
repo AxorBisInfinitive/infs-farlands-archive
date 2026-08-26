@@ -231,6 +231,9 @@ public class InfFarlands {
 
         // 地形管线：每 tick 唤醒生成消费（≤ maxGenTasksPerTick）
         GenQueue.tick();
+        // 动态扫描：每 tick 从玩家当前位置螺旋扫描视距内未生成 chunk 补入队——
+        // 治本"空 chunk 长期不生成"（入队快照 priority 旧 + 一次性触发错过）
+        GenQueue.scanAndEnqueue(server);
     }
 
     /**
