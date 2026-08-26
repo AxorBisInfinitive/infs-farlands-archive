@@ -31,7 +31,7 @@ public class BetaDensityFunction implements DensityFunction.SimpleFunction {
      */
     private final Long2DoubleOpenHashMap pointCache = new Long2DoubleOpenHashMap();
 
-    /** 通道 3/4 的 2D 缓存（y=10.0 切片）：按 (cx,cz) 网格点——每 section 5×5=25（vs 256 次 sample）。 */
+    /** 通道 3/4 的 2D 缓存（fy=0，纯 XZ）：按 (cx,cz) 网格点——每 section 5×5=25（vs 256 次 sample）。 */
     private final Long2DoubleOpenHashMap sample3Cache = new Long2DoubleOpenHashMap();
     private final Long2DoubleOpenHashMap sample4Cache = new Long2DoubleOpenHashMap();
 
@@ -116,14 +116,13 @@ public class BetaDensityFunction implements DensityFunction.SimpleFunction {
         return v;
     }
 
-    /** 通道 3/4 的 2D 采样（y=10.0 固定——beta func_4109_a 的 y 起点，配合 sample fy=1.0，
-     * 各 octave 切片 = 10·2⁻ᵒ）：按 (cx,cz) 缓存——同 XZ 网格点共享。 */
+    /** 通道 3/4 的 2D 采样（fy=0，纯 XZ）：按 (cx,cz) 缓存——同 XZ 网格点共享。 */
     private double sample2D(BetaTerrainNoise noise, int channel, int cx, int cz) {
         long key = ((long) cx << 32) | (cz & 0xFFFFFFFFL);
         Long2DoubleOpenHashMap cache = channel == 3 ? sample3Cache : sample4Cache;
         double v = cache.get(key);
         if (Double.isNaN(v)) {
-            v = noise.sample(channel, cx, 10.0, cz);
+            v = noise.sample(channel, cx, 0.0, cz);
             cache.put(key, v);
         }
         return v;
