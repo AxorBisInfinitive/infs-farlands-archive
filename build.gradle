@@ -44,9 +44,9 @@ runs {
         jvmArguments '-XX:+HeapDumpOnOutOfMemoryError', '-XX:HeapDumpPath=/data/code/Codey/inf_farlands/run/client/heapdump.hprof'
         // 诊断：GC 日志（量化 GC 频率/停顿时长/堆增长曲线——定位 16G 被什么吃满）
         jvmArguments '-Xlog:gc*:file=/data/code/Codey/inf_farlands/run/client/gc.log:time,uptime,level,tags:filecount=3,filesize=50m'
-        // 诊断：堆容量验证（Xms 4G 启动预留——-Xms16G 启动即吃满 16G 会把
-        // 系统内存顶爆 OOM killer；Xmx 16G 上限按需增长）
-        jvmArguments '-Xms4G', '-Xmx16G'
+        // 诊断：Xmx 8G——16G 会让系统内存耗尽连带杀 VSCode；8G 安全（堆满时
+        // 占大头对象与 16G 相同），OOM 自动 dump 定位驻留
+        jvmArguments '-Xms4G', '-Xmx8G'
     }
 
     server {
