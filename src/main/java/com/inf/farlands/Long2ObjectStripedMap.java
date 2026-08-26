@@ -108,4 +108,15 @@ public final class Long2ObjectStripedMap<V> {
         }
         return n;
     }
+
+    public boolean isEmpty() {
+        for (int i = 0; i < SEG_COUNT; i++) {
+            synchronized (locks[i]) {
+                if (!segments[i].isEmpty()) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
 }

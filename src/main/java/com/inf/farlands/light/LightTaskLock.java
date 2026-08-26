@@ -20,20 +20,28 @@ import net.minecraft.world.level.ChunkPos;
 public final class LightTaskLock {
 
     public static final int RADIUS = 2;
+    private static final int KEY_COUNT = (RADIUS * 2 + 1) * (RADIUS * 2 + 1); // 25
 
     /** 无装箱分段 map（key = ChunkPos.asLong——相邻 chunk 位布局低位聚集，CHM 会树化）。 */
     private final Long2ObjectStripedMap<AtomicBoolean> locks = new Long2ObjectStripedMap<>(1 << 8);
 
+    /**
+     * key 缓冲复用（实例字段）：tryLock 只在 drainLight 单例（consumerActive CAS）调用——
+     * 同一时刻至多一个 tryLock，缓冲无并发。消除每次 tryLock 的 new long[25] 分配
+     * （JFR 55G——传播任务调度热路径）。
+     */
+    private final long[] keyBuf = new long[KEY_COUNT];
+
     /** 尝试获取中心 chunk 半径 {@link #RADIUS} 内全部锁。 */
     public boolean tryLock(int chunkX, int chunkZ) {
-        long[] keys = new long[(RADIUS * 2 + 1) * (RADIUS * 2 + 1)];
+        long[] keys = this.keyBuf;
         int n = 0;
         for (int dz = -RADIUS; dz <= RADIUS; dz++) {
             for (int dx = -RADIUS; dx <= RADIUS; dx++) {
                 keys[n++] = ChunkPos.asLong(chunkX + dx, chunkZ + dz);
             }
         }
-        Arrays.sort(keys);
+        Arrays.sort(keys, 0, n);
         int acquired = 0;
         for (int i = 0; i < n; i++) {
             AtomicBoolean lock = locks.computeIfAbsent(keys[i], k -> new AtomicBoolean());

@@ -57,8 +57,9 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
     private final ConcurrentHashMap<Long, Integer> topSections;
 
     // ---- propagation queues ----
-    private final LongArrayFIFOQueue increaseQueue = new LongArrayFIFOQueue();
-    private final LongArrayFIFOQueue decreaseQueue = new LongArrayFIFOQueue();
+    // 初始 16384：播种/传播每批 enqueue 巨量（默认 4 扩容频繁，JFR LongArrayFIFOQueue.resize 8.8G）
+    private final LongArrayFIFOQueue increaseQueue = new LongArrayFIFOQueue(16384);
+    private final LongArrayFIFOQueue decreaseQueue = new LongArrayFIFOQueue(16384);
     final LongOpenHashSet blockNodesToCheck = new LongOpenHashSet(512, 0.5F);
     private final Object queueLock = new Object();
 

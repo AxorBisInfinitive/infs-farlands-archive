@@ -41,7 +41,7 @@ public class HashUtil {
 
     // 双 Map（Long2ObjectStripedMap：无装箱分段 map——消 CHM Long key 装箱 0.67G/s）
 
-    private static final int INITIAL_BLOCK_CAP = 1 << 22; // 4M 初始（峰值 ~29M 会锁内扩容）
+    private static final int INITIAL_BLOCK_CAP = 1 << 23; // 8M 初始（峰值 ~29M 锁内扩容——4M 时每段多 1 次 rehash，JFR 31.5G）
 
     private static volatile Long2ObjectStripedMap<IntBlockPos> blockLookup = new Long2ObjectStripedMap<>(INITIAL_BLOCK_CAP);
     private static volatile Long2ObjectStripedMap<IntBlockPos> oldBlockLookup;
