@@ -6,9 +6,18 @@ public final class BetaTerrainFormula {
     private static final double CELL_V = 8.0;
     private static final double MID_Y = 68.0;
     private static final double MID_Y_CELL = MID_Y / CELL_V;
-    // = 1/256。Beta 用 noise/512（=1/512）适配其 128 格世界；现代 MC 有 384 格，
-    // 比例相应加倍。
-    private static final double heightScale = 256.0 / 65536.0;
+    /** beta func_4061_a 的 Y cell 网格数（var6 = 17，覆盖 128 格世界）。 */
+    private static final double Y_CELLS = 17.0;
+
+    // C9：恢复 beta 原样 1/512（此前 1/256 使 height 幅度 2 倍——地表范围从 ±128 扩到
+    // ±256 block，山可顶到 384 格世界顶。实测确认影响巨大）。
+    private static final double heightScale = 1.0 / 512.0;
+
+    // C11：顶部渐变（beta 语义：世界顶部 3 cell 线性渐变到 -10 强制空气）。
+    // beta 固定世界 128 高（var33 > 13 → y 96-128）；这里顶部相对 TOP_Y（现代可玩
+    // 高度顶，默认 320）——待实测调参。cy > TOP_CELL 不应用（320 以上保留边境之地）。
+    private static final double TOP_Y = 320.0;
+    private static final double TOP_RANGE_CELLS = 3.0;
 
     private BetaTerrainFormula() {
     }
@@ -29,62 +38,80 @@ public final class BetaTerrainFormula {
 
         double lower = noise.sample(0, (double) cellX, (double) cellY, (double) cellZ);
         double upper = noise.sample(1, (double) cellX, (double) cellY, (double) cellZ);
+        // C10：blend 对齐 beta 的 clamp（var42<0 → 选 e；>1 → 选 f）——clamp 后 lerp 等价
         double blend = noise.sample(2, cx, cy, cz) / 20.0 + 0.5;
+        blend = blend < 0.0 ? 0.0 : (blend > 1.0 ? 1.0 : blend);
 
         double height = lerp(lower, upper, blend) * heightScale;
 
-        // Beta 的 WorldChunkManager 温湿度在 [0, 1]。现代 MC 群系温度可能为负
-        // （冻原）或 >1（沙漠），会使 var25 与 tFactor 为负，翻转 bias 方向，
-        // 把地形送到天上。
+        // 湿润调制（beta var25）：1-(1-hum·temp)⁴。hum·temp 用 biome climate 值
+        // （clamp [0,1] 防御——modern 温度可负）。
         double climateProduct = Math.max(0.0, Math.min(1.0, humidity * temperature));
-        double tFactor = 1.0 - climateProduct;
-        tFactor = tFactor * tFactor;
-        tFactor = tFactor * tFactor;
-        tFactor = 1.0 - tFactor;
-        double noiseFactor = sample3 / 512.0 + 0.5;
-        noiseFactor = clamp(noiseFactor, 0.0, 1.0);
-        tFactor = tFactor * noiseFactor + 0.5;
+        double var25 = 1.0 - climateProduct;
+        var25 = var25 * var25;
+        var25 = var25 * var25;
+        var25 = 1.0 - var25;
 
-        // Beta 用噪声湿度（field_4181_h / 8000.0）调海平面，非群系湿度。
-        // 调整前范围约 [-8, 8] → 调整后 ±12 格。
-        double noiseHumidity = sample4 / 8000.0;
-        double hSea = adjustHumiditySeaLevel(noiseHumidity);
-        // Beta：湿度噪声 < 0（干燥）时 var27 = 0.0；... var27 += 0.5
-        if (noiseHumidity < 0.0)
-            tFactor = 0.5;
-        double yMidCell = MID_Y_CELL + hSea * 4.0;
+        // C3：陡峭度分母 var27（beta 顺序：先乘 var25 再 clamp 上界，+0.5 在湿度分支后
+        // → 最终 [0.5, 1.5]。原实现先 clamp g 再乘 → 上界 1.0 → 湿润山地比 beta 陡）。
+        double var27 = (sample3 / 512.0 + 0.5) * var25;
+        if (var27 > 1.0) {
+            var27 = 1.0;
+        }
+
+        // C4/C5/C6：湿度→海平面偏移（beta var29 完整变换，逐行对应 func_4061_a L241-262，
+        // 含 ×3-2；干燥分支返回负值（中心下移=变矮）、判定范围 = 变换后 <0（v<2/3））。
+        double v = sample4 / 8000.0;
+        if (v < 0.0) {
+            v = -v * 0.3;
+        }
+        v = v * 3.0 - 2.0;
+        double hSea;
+        if (v < 0.0) {
+            v /= 2.0;
+            if (v < -1.0) {
+                v = -1.0;
+            }
+            v /= 1.4;
+            v /= 2.0;
+            hSea = v;      // 负值：中心下移（beta 原样；原实现此处返回正值 = 方向反）
+            var27 = 0.0;   // 干燥分支：var27 置 0 → +0.5 后 = 0.5（最陡）
+        } else {
+            if (v > 1.0) {
+                v = 1.0;
+            }
+            hSea = v / 8.0;
+        }
+        if (var27 < 0.0) {
+            var27 = 0.0;
+        }
+        var27 += 0.5;
+
+        // beta L269-270：var29 *= var6/16（17/16），var31 = var6/2 + var29*4
+        double yMidCell = Y_CELLS / 2.0 + hSea * (Y_CELLS / 16.0) * 4.0;
 
         double bias = (cy - yMidCell) * 12.0;
-        bias /= tFactor;
-        if (cy < yMidCell)
+        bias /= var27;
+        if (cy < yMidCell) {
             bias *= 4.0;
+        }
 
         double density = height - bias;
+
+        // C11：顶部渐变（beta L292-295：var33 > var6-4 → t=(var33-(var6-4))/3 →
+        // density*(1-t) + (-10)*t）。beta 语义：顶部以上无条件渐变为空气（t 无上限，
+        // cy 越大 density 越负——320 以上全部空气，与 beta 世界顶以上一致）。
+        double topCell = TOP_Y / CELL_V;
+        double topStart = topCell - TOP_RANGE_CELLS;
+        if (cy > topStart) {
+            double t = (cy - topStart) / TOP_RANGE_CELLS;
+            density = density * (1.0 - t) + (-10.0) * t;
+        }
 
         return density;
     }
 
-    private static double adjustHumiditySeaLevel(double h) {
-        if (h < 0.0) {
-            h = -h * 0.3;
-            h /= 2.0;
-            if (h < -1.0)
-                h = -1.0;
-            h /= 1.4;
-            h /= 2.0;
-        } else {
-            if (h > 1.0)
-                h = 1.0;
-            h /= 8.0;
-        }
-        return h;
-    }
-
     private static double lerp(double a, double b, double t) {
         return a + t * (b - a);
-    }
-
-    private static double clamp(double v, double lo, double hi) {
-        return v < lo ? lo : (v > hi ? hi : v);
     }
 }
