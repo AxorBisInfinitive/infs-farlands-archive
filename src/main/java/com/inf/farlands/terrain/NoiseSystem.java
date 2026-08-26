@@ -3,6 +3,7 @@ package com.inf.farlands.terrain;
 import javax.annotation.Nullable;
 
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.Aquifer;
 import net.minecraft.world.level.levelgen.DensityFunction;
@@ -42,6 +43,16 @@ public interface NoiseSystem {
     @Nullable
     default Aquifer createAquifer(NoiseChunk chunk, ChunkPos pos, NoiseRouter router,
             PositionalRandomFactory random, int minY, int height, Aquifer.FluidPicker picker) {
+        return null;
+    }
+
+    /**
+     * 块级填充器（分形等逐格几何用）；null = 走密度链。
+     * 密度链是 cell 角点采样 + 三线性插值（cell 4×4×8），格点级分形会被磨成斜坡——
+     * 分形系统必须逐格判定。返回 AIR = 空、方块 = 实。
+     */
+    @Nullable
+    default BlockState fillBlock(int x, int y, int z) {
         return null;
     }
 

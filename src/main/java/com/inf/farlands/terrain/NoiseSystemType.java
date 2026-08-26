@@ -7,5 +7,9 @@ public enum NoiseSystemType {
     /** beta 1.7.3 五通道八度噪声（LegacyPerlinNoise，边境之地地形）。 */
     BETA_1_7_3,
     /** 纯空气：什么都不生成（VOID 虚空世界）。 */
-    VOID
+    VOID,
+    /** 谢尔宾斯基海绵：全局三进制分形，黑曜石实心（任意坐标判定）。 */
+    MENGER_SPONGE,
+    /** 谢尔宾斯基棱锥：巨型黑曜石镂空棱锥分形（底 y=-2^30 → 顶 y=2^30-1，居中）。 */
+    SIERPINSKI_PYRAMID
 }

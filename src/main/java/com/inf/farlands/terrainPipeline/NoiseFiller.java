@@ -194,9 +194,13 @@ public final class NoiseFiller {
                         int blockZ = baseZ + cz * cw + kz;
                         int rz = blockZ & 15;
                         inv.farlands$updateForZ(blockZ, (double) kz / (double) cw);
-                        BlockState bs = inv.farlands$getInterpolatedState();
+                        // 块级填充优先（分形等逐格几何）；null = 走密度链
+                        BlockState bs = NoiseSystemRegistry.get().fillBlock(blockX, blockY, blockZ);
                         if (bs == null) {
-                            bs = settings.defaultBlock();
+                            bs = inv.farlands$getInterpolatedState();
+                            if (bs == null) {
+                                bs = settings.defaultBlock();
+                            }
                         }
                         if (bs != Blocks.AIR.defaultBlockState() && !net.minecraft.SharedConstants.debugVoidTerrain(cpos)) {
                             section.setBlockState(rx, ry, rz, bs, false);
