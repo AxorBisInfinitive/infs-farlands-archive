@@ -201,6 +201,7 @@ public final class SectionLifecycle {
         int holders = 0;
         int dirtyCount = 0;
         int encodeNull = 0;
+        int notDirtyNonEmpty = 0;
         for (ServerLevel level : server.getAllLevels()) {
             for (ChunkHolder holder : getChunks(level)) {
                 holders++;
@@ -211,6 +212,15 @@ public final class SectionLifecycle {
                 WindowedChunk wc = (WindowedChunk) lc;
                 for (Integer sy : wc.windowedAllSections().keySet()) {
                     if (!wc.isSectionDirty(sy)) {
+                        // 诊断：未标脏但非空 = 数据在内存但不会写盘（H-A/H-B 判别）
+                        LevelChunkSection s = wc.windowedAllSections().get(sy);
+                        if (s != null && !s.hasOnlyAir()) {
+                            if (notDirtyNonEmpty < 5) {
+                                InfFarlands.LOGGER.info("SHUTDOWN-NONDIRTY chunk={},{} sy={}",
+                                        lc.getPos().x, lc.getPos().z, sy);
+                            }
+                            notDirtyNonEmpty++;
+                        }
                         continue;
                     }
                     dirtyCount++;
@@ -237,8 +247,8 @@ public final class SectionLifecycle {
             }
         }
         int totalEntries = byFile.values().stream().mapToInt(List::size).sum();
-        InfFarlands.LOGGER.info("SHUTDOWN-FLUSH holders={} dirty={} encodeNull={} files={} entries={}",
-                holders, dirtyCount, encodeNull, byFile.size(), totalEntries);
+        InfFarlands.LOGGER.info("SHUTDOWN-FLUSH holders={} dirty={} notDirtyNonEmpty={} encodeNull={} files={} entries={}",
+                holders, dirtyCount, notDirtyNonEmpty, encodeNull, byFile.size(), totalEntries);
         // 同步写（主线程 file.write）+ commit + 清 dirty
         for (Map.Entry<Path, List<SectionStorage.PendingWrite>> e : byFile.entrySet()) {
             Path path = e.getKey();

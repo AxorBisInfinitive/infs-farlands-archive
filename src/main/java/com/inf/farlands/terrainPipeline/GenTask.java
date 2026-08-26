@@ -74,6 +74,22 @@ public final class GenTask {
                     // fsa 脏标记：fill 写 section 内容（genPool 线程，CHM 安全）
                     ((com.inf.farlands.WindowedChunk) chunk).markSectionDirty(sy);
                 }
+                // 诊断：fill+标脏后立即检查"非空未标脏"（标脏覆盖是否完整——H-A）
+                int missed = 0;
+                for (var e : ((com.inf.farlands.WindowedChunk) chunk).windowedAllSections().entrySet()) {
+                    if (e.getValue() != null && !e.getValue().hasOnlyAir()
+                            && !((com.inf.farlands.WindowedChunk) chunk).isSectionDirty(e.getKey())) {
+                        if (missed < 3) {
+                            InfFarlands.LOGGER.info("GENFILL-MISSED chunk={},{} sy={}",
+                                    chunk.getPos().x, chunk.getPos().z, e.getKey());
+                        }
+                        missed++;
+                    }
+                }
+                if (missed > 0) {
+                    InfFarlands.LOGGER.info("GENFILL-MISSED chunk={},{} missed={}",
+                            chunk.getPos().x, chunk.getPos().z, missed);
+                }
             }
             GenQueue.notifyGenerated(chunk); // 光照触发（chunk 级去重，见 GenQueue）——LIGHT_IN_FLIGHT 置位
             for (int[] seg : segments) {
