@@ -17,8 +17,10 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.server.level.ThreadedLevelLightEngine;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Unit;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -77,6 +79,29 @@ public final class GenQueue {
 
     // ---- 触发入队（主线程） ----
 
+    /** fill 任务期间保持 chunk 加载的 ticket（radius 0 → ticketLevel 33 = FULL，只保加载不卸载）。
+     * 与 light 的 CHUNK_WORK_TICKET 同型不同类——避免同 chunk 双 ticket 引用计数混淆。
+     * 根因：fill 在途无 ticket 时 chunk 可被卸载 → fill 完成后的 light 播种错对象/空播种 →
+     * 补触发写盘无光照 + stage=LIGHTED → 重进光照永久缺失（竞态追踪，方向 2）。 */
+    private static final TicketType<Unit> GEN_WORK_TICKET =
+            TicketType.create("inf_farlands_gen", (a, b) -> 0, 0);
+
+    /** 主线程：fill 在途保加载（enqueue/enqueueChunk CAS 成功后调用，chunk 必在 holder）。
+     * ticket 操作非线程安全（DistanceManager.tickets 主线程独占）——调用点保证主线程。 */
+    private static void addGenTicket(LevelChunk chunk) {
+        ServerLevel sl = (ServerLevel) chunk.getLevel();
+        sl.getChunkSource().addRegionTicket(GEN_WORK_TICKET, chunk.getPos(), 0, Unit.INSTANCE);
+    }
+
+    /** genPool 线程：移除 fill ticket（经 SectionIO.runOnMainThread 回主线程 executor——
+     * 异步延迟 = ticket 多存活一会儿，保守方向无害）。 */
+    private static void removeGenTicket(LevelChunk chunk) {
+        ServerLevel sl = (ServerLevel) chunk.getLevel();
+        com.inf.farlands.serialize.SectionIO.runOnMainThread(
+                () -> sl.getChunkSource().removeRegionTicket(GEN_WORK_TICKET, chunk.getPos(), 0, Unit.INSTANCE),
+                sl);
+    }
+
     /** Y 触发：单 section 请求（主线程）。幂等：已生成不入队；入队粒度 = chunk 级任务。 */
     public static void enqueue(LevelChunk chunk, int sectionY) {
         if (FarLandsGenState.isOrAfter(chunk, sectionY, FarLandsGenState.GEN)) {
@@ -88,6 +113,7 @@ public final class GenQueue {
         }
         long key = chunk.getPos().toLong();
         if (CHUNK_IN_FLIGHT.computeIfAbsent(key, k -> new AtomicBoolean()).compareAndSet(false, true)) {
+            addGenTicket(chunk); // fill 在途保加载（防卸载 → light 播种错对象竞态）
             synchronized (QUEUE) {
                 QUEUE.add(new GenTask(chunk));
             }
@@ -106,6 +132,7 @@ public final class GenQueue {
         }
         long key = chunk.getPos().toLong();
         if (CHUNK_IN_FLIGHT.computeIfAbsent(key, k -> new AtomicBoolean()).compareAndSet(false, true)) {
+            addGenTicket(chunk); // fill 在途保加载（防卸载 → light 播种错对象竞态）
             synchronized (QUEUE) {
                 QUEUE.add(new GenTask(chunk));
             }
@@ -128,7 +155,8 @@ public final class GenQueue {
         return false;
     }
 
-    /** execute 完成回调：清在途 + 再检查窗口并集内未 GEN（覆盖 execute 期间新入队 section）。 */
+    /** execute 完成回调：清在途 + 再检查窗口并集内未 GEN（覆盖 execute 期间新入队 section）。
+     * 连续任务 → ticket 保持（下一批 fill 仍在途）；无未处理 → 释放 fill ticket（genPool 线程）。 */
     static void completeTask(LevelChunk chunk) {
         long key = chunk.getPos().toLong();
         AtomicBoolean inFlight = CHUNK_IN_FLIGHT.get(key);
@@ -142,6 +170,10 @@ public final class GenQueue {
                 }
                 wakeConsumer();
             }
+            // 连续任务：ticket 保持（不 remove——下一批 fill 仍在途；重新入队不走 enqueue，
+            // 依赖 ticket 未移除；主线程并发 enqueue 时 CAS 竞争无论胜负 ticket 保持或已移除）
+        } else {
+            removeGenTicket(chunk); // fill 工作结束 → 释放保加载（该 chunk 可正常卸载）
         }
     }
 

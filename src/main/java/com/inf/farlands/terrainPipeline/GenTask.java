@@ -18,8 +18,9 @@ import net.minecraft.world.level.chunk.LevelChunk;
  * 并集内该 chunk 未生成的 section，按连续段分组，每段一个 NoiseChunk 填充（批量
  * fill——固定成本从 per-section ×34 降到 per-段 1 次）。
  *
- * 瞬态：触发即建、执行即毁。持 LevelChunk 强引用（防 GC；chunk 卸载后执行写入
- * 已卸载数据区，无害）。
+ * 瞬态：触发即建、执行即毁。持 LevelChunk 强引用（防 GC）。fill 在途由
+ * GenQueue.GEN_WORK_TICKET 保加载（ticketLevel 33 = FULL）——chunk 不卸载，
+ * light 播种对象始终正确（竞态根治，见 GenQueue 注释）。
  *
  * 并发：同 chunk 至多一个任务在途（GenQueue.CHUNK_IN_FLIGHT CAS 去重）——因此
  * fill 无并发写 heightmap，无需 synchronized(chunk)；不同 chunk 并行（4 worker）。
@@ -60,32 +61,36 @@ public final class GenTask {
     }
 
     public void execute() {
-        Level level = chunk.getLevel();
-        if (!(level instanceof ServerLevel serverLevel)) {
+        try {
+            Level level = chunk.getLevel();
+            if (!(level instanceof ServerLevel serverLevel)) {
+                return;
+            }
+            List<int[]> segments = collectSegments();
+            if (!segments.isEmpty()) {
+                for (int[] seg : segments) {
+                    GenQueue.filler(serverLevel).fill(serverLevel, chunk, seg[0], seg[1]);
+                    for (int sy = seg[0]; sy <= seg[1]; sy++) {
+                        FarLandsGenState.setStage(chunk, sy, FarLandsGenState.GEN);
+                        // fsa 脏标记：fill 写 section 内容（genPool 线程，CHM 安全）
+                        ((com.inf.farlands.WindowedChunk) chunk).markSectionDirty(sy);
+                    }
+                }
+                GenQueue.notifyGenerated(chunk); // 光照触发（chunk 级去重，见 GenQueue）——LIGHT_IN_FLIGHT 置位
+                for (int[] seg : segments) {
+                    for (int sy = seg[0]; sy <= seg[1]; sy++) {
+                        // fill 直接写 section 无 vanilla 广播 → 补入发送队列（下 tick flush 发 §5 包）。
+                        // 移到 notifyGenerated 后：flush 检查 LIGHT_IN_FLIGHT 必 true → 留队列等光照
+                        // 完成 → §5 带正确光照（方块+光照同到，防客户端 0 层黑）。
+                        InfFarlands.enqueueSectionSend(chunk, sy);
+                    }
+                }
+            }
+        } finally {
+            // fill 异常也清理（try-finally）：清在途 + 释放 fill ticket——既有 CHUNK_IN_FLIGHT
+            // 泄漏修复（异常路径此前 completeTask 不执行 → 标志残留 → 加 ticket 后放大为 chunk 永不卸载）
             GenQueue.completeTask(chunk);
-            return;
         }
-        List<int[]> segments = collectSegments();
-        if (!segments.isEmpty()) {
-            for (int[] seg : segments) {
-                GenQueue.filler(serverLevel).fill(serverLevel, chunk, seg[0], seg[1]);
-                for (int sy = seg[0]; sy <= seg[1]; sy++) {
-                    FarLandsGenState.setStage(chunk, sy, FarLandsGenState.GEN);
-                    // fsa 脏标记：fill 写 section 内容（genPool 线程，CHM 安全）
-                    ((com.inf.farlands.WindowedChunk) chunk).markSectionDirty(sy);
-                }
-            }
-            GenQueue.notifyGenerated(chunk); // 光照触发（chunk 级去重，见 GenQueue）——LIGHT_IN_FLIGHT 置位
-            for (int[] seg : segments) {
-                for (int sy = seg[0]; sy <= seg[1]; sy++) {
-                    // fill 直接写 section 无 vanilla 广播 → 补入发送队列（下 tick flush 发 §5 包）。
-                    // 移到 notifyGenerated 后：flush 检查 LIGHT_IN_FLIGHT 必 true → 留队列等光照
-                    // 完成 → §5 带正确光照（方块+光照同到，防客户端 0 层黑）。
-                    InfFarlands.enqueueSectionSend(chunk, sy);
-                }
-            }
-        }
-        GenQueue.completeTask(chunk);
     }
 
     /** 收集该 chunk 在窗口并集内、未 GEN、可玩范围（clamp 段顶防 cellStartBlockY 溢出）的连续段。 */
