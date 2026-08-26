@@ -26,7 +26,17 @@ public class HashUtil {
         ha ^= ha >>> 33;
         ha *= 0xC4CEB9FE1A85EC53L;
         ha ^= ha >>> 33;
-        return xb ^ ha;
+        long h = xb ^ ha;
+        // 外层 finalizer（fmix 双射包层）：保持 P(y,z)^fmix(x) 无仿射恒等碰撞
+        // 证明（碰撞方程不变），完整 key 高位充分混合 → CHM 桶分布均匀——
+        // 消除塔顶坐标的桶树化（JFR 193G comparableClassFor 反射；实测树化桶
+        // section 800→0、block 24576→38）。
+        h ^= h >>> 33;
+        h *= 0xFF51AFD7ED558CCDL;
+        h ^= h >>> 33;
+        h *= 0xC4CEB9FE1A85EC53L;
+        h ^= h >>> 33;
+        return h;
     }
 
     // 双 Map
