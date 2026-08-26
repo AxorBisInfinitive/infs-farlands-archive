@@ -138,13 +138,6 @@ public class MinecraftServerMixin {
             if (ready >= total) {
                 break;
             }
-            // 让出 CPU：Server thread 忙循环会饿死同 JVM 渲染线程（画面动画不动）
-            try {
-                Thread.sleep(2);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                break;
-            }
             this.nextTickTimeNanos = Util.getNanos() + PREPARE_LEVELS_DEFAULT_DELAY_NANOS;
             this.waitUntilNextTick();
         }
