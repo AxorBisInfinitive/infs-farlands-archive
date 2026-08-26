@@ -10,9 +10,10 @@ import net.minecraft.world.level.levelgen.NoiseRouter;
 
 /** 谢尔宾斯基骨架塔（Sierpinski Pyramid）噪声系统：镂空黑曜石塔。
  * 顶点 (0, 2^30-1, 0)，底 y=-2^30 半径覆盖全 XZ。归一化到标准棱锥
- * （底 [0,1]²，顶点 (0.5,0.5,1)）后递归：4 个子棱锥（四角，缩放 ½，w≤0.5）
- * 在哪个 → 变换缩放回标准 → 递归；不在任何子棱锥（中间八面体空隙）或
- * 帽子（w>0.5）→ 空；64 层仍实 → 实（极限点 = 1 格厚壳）。 */
+ * （底 [0,1]²，顶点 (0.5,0.5,1)）后递归：w>0.5（帽子）→ 归一化 w=2w-1
+ * 继续递归（塔尖也有骨架）；w≤0.5 → 4 个子棱锥（四角，缩放 ½）在哪个 →
+ * 变换缩放回标准 → 递归；不在任何子棱锥（中间八面体空隙）→ 空。
+ * 64 层仍实 → 实（极限点 = 1 格厚壳）。 */
 public final class SierpinskiPyramidNoiseSystem implements NoiseSystem {
 
     private static final int Y_MIN = -(1 << 30);
@@ -28,7 +29,7 @@ public final class SierpinskiPyramidNoiseSystem implements NoiseSystem {
         double w = (double) (y - Y_MIN) / (double) SPAN;
         double r = W * (1.0 - w);
         if (r <= 0.0) {
-            return Blocks.AIR.defaultBlockState(); // 顶点（帽子）空
+            return Blocks.OBSIDIAN.defaultBlockState(); // 顶点（帽子递归的极限）
         }
         if (Math.abs((double) x) > r || Math.abs((double) z) > r) {
             return Blocks.AIR.defaultBlockState(); // 锥体外
@@ -38,11 +39,13 @@ public final class SierpinskiPyramidNoiseSystem implements NoiseSystem {
         return sierpinski(u, v, w) ? Blocks.OBSIDIAN.defaultBlockState() : Blocks.AIR.defaultBlockState();
     }
 
-    /** 4 子棱锥递归：w>0.5（帽子）→ 空；在四角子棱锥内 → 变换缩放 2 → 递归；空隙 → 空。 */
+    /** 递归：帽子（w>0.5）归一化继续；4 角子棱锥命中 → 变换缩放 2 → 递归；空隙 → 空。 */
     private static boolean sierpinski(double u, double v, double w) {
         for (int i = 0; i < 64; i++) {
             if (w > 0.5) {
-                return false; // 帽子：4 子棱锥都在 w ≤ 0.5，上半空
+                // 帽子：缩放 1/2 的完整棱锥（底 = 当前截面，顶 = 大棱锥顶点）——归一化继续递归
+                w = 2.0 * w - 1.0;
+                continue;
             }
             boolean found = false;
             for (int j = 0; j < 2 && !found; j++) {
