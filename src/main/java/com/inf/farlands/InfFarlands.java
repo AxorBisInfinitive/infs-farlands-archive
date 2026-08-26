@@ -132,6 +132,9 @@ public class InfFarlands {
             MinecraftServer server = event.getServer();
             com.inf.farlands.serialize.SectionIO.awaitIODrain();
             com.inf.farlands.serialize.SectionIO.drainMainThreadTasks(server);
+            // A+B：关服前等生成/光照在途收敛（有界 5s；超时由 shutdownSyncFlush 的
+            // isChunkBusy 跳过兜底——在途 section 重进重生成）
+            GenQueue.awaitIdle(5000);
             com.inf.farlands.serialize.SectionLifecycle.shutdownSyncFlush(server);
         } catch (Exception e) {
             LOGGER.error("farlands: fsa shutdown flush failed", e);

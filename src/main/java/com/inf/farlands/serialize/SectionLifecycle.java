@@ -117,8 +117,25 @@ public final class SectionLifecycle {
         }
     }
 
-    /** 卸载时写该 chunk 全部脏 section（ChunkMap.scheduleUnload 调用，unloadQueue 线程）。 */
+    /** 卸载时写该 chunk 全部脏 section（ChunkMap.scheduleUnload 调用，unloadQueue 线程）。
+     * 生成/光照在途（isChunkBusy）→ 跳过：半成品/光照未就绪不落盘，数据由光照完成补触发
+     * persistChunkDirty 兜底写盘（已知限制：卸载+light 在途竞态——光照层可能已被 removeChunk
+     * 清空后补写无光照，既有问题，未修）。 */
     public static void flushChunk(LevelChunk lc) {
+        if (GenQueue.isChunkBusy(lc)) {
+            return;
+        }
+        enqueueDirty(lc);
+    }
+
+    /** 光照完成补触发（GenQueue.triggerLight whenComplete，lightPool 线程）：该 chunk 脏 section
+     * 入队 PERSIST——fill+光照已完成，数据完整。调用点保证不 busy（无条件入队，幂等）。 */
+    public static void persistChunkDirty(LevelChunk lc) {
+        enqueueDirty(lc);
+    }
+
+    /** 该 chunk 全部脏 section 入队 PERSIST（只存引用，主线程 tick 现取现编码）。 */
+    private static void enqueueDirty(LevelChunk lc) {
         WindowedChunk wc = (WindowedChunk) lc;
         for (Integer sy : wc.windowedAllSections().keySet()) {
             if (wc.isSectionDirty(sy)) {
@@ -134,6 +151,9 @@ public final class SectionLifecycle {
                 ChunkAccess ca = holder.getLatestChunk();
                 if (!(ca instanceof LevelChunk lc)) {
                     continue;
+                }
+                if (GenQueue.isChunkBusy(lc)) {
+                    continue; // 生成/光照在途：跳过（由光照完成补触发 persistChunkDirty 写盘）
                 }
                 WindowedChunk wc = (WindowedChunk) lc;
                 for (Integer sy : wc.windowedAllSections().keySet()) {
@@ -202,6 +222,9 @@ public final class SectionLifecycle {
                 ChunkAccess ca = holder.getLatestChunk();
                 if (!(ca instanceof LevelChunk lc)) {
                     continue;
+                }
+                if (GenQueue.isChunkBusy(lc)) {
+                    continue; // 关服等待超时后仍有在途：跳过（重进重生成，兜底）
                 }
                 WindowedChunk wc = (WindowedChunk) lc;
                 for (Integer sy : wc.windowedAllSections().keySet()) {

@@ -206,6 +206,10 @@ public final class GenQueue {
             lightEngine.lightChunk(chunk, false).whenComplete((c, t) -> {
                 if (t == null) {
                     FarLandsGenState.promoteAllGenToLighted(chunk);
+                    // A+B：光照完成 → 该 chunk 脏 section 入队 PERSIST（lightPool 线程 add，
+                    // pendingEncode 线程安全）——fill+光照已完成，数据完整，不再落盘半成品/旧光照；
+                    // 卸载时在途的 chunk 也由此兜底写盘（数据在强引用 chunk 内存，完整）。
+                    com.inf.farlands.serialize.SectionLifecycle.persistChunkDirty(chunk);
                 } else {
                     InfFarlands.LOGGER.error("farlands: light failed chunk={}", chunk.getPos(), t);
                 }
@@ -222,6 +226,43 @@ public final class GenQueue {
             AtomicBoolean inFlight = LIGHT_IN_FLIGHT.get(key);
             if (inFlight != null) {
                 inFlight.set(false);
+            }
+        }
+    }
+
+    // ---- 关服等待（A+B）----
+
+    /** 全局是否仍有生成/光照在途（CHUNK_IN_FLIGHT/LIGHT_IN_FLIGHT 任一 true 或生成队列非空）。 */
+    public static boolean hasInflightWork() {
+        for (AtomicBoolean b : CHUNK_IN_FLIGHT.values()) {
+            if (b.get()) {
+                return true;
+            }
+        }
+        for (AtomicBoolean b : LIGHT_IN_FLIGHT.values()) {
+            if (b.get()) {
+                return true;
+            }
+        }
+        synchronized (QUEUE) {
+            return !QUEUE.isEmpty();
+        }
+    }
+
+    /** 关服等待：等全局生成/光照在途收敛（有界）。每轮唤醒消费（drainGen budget 消费不完
+     * 不续唤醒——滞留任务可能空等）；超时退出（由 shutdownSyncFlush 的 isChunkBusy 跳过兜底）。 */
+    public static void awaitIdle(long timeoutMs) {
+        long deadline = System.currentTimeMillis() + timeoutMs;
+        while (System.currentTimeMillis() < deadline) {
+            wakeConsumer(); // 消费 QUEUE 滞留任务（CAS 单例，已在跑则跳过，无开销）
+            if (!hasInflightWork()) {
+                return;
+            }
+            try {
+                Thread.sleep(50);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
             }
         }
     }
