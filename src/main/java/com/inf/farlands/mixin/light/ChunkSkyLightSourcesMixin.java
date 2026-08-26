@@ -186,19 +186,27 @@ public class ChunkSkyLightSourcesMixin implements ISkyLightSourcesAccessor {
                 continue;
             }
             LevelChunkSection sec = all.get(sy);
+            // 列级非空掩码（LevelChunkSectionMixin）：跳过全空列/空气行——免逐格
+            // getBlockState（palette 查找）——塔顶露天世界 fillFrom 从 14 万格/chunk
+            // 降到只有方块行（JFR farlands-gen findLowestSourceYAll 占 80%）。
+            short[] masks = ((com.inf.farlands.light.IColumnMasks) sec).farlands$ensureColumnMasks();
+            short mask = masks[x + z * 16];
+            if (mask == 0) {
+                // 该列该 section 全空——免 16 次 getBlockState
+                above = Blocks.AIR.defaultBlockState();
+                this.mutablePos1.setY(sy * 16 + 15);
+                this.mutablePos2.setY(sy * 16 + 14);
+                continue;
+            }
             for (int k = 15; k >= 0; k--) {
-                BlockState state = sec.getBlockState(x, k, z);
-                // 空气对空气恒不遮挡（vanilla isEdgeOccluded：getLightBlock(空气)=0 →
-                // 空形状 ×2 → faceShapeOccludes=false，数学确定）——提前跳过省
-                // getLightBlock + 2×getOcclusionShape + faceShapeOccludes。
-                // 塔顶露天世界 fillFrom 绝大多数格是空气对空气（JFR findLowestSourceYAll
-                // 占 farlands-gen 83%——isEdgeOccluded 白调用是主成本）。
-                if (state.isAir() && above.isAir()) {
-                    above = state;
+                if ((mask >> k & 1) == 0) {
+                    // 该行无方块（空气）——above=AIR，下移（免 getBlockState）
+                    above = Blocks.AIR.defaultBlockState();
                     this.mutablePos1.set(this.mutablePos2);
                     this.mutablePos2.move(Direction.DOWN);
                     continue;
                 }
+                BlockState state = sec.getBlockState(x, k, z);
                 if (isEdgeOccluded(chunk, this.mutablePos1, above, this.mutablePos2, state)) {
                     return this.mutablePos1.getY();
                 }

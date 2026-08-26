@@ -22,6 +22,7 @@
     "axisY.ChunkMapMixin",
     "axisY.ChunkSerializerMixin",
     "light.ChunkSkyLightSourcesMixin",
+    "light.LevelChunkSectionMixin",
     "light.ClientChunkCacheLightEngineMixin",
     "axisY.ClientboundChunksBiomesPacket$ChunkBiomeDataMixin",
     "axisY.ClientboundLevelChunkPacketDataMixin",
