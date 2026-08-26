@@ -725,13 +725,17 @@ taskLocal.clear(); // 批次入口
         return lowest == Integer.MIN_VALUE ? Integer.MAX_VALUE : lowest; // 空气 → 穿透
     }
 
-    /** 播种读邻居前登记"本 chunk 等 fill 中邻居"（邻居 fillFrom 后触发重播修正边界）。 */
+    /** 播种读邻居前登记"本 chunk 等 4 邻居"（邻居 fillFrom 后触发重播修正边界）。
+     * 无条件登记（含已 fillFrom 就绪的邻居）：就绪邻居的 fillFrom 后续变化
+     * （新 section 生成）同样需要重播本 chunk——否则邻居 fillFrom 二次变化时
+     * 已播种 chunk 的边界光照停留在旧值（窗口滑动邻 sec 光照不更新 bug）。
+     * SKY_WAITERS 是 Set，同 chunk 反复登记去重；已卸载/未加载邻居触发空转无害。 */
     private void registerSkyWaiters(int cx, int cz) {
         long selfKey = ChunkPos.asLong(cx, cz);
-        if (!isSkyReady(cx, cz - 1)) FarLandsLightEngine.registerSkyWaiter(ChunkPos.asLong(cx, cz - 1), selfKey);
-        if (!isSkyReady(cx, cz + 1)) FarLandsLightEngine.registerSkyWaiter(ChunkPos.asLong(cx, cz + 1), selfKey);
-        if (!isSkyReady(cx - 1, cz)) FarLandsLightEngine.registerSkyWaiter(ChunkPos.asLong(cx - 1, cz), selfKey);
-        if (!isSkyReady(cx + 1, cz)) FarLandsLightEngine.registerSkyWaiter(ChunkPos.asLong(cx + 1, cz), selfKey);
+        FarLandsLightEngine.registerSkyWaiter(ChunkPos.asLong(cx, cz - 1), selfKey);
+        FarLandsLightEngine.registerSkyWaiter(ChunkPos.asLong(cx, cz + 1), selfKey);
+        FarLandsLightEngine.registerSkyWaiter(ChunkPos.asLong(cx - 1, cz), selfKey);
+        FarLandsLightEngine.registerSkyWaiter(ChunkPos.asLong(cx + 1, cz), selfKey);
     }
 
     private void propagateLightSourcesLocked(ChunkPos pos) {
