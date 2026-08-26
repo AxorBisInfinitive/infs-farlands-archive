@@ -8,77 +8,51 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.levelgen.NoiseRouter;
 
-/** 谢尔宾斯基骨架塔（Sierpinski Pyramid）噪声系统：镂空黑曜石塔。
- * 顶点 (0, 2^30-1, 0)，底 y=-2^30 半径覆盖全 XZ。归一化到标准棱锥
- * （底 [0,1]²，顶点 (0.5,0.5,1)）后递归：w>0.5（帽子）→ 归一化 w=2w-1
- * 继续递归（塔尖也有骨架）；w≤0.5 → 4 个子棱锥（四角，缩放 ½）在哪个 →
- * 变换缩放回标准 → 递归；不在任何子棱锥（中间八面体空隙）→ 空。
- * 64 层仍实 → 实（极限点 = 1 格厚壳）。 */
+/** 谢尔宾斯基棱锥（结构树）噪声系统：黑曜石结点。
+ * 顶点 (0, 2^30-1, 0) 1 块；硬性要求：y-1 层必有 4 个黑曜石（四角 ±1）。
+ * 结构 = 中心（y1）+ 四角（y0，±1）；每个结构在 y-2 有 4 个子结构（四角偏移 ±1）。
+ * 判定：中心层 y = H-2n：|x|,|z| ≤ n 且与 n 同奇偶；四角层 y = H-1-2n：|x|,|z| ≤ n+1 且与 n+1 同奇偶。 */
 public final class SierpinskiPyramidNoiseSystem implements NoiseSystem {
 
     private static final int Y_MIN = -(1 << 30);
     private static final int Y_MAX = (1 << 30) - 1;
-    private static final int SPAN = Y_MAX - Y_MIN;   // 2147483647
-    private static final double W = 2147483647.0;    // 底半径（覆盖全 XZ）
 
     @Override
     public BlockState fillBlock(int x, int y, int z) {
         if (y < Y_MIN || y > Y_MAX) {
             return Blocks.AIR.defaultBlockState();
         }
-        double w = (double) (y - Y_MIN) / (double) SPAN;
-        double r = W * (1.0 - w);
-        if (r <= 0.0) {
-            // 顶点：截面半径 0，只有原点在锥内
-            return (x == 0 && z == 0) ? Blocks.OBSIDIAN.defaultBlockState() : Blocks.AIR.defaultBlockState();
-        }
-        if (Math.abs((double) x) > r || Math.abs((double) z) > r) {
-            return Blocks.AIR.defaultBlockState(); // 锥体外
-        }
-        double u = x / (2.0 * r) + 0.5;
-        double v = z / (2.0 * r) + 0.5;
-        return sierpinski(u, v, w) ? Blocks.OBSIDIAN.defaultBlockState() : Blocks.AIR.defaultBlockState();
+        return isStructureNode(x, y, z) ? Blocks.OBSIDIAN.defaultBlockState() : Blocks.AIR.defaultBlockState();
     }
 
-    /** 递归：w 用整数表示 wy = w·SPAN（SPAN 非 2 的幂，浮点帽子归一化无法精确落在 0.5）。
-     * 帽子（wy > SPAN/2）→ wy' = 2wy - SPAN（整数精确）；4 角子棱锥命中 → 变换 → 递归；空隙 → 空。 */
-    private static boolean sierpinski(double u, double v, double w) {
-        long wy = (long) (w * SPAN);
-        for (int i = 0; i < 64; i++) {
-            if (wy > SPAN / 2) {
-                wy = 2 * wy - SPAN; // 帽子归一化（整数）
-                if (wy < 0) {
-                    wy = 0;
-                }
-                continue;
-            }
-            boolean found = false;
-            for (int j = 0; j < 2 && !found; j++) {
-                for (int k = 0; k < 2 && !found; k++) {
-                    double cu = j * 0.5 + 0.25; // 子棱锥底面中心
-                    double cv = k * 0.5 + 0.25;
-                    double maxd = Math.max(Math.abs(u - cu), Math.abs(v - cv));
-                    if (u >= j * 0.5 && u <= j * 0.5 + 0.5
-                            && v >= k * 0.5 && v <= k * 0.5 + 0.5
-                            && wy <= (long) (SPAN * (0.5 - 2.0 * maxd))) {
-                        u = 2.0 * u - j;
-                        v = 2.0 * v - k;
-                        wy = 2 * wy;
-                        if (wy < 0) {
-                            wy = 0;
-                        }
-                        found = true;
-                    }
-                }
-            }
-            if (!found) {
-                return false; // 中间八面体空隙
-            }
-            if (u < 0 || u > 1 || v < 0 || v > 1) {
-                return false; // 数值误差出界
-            }
+    /** 黑曜石 = 某结构中心（cy=y）或某结构四角（cy=y+1）。 */
+    private static boolean isStructureNode(int x, int y, int z) {
+        return isCenter(x, y, z) || isCorner(x, y, z);
+    }
+
+    /** 中心层 y = H-2n：|x| ≤ n 且 |z| ≤ n 且与 n 同奇偶。 */
+    private static boolean isCenter(int x, int y, int z) {
+        int dy = Y_MAX - y;
+        if ((dy & 1) != 0) {
+            return false;
         }
-        return true; // 64 层仍实 = 极限点（壳）
+        int n = dy / 2;
+        return inRange(x, n) && inRange(z, n);
+    }
+
+    /** 四角层 y = H-1-2n：|x| ≤ n+1 且 |z| ≤ n+1 且与 n+1 同奇偶（中心 ±1）。 */
+    private static boolean isCorner(int x, int y, int z) {
+        int dy = Y_MAX - 1 - y;
+        if ((dy & 1) != 0) {
+            return false;
+        }
+        int n = dy / 2;
+        return inRange(x, n + 1) && inRange(z, n + 1);
+    }
+
+    private static boolean inRange(int v, int bound) {
+        int a = Math.abs(v);
+        return a <= bound && ((bound - a) & 1) == 0;
     }
 
     @Override
