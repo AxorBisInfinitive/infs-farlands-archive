@@ -9,8 +9,10 @@ import java.util.List;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
+import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.util.Mth;
 import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.DifficultyInstance;
@@ -30,9 +32,24 @@ import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Redirect;
 
 @Mixin(ServerLevel.class)
 public abstract class ServerLevelMixin {
+
+    /**
+     * fsa：禁用 spawn chunk 常驻（B）——不添加 START ticket。
+     * setDefaultSpawnPos 的 addRegionTicket(TicketType.START, ...) 是出生点常驻 ticket
+     * （spawn chunk 永不卸载）——配合 prepareLevels 跳过预生成，出生点区域按需生成/卸载
+     * （玩家在时由视距 ticket 保持，离开后卸载落盘）。
+     */
+    @Redirect(method = "setDefaultSpawnPos",
+            at = @At(value = "INVOKE",
+                    target = "Lnet/minecraft/server/level/ServerChunkCache;addRegionTicket(Lnet/minecraft/server/level/TicketType;Lnet/minecraft/world/level/ChunkPos;ILjava/lang/Object;)V"))
+    private void noSpawnTicket(ServerChunkCache cache, TicketType<?> type, ChunkPos pos, int distance, Object value) {
+        // fsa：不添加 START ticket（spawn chunk 按需生成/卸载）
+    }
 
     // @Shadow 只解析目标类自身声明的成员（继承成员不解析）。
     // Level 的成员（random/isRaining/getProfiler/getBlockRandomPos 等）全部
