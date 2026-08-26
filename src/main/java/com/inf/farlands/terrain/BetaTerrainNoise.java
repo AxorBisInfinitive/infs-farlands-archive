@@ -24,13 +24,18 @@ public final class BetaTerrainNoise {
 
     public BetaTerrainNoise(long seed) {
         RandomSource random = RandomSource.create(seed);
-        this.octaves = new LegacyPerlinNoise[][] {
-                createOctaves(random, O_LIMIT), // 0：下界限制
-                createOctaves(random, O_LIMIT), // 1：上界限制
-                createOctaves(random, O_BLEND), // 2：混合权重
-                createOctaves(random, O_TEMP), // 3：温度代理
-                createOctaves(random, O_LIMIT), // 4：湿度代理
-        };
+        // A2：对齐 beta 构造顺序（ChunkProviderGenerate L33-39）——16,16,8,4(sand),4(stone),10(g),16(h)。
+        // sand/stone 两组未实现（无表面层），但必须占位消费随机流——否则通道 3/4 的
+        // Perlin 实例错源（beta 第 6/7 组 vs 原实现第 4/5 组）。
+        LegacyPerlinNoise[][] all = new LegacyPerlinNoise[7][];
+        all[0] = createOctaves(random, O_LIMIT); // beta field_912_k → 通道 0：下界限制
+        all[1] = createOctaves(random, O_LIMIT); // beta field_911_l → 通道 1：上界限制
+        all[2] = createOctaves(random, O_BLEND); // beta field_910_m → 通道 2：混合权重
+        all[3] = createOctaves(random, 4);       // beta field_909_n（sand，占位）
+        all[4] = createOctaves(random, 4);       // beta field_908_o（stone，占位）
+        all[5] = createOctaves(random, O_TEMP);  // beta field_922_a → 通道 3：温度代理
+        all[6] = createOctaves(random, O_LIMIT); // beta field_921_b → 通道 4：湿度代理
+        this.octaves = new LegacyPerlinNoise[][] { all[0], all[1], all[2], all[5], all[6] };
     }
 
     private static LegacyPerlinNoise[] createOctaves(RandomSource random, int count) {
@@ -44,7 +49,8 @@ public final class BetaTerrainNoise {
     /**
      * @param channel 0=lower, 1=upper, 2=blend, 3=temp, 4=humidity
      * @param x       block X
-     * @param y       block Y (ignored for channels 3/4)
+     * @param y       block Y（通道 3/4 为 beta 固定切片 y=10.0——func_4109_a 的 y 起点，
+     *                fy=1.0 使各 octave 的 y 切片 = 10·2⁻ᵒ，与 beta 一致）
      * @param z       block Z
      */
     public double sample(int channel, double x, double y, double z) {
@@ -56,12 +62,13 @@ public final class BetaTerrainNoise {
                 fz = FREQ_XZ / 80.0;
                 break;
             case 3:
-                fy = 0.0;
+                // B1：beta generateNoiseOctaves(..., 10.0, 5,1,5, 1.121, 1.0, 1.121)
+                fy = 1.0;
                 fx = 1.121;
                 fz = 1.121;
                 break;
             case 4:
-                fy = 0.0;
+                fy = 1.0;
                 fx = 200.0;
                 fz = 200.0;
                 break;
