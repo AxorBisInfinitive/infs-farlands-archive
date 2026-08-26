@@ -96,9 +96,9 @@ public final class SectionIO {
         }
     }
 
-    /** fsa 文件路径：s.{regionX}.{regionZ}.{yBlock}.fsa（yb = 绝对 sectionY >> 5）。 */
+    /** fsa 文件路径：s.{regionX}.{yBlock}.{regionZ}.fsa（yb = 绝对 sectionY >> 5）。 */
     public static Path filePath(ServerLevel level, int cx, int cz, int sy) {
-        return dimensionDir(level).resolve("s." + (cx >> 5) + "." + (cz >> 5) + "." + (sy >> 5) + ".fsa");
+        return dimensionDir(level).resolve("s." + (cx >> 5) + "." + (sy >> 5) + "." + (cz >> 5) + ".fsa");
     }
 
     // ---- 主线程：文件缓存 ----
