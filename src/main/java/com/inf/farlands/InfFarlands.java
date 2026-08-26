@@ -184,6 +184,11 @@ public class InfFarlands {
         // fsa：每 tick 编码消费（drain 预算，主线程现取现编码）
         com.inf.farlands.serialize.SectionLifecycle.tick();
 
+        // 诊断：每 5 秒快照服务端非空 section 总数（LIVE-NONEMPTY）
+        if (tickCounter % 100 == 0) {
+            com.inf.farlands.serialize.SectionLifecycle.liveNonEmpty(server);
+        }
+
         // 地形管线：每 tick 唤醒生成消费（≤ maxGenTasksPerTick）
         GenQueue.tick();
     }

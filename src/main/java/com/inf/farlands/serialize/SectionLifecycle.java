@@ -191,11 +191,34 @@ public final class SectionLifecycle {
         submitBatches(levelByPath, persistByFile, persistUnits, false);
     }
 
+    /** 诊断：服务端 allSections 非空 section 总数快照（区分"生成范围本身" vs "数据写盘前消失"）。 */
+    public static void liveNonEmpty(MinecraftServer server) {
+        int nonEmpty = 0;
+        int holders = 0;
+        for (ServerLevel level : server.getAllLevels()) {
+            for (ChunkHolder holder : getChunks(level)) {
+                holders++;
+                LevelChunk lc = holder.getTickingChunk();
+                if (lc == null) {
+                    continue;
+                }
+                for (LevelChunkSection s : ((WindowedChunk) lc).windowedAllSections().values()) {
+                    if (s != null && !s.hasOnlyAir()) {
+                        nonEmpty++;
+                    }
+                }
+            }
+        }
+        InfFarlands.LOGGER.info("LIVE-NONEMPTY holders={} nonEmpty={}", holders, nonEmpty);
+    }
+
     /** 关服同步兜底（方向 1）：仍脏 section 同步 encode+prepare+doWrite+commit + 同步刷盘。
      * 调用方已 awaitIODrain（IO 队列空）+ drainMainThreadTasks（commit 回调执行完）——
      * 本方法处理屏障后新标脏的（罕见），全主线程同步，无异步回调依赖。 */
     public static void shutdownSyncFlush(MinecraftServer server) {
         InfFarlands.LOGGER.info("SHUTDOWN-PENDING pendingEncode={}", pendingEncode.size());
+        // 诊断：关服前非空总数（与 fsa 写盘对照）
+        liveNonEmpty(server);
         Map<Path, List<SectionStorage.PendingWrite>> byFile = new LinkedHashMap<>();
         Map<Path, List<CleanupUnit>> unitsByFile = new LinkedHashMap<>();
         int holders = 0;
