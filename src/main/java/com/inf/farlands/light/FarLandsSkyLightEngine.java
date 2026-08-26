@@ -795,9 +795,25 @@ taskLocal.clear(); // 批次入口
                 for (int rx = 0; rx < 16; rx++) {
                     for (int rz = 0; rz < 16; rz++) {
                         int lowest0 = s0.getLowestSourceY(rx, rz);
-                        // 无光源列（MIN_VALUE，如未 fillFrom 的 LevelChunk）→ 不播种——
-                        // 否则 for 循环 max(baseY, MIN_VALUE)=baseY 填整个 section 15。
-                        if (lowest0 == Integer.MIN_VALUE || lowest0 > maxY) continue;
+                        if (lowest0 == Integer.MIN_VALUE) {
+                            // 露天列（fillFrom 从最高到最低非空 section 该列无遮挡——真露天）：
+                            // 天空直射 → 全 15。每层最低格 down 传播（下方 sec 若露天自己填 15，
+                            // 有遮挡则衰减进入）；水平方向位与正常列同语义（by < lowestN 等）。
+                            int lowestN = rz == 0 ? neighborLowest(cx, cz - 1, rx, 15) : s0.getLowestSourceY(rx, rz - 1);
+                            int lowestS = rz == 15 ? neighborLowest(cx, cz + 1, rx, 0) : s0.getLowestSourceY(rx, rz + 1);
+                            int lowestW = rx == 0 ? neighborLowest(cx - 1, cz, 15, rz) : s0.getLowestSourceY(rx - 1, rz);
+                            int lowestE = rx == 15 ? neighborLowest(cx + 1, cz, 0, rz) : s0.getLowestSourceY(rx + 1, rz);
+                            for (int by = maxY; by >= baseY; by--) {
+                                dl.set(rx, by - baseY, rz, 15);
+                                long bKey = HashUtil.hashPos((long) (bx + rx), (long) by, (long) (bz + rz));
+                                HashUtil.putBlock(bKey, new IntBlockPos(bx + rx, by, bz + rz));
+                                enqueueIncrease(bKey, LightEngine.QueueEntry.increaseSkySourceInDirections(
+                                        by == baseY, by < lowestN, by < lowestS, by < lowestW, by < lowestE));
+                            }
+                            continue;
+                        }
+                        // 地表在更高处（lowest0 > maxY）→ 本 section 该列由上方传播给光，不播种
+                        if (lowest0 > maxY) continue;
 
                         int lowestN = rz == 0 ? neighborLowest(cx, cz - 1, rx, 15) : s0.getLowestSourceY(rx, rz - 1);
                         int lowestS = rz == 15 ? neighborLowest(cx, cz + 1, rx, 0) : s0.getLowestSourceY(rx, rz + 1);
