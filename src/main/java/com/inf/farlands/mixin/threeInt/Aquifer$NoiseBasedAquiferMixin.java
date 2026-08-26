@@ -5,6 +5,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 
+import com.inf.farlands.AquiferPos;
 import com.inf.farlands.HashUtil;
 import com.inf.farlands.IntBlockPos;
 
@@ -150,11 +151,12 @@ public abstract class Aquifer$NoiseBasedAquiferMixin {
 
                     if (cache != Long.MAX_VALUE) {
                         longPos = cache;
-                        IntBlockPos c = HashUtil.getAquiferBlock(longPos);
+                        AquiferPos c = HashUtil.getAquiferBlock(longPos);
                         // 专用持久表（lastAccess 保活，生成期不 miss）；miss 罕见，
                         // fallback 位解码只读不写回——不污染专用/通用表。
                         if (c == null) {
-                            c = IntBlockPos.getBlockPos(longPos);
+                            IntBlockPos bp = IntBlockPos.getBlockPos(longPos);
+                            c = new AquiferPos(bp.x, bp.y, bp.z);
                         }
                         lx = c.x;
                         ly = c.y;

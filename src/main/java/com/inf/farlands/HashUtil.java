@@ -85,11 +85,13 @@ public class HashUtil {
     // Aquifer 专用持久表：aquiferLocationCache 跨 tick 长期反查 block 哈希 key，
     // 通用 blockLookup（swap 瞬态，400 tick 无条件丢弃）会 miss → fallback 位解码
     // 垃圾坐标污染。专用表用 lastAccess 保活（生成期活跃不清理），反查不 miss。
+    // 值类型 AquiferPos（含 lastAccess）——与 IntBlockPos（block 空间无 lastAccess，
+    // note.md L312 原设计）分离，恢复 a70804cb 误加字段前的设计。
 
-    private static final Long2ObjectStripedMap<IntBlockPos> aquiferLookup = new Long2ObjectStripedMap<>(1 << 20);
+    private static final Long2ObjectStripedMap<AquiferPos> aquiferLookup = new Long2ObjectStripedMap<>(1 << 20);
 
-    public static IntBlockPos getAquiferBlock(long key) {
-        IntBlockPos bp = aquiferLookup.get(key);
+    public static AquiferPos getAquiferBlock(long key) {
+        AquiferPos bp = aquiferLookup.get(key);
         if (bp != null) {
             bp.lastAccess = InfFarlands.getServerTickCount();
         }
@@ -97,16 +99,16 @@ public class HashUtil {
     }
 
     public static void putAquiferBlock(long key, int x, int y, int z) {
-        IntBlockPos prev = aquiferLookup.get(key);
+        AquiferPos prev = aquiferLookup.get(key);
         if (prev != null) {
             // 保活（TTL 600 trim）：与现状每次 put 更新 lastAccess 语义一致
             prev.lastAccess = InfFarlands.getServerTickCount();
             com.inf.farlands.diag.SeedDiag.aquiferHit.increment();
             return;
         }
-        IntBlockPos np = new IntBlockPos(x, y, z);
+        AquiferPos np = new AquiferPos(x, y, z);
         np.lastAccess = InfFarlands.getServerTickCount();
-        IntBlockPos race = aquiferLookup.putIfAbsent(key, np);
+        AquiferPos race = aquiferLookup.putIfAbsent(key, np);
         if (race != null) {
             // 竞态：并发注册，np 成垃圾；现有条目保活
             race.lastAccess = InfFarlands.getServerTickCount();
