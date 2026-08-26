@@ -109,7 +109,6 @@ public class MinecraftServerMixin {
         }
 
         int ready = 0;
-        int lastPct = -1;
         while (Util.getNanos() < deadline) {
             cache.tick(() -> false, false); // 手动驱动 ticket → chunk 调度（runDistanceManagerUpdates）
             this.waitUntilNextTick(); // 驱动短路链（mainThreadExecutor thenApplyAsync → 空壳 + fsa 读回）
@@ -121,19 +120,21 @@ public class MinecraftServerMixin {
                         continue; // 未加载：ticket 驱动中，下轮
                     }
                     GenQueue.preload(lc, minSy, maxSy);
+                    boolean allDone = true;
                     for (int sy = minSy; sy <= maxSy; sy++) {
                         if (FarLandsGenState.isOrAfter(lc, sy, FarLandsGenState.LIGHTED)) {
                             ready++;
+                        } else {
+                            allDone = false;
                         }
                     }
+                    if (allDone) {
+                        // 画面动画：该 chunk 7 section 全 LIGHTED → 网格该色块变白（固定 spawnChunk
+                        // 只变中心一次 → 动画静止；chunk 级逐个变白 → 动画恢复；重复调无害——
+                        // StoringChunkProgressListener 按 chunkPos map put）
+                        listener.onStatusChange(new ChunkPos(spawnCx + dx, spawnCz + dz), ChunkStatus.FULL);
+                    }
                 }
-            }
-            // 画面进度驱动：onStatusChange 每调一次 listener 计数 +1（固定 spawnChunk——vanilla
-            // ProgressListener 按调用次数算百分比）；日志不重复（vanilla 已打"准备生成区域中"）
-            int pct = ready * 100 / total;
-            if (pct != lastPct) {
-                lastPct = pct;
-                listener.onStatusChange(new ChunkPos(spawnCx, spawnCz), ChunkStatus.FULL);
             }
             if (ready >= total) {
                 break;
