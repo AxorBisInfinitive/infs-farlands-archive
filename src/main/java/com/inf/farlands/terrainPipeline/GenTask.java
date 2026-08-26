@@ -77,7 +77,14 @@ public final class GenTask {
             List<int[]> segments = collectSegments();
             if (!segments.isEmpty()) {
                 for (int[] seg : segments) {
-                    GenQueue.filler(serverLevel).fill(serverLevel, chunk, seg[0], seg[1]);
+                    try {
+                        GenQueue.filler(serverLevel).fill(serverLevel, chunk, seg[0], seg[1]);
+                    } catch (Exception e) {
+                        // 诊断：fill 异常（静默被 FutureTask 吞 → completeTask 反复入队 → 生成持续）
+                        com.inf.farlands.InfFarlands.LOGGER.error(
+                                "GENTASK fill ex chunk={},{} {}", chunk.getPos().x, chunk.getPos().z, e.toString());
+                        throw e;
+                    }
                     for (int sy = seg[0]; sy <= seg[1]; sy++) {
                         FarLandsGenState.setStage(chunk, sy, FarLandsGenState.GEN);
                         // fsa 脏标记：fill 写 section 内容（genPool 线程，CHM 安全）

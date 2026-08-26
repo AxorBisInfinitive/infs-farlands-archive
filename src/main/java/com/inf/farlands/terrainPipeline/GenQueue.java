@@ -327,6 +327,9 @@ public final class GenQueue {
         long key = chunk.getPos().toLong();
         if (LIGHT_IN_FLIGHT.computeIfAbsent(key, k -> new AtomicBoolean()).compareAndSet(false, true)) {
             triggerLight(chunk);
+        } else {
+            // 诊断：已有在途光照却再次 notifyGenerated——正常很少；持续 = LIGHT_IN_FLIGHT 残留卡死
+            InfFarlands.LOGGER.info("NOTIFY skip inflight chunk={},{}", chunk.getPos().x, chunk.getPos().z);
         }
     }
 
@@ -343,13 +346,22 @@ public final class GenQueue {
         Level level = chunk.getLevel();
         if (level instanceof ServerLevel serverLevel
                 && serverLevel.getChunkSource().getLightEngine() instanceof ThreadedLevelLightEngine lightEngine) {
-            chunk.initializeLightSources();
+            try {
+                chunk.initializeLightSources();
+            } catch (Exception e) {
+                // 诊断：fillFrom 异常（极端 Y 慢/抛 → LIGHT_IN_FLIGHT 残留 → stage 卡 GEN）
+                InfFarlands.LOGGER.error("TRIGGER fillFrom ex chunk={},{} {}",
+                        chunk.getPos().x, chunk.getPos().z, e.toString());
+                throw e;
+            }
             if (lightEngine instanceof FarLandsLightEngine fle) {
                 // fillFrom 完成 → 触发播种时登记等待本 chunk 的邻居重播（修正边界方向位）
                 fle.onChunkSkySourcesReady(chunk.getPos());
             }
             lightEngine.lightChunk(chunk, false).whenComplete((c, t) -> {
                 if (t == null) {
+                    // 诊断：播种完成回调到达（对照 PLSTATE 卡 GEN 的 chunk：有 LIGHTDONE 与否）
+                    InfFarlands.LOGGER.info("LIGHTDONE chunk={},{}", chunk.getPos().x, chunk.getPos().z);
                     FarLandsGenState.promoteAllGenToLighted(chunk);
                     // A+B：光照完成 → 该 chunk 脏 section 入队 PERSIST（lightPool 线程 add，
                     // pendingEncode 线程安全）——fill+光照已完成，数据完整，不再落盘半成品/旧光照；
