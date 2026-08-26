@@ -40,23 +40,15 @@ public final class SierpinskiPyramidNoiseSystem implements NoiseSystem {
         return sierpinski(u, v, w) ? Blocks.OBSIDIAN.defaultBlockState() : Blocks.AIR.defaultBlockState();
     }
 
-    /** 递归：帽子（w>0.5）一次性归一化 w'=1-2ᵐ(1-w)∈(0,0.5]；4 角子棱锥命中 → 变换缩放 2 → 递归；空隙 → 空。 */
+    /** 递归：w 用整数表示 wy = w·SPAN（SPAN 非 2 的幂，浮点帽子归一化无法精确落在 0.5）。
+     * 帽子（wy > SPAN/2）→ wy' = 2wy - SPAN（整数精确）；4 角子棱锥命中 → 变换 → 递归；空隙 → 空。 */
     private static boolean sierpinski(double u, double v, double w) {
+        long wy = (long) (w * SPAN);
         for (int i = 0; i < 64; i++) {
-            if (w > 0.5) {
-                // 帽子归一化：w' = 1 - scale·(1-w)，scale=2ᵐ 递增到 w' ≤ 0.5。
-                // 一次性乘法（非 2w-1 循环）——避免 w≈1 时浮点误差累积导致 4 分路径错位。
-                double inv = 1.0 - w;
-                double scale = 1.0;
-                while (scale < 1e15) {
-                    scale *= 2.0;
-                    if (1.0 - scale * inv <= 0.5) {
-                        break;
-                    }
-                }
-                w = 1.0 - scale * inv;
-                if (w < 0.0) {
-                    w = 0.0;
+            if (wy > SPAN / 2) {
+                wy = 2 * wy - SPAN; // 帽子归一化（整数）
+                if (wy < 0) {
+                    wy = 0;
                 }
                 continue;
             }
@@ -65,14 +57,15 @@ public final class SierpinskiPyramidNoiseSystem implements NoiseSystem {
                 for (int k = 0; k < 2 && !found; k++) {
                     double cu = j * 0.5 + 0.25; // 子棱锥底面中心
                     double cv = k * 0.5 + 0.25;
+                    double maxd = Math.max(Math.abs(u - cu), Math.abs(v - cv));
                     if (u >= j * 0.5 && u <= j * 0.5 + 0.5
                             && v >= k * 0.5 && v <= k * 0.5 + 0.5
-                            && w <= 0.5 - 2.0 * Math.max(Math.abs(u - cu), Math.abs(v - cv))) {
+                            && wy <= (long) (SPAN * (0.5 - 2.0 * maxd))) {
                         u = 2.0 * u - j;
                         v = 2.0 * v - k;
-                        w = 2.0 * w;
-                        if (w < 0.0) {
-                            w = 0.0;
+                        wy = 2 * wy;
+                        if (wy < 0) {
+                            wy = 0;
                         }
                         found = true;
                     }
