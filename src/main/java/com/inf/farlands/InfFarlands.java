@@ -134,7 +134,9 @@ public class InfFarlands {
             com.inf.farlands.serialize.SectionIO.drainMainThreadTasks(server);
             // A+B：关服前等生成/光照在途收敛（有界 5s；超时由 shutdownSyncFlush 的
             // isChunkBusy 跳过兜底——在途 section 重进重生成）
-            GenQueue.awaitIdle(5000);
+            boolean converged = GenQueue.awaitIdle(5000);
+            // 诊断：关服收敛状态（false = 超时 → SHUTDOWN-SUM busySkip > 0 → 重进消失候选）
+            InfFarlands.LOGGER.info("AWAIT-IDLE converged={}", converged);
             com.inf.farlands.serialize.SectionLifecycle.shutdownSyncFlush(server);
         } catch (Exception e) {
             LOGGER.error("farlands: fsa shutdown flush failed", e);

@@ -282,21 +282,23 @@ public final class GenQueue {
     }
 
     /** 关服等待：等全局生成/光照在途收敛（有界）。每轮唤醒消费（drainGen budget 消费不完
-     * 不续唤醒——滞留任务可能空等）；超时退出（由 shutdownSyncFlush 的 isChunkBusy 跳过兜底）。 */
-    public static void awaitIdle(long timeoutMs) {
+     * 不续唤醒——滞留任务可能空等）。返回是否收敛（false = 超时，由 shutdownSyncFlush 的
+     * isChunkBusy 跳过兜底）。 */
+    public static boolean awaitIdle(long timeoutMs) {
         long deadline = System.currentTimeMillis() + timeoutMs;
         while (System.currentTimeMillis() < deadline) {
             wakeConsumer(); // 消费 QUEUE 滞留任务（CAS 单例，已在跑则跳过，无开销）
             if (!hasInflightWork()) {
-                return;
+                return true;
             }
             try {
                 Thread.sleep(50);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-                return;
+                return false;
             }
         }
+        return false;
     }
 
     // ---- 调度 ----
