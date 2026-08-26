@@ -116,10 +116,16 @@ public final class SectionLifecycle {
     /** 卸载时写该 chunk 全部脏 section（ChunkMap.scheduleUnload 调用，unloadQueue 线程）。 */
     public static void flushChunk(LevelChunk lc) {
         WindowedChunk wc = (WindowedChunk) lc;
+        int enqueued = 0;
         for (Integer sy : wc.windowedAllSections().keySet()) {
             if (wc.isSectionDirty(sy)) {
                 pendingEncode.add(new EncodeUnit(lc, sy, false));
+                enqueued++;
             }
+        }
+        if (enqueued > 0) {
+            InfFarlands.LOGGER.info("PENDING-ENQUEUE chunk={},{} count={}",
+                    lc.getPos().x, lc.getPos().z, enqueued);
         }
     }
 
@@ -189,10 +195,15 @@ public final class SectionLifecycle {
      * 调用方已 awaitIODrain（IO 队列空）+ drainMainThreadTasks（commit 回调执行完）——
      * 本方法处理屏障后新标脏的（罕见），全主线程同步，无异步回调依赖。 */
     public static void shutdownSyncFlush(MinecraftServer server) {
+        InfFarlands.LOGGER.info("SHUTDOWN-PENDING pendingEncode={}", pendingEncode.size());
         Map<Path, List<SectionStorage.PendingWrite>> byFile = new LinkedHashMap<>();
         Map<Path, List<CleanupUnit>> unitsByFile = new LinkedHashMap<>();
+        int holders = 0;
+        int dirtyCount = 0;
+        int encodeNull = 0;
         for (ServerLevel level : server.getAllLevels()) {
             for (ChunkHolder holder : getChunks(level)) {
+                holders++;
                 LevelChunk lc = holder.getTickingChunk();
                 if (lc == null) {
                     continue;
@@ -202,8 +213,14 @@ public final class SectionLifecycle {
                     if (!wc.isSectionDirty(sy)) {
                         continue;
                     }
+                    dirtyCount++;
                     byte[] entry = encodeNow(new EncodeUnit(lc, sy, false)); // PERSIST 语义
                     if (entry == null) {
+                        if (encodeNull < 5) {
+                            InfFarlands.LOGGER.info("SHUTDOWN-ENCODE-NULL chunk={},{} sy={}",
+                                    lc.getPos().x, lc.getPos().z, sy);
+                        }
+                        encodeNull++;
                         continue;
                     }
                     ChunkPos cp = lc.getPos();
@@ -219,6 +236,9 @@ public final class SectionLifecycle {
                 }
             }
         }
+        int totalEntries = byFile.values().stream().mapToInt(List::size).sum();
+        InfFarlands.LOGGER.info("SHUTDOWN-FLUSH holders={} dirty={} encodeNull={} files={} entries={}",
+                holders, dirtyCount, encodeNull, byFile.size(), totalEntries);
         // 同步写（主线程 file.write）+ commit + 清 dirty
         for (Map.Entry<Path, List<SectionStorage.PendingWrite>> e : byFile.entrySet()) {
             Path path = e.getKey();
@@ -238,6 +258,7 @@ public final class SectionLifecycle {
         }
         // 同步刷盘全部缓存文件
         SectionIO.flushAllSync();
+        InfFarlands.LOGGER.info("SHUTDOWN-DONE files={} entries={}", byFile.size(), totalEntries);
     }
 
     /** 提交写批；onAllDone 按 mode：cleanup → commit + 删内存；persist → commit + 清 dirty。 */

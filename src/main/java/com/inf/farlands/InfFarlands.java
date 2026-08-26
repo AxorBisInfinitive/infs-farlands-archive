@@ -128,6 +128,7 @@ public class InfFarlands {
      * 顺序保证：数据扇区 → offsets → 刷盘全部完成，重进可读。
      */
     private static void onServerStopping(net.neoforged.neoforge.event.server.ServerStoppingEvent event) {
+        InfFarlands.LOGGER.info("SHUTDOWN-START");
         try {
             MinecraftServer server = event.getServer();
             com.inf.farlands.serialize.SectionIO.awaitIODrain();
