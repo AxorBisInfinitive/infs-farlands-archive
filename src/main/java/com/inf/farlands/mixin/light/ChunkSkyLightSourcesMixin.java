@@ -174,7 +174,7 @@ public class ChunkSkyLightSourcesMixin implements ISkyLightSourcesAccessor {
     private static final net.minecraft.world.level.block.state.BlockState FARLANDS_AIR =
             net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
 
-    /** 复刻 vanilla findLowestSourceY，但用 allSections（绝对 section Y）逐格向下找遮挡。 */
+    /** 复刻 vanilla findLowestSourceY，但用 allSections（绝对 section Y）找遮挡；掩码位跳只访问方块行。 */
     @Unique
     @SuppressWarnings("null")
     private int findLowestSourceYAll(ChunkAccess chunk,
@@ -182,42 +182,37 @@ public class ChunkSkyLightSourcesMixin implements ISkyLightSourcesAccessor {
             IntSet nonEmpty) {
         this.mutablePos1.set(x, highestSection * 16 + 16, z);
         this.mutablePos2.set(x, highestSection * 16 + 15, z);
-        BlockState above = FARLANDS_AIR;
+        // 掩码位跳（方向 X）：numberOfLeadingZeros 直接定位最高 1 位行，跳过中间空气行
+        // ——塔顶露天世界每 section 只有几行方块，循环从 16 次/列降到方块行数/列。
+        // above = 上一访问行与当前行差 1 Y ? 上一行状态 : AIR——跳过的都是 0 位空气行，
+        // 与逐行扫描 above=AIR 语义一致。prevY 用绝对 Y：跨 section 相邻（上 section
+        // k=0 与下 section k=15 差 1 Y）同样命中；空 section/空列不产生访问行，prevY
+        // 保留，中间隔空气行 → 相邻判否 → above=AIR。
+        int prevY = Integer.MIN_VALUE; // 哨兵：首访问行上方无访问行 → above=AIR
+        BlockState prevState = null;
         for (int sy = highestSection; sy >= lowestSection; sy--) {
             if (!nonEmpty.contains(sy)) {
-                above = FARLANDS_AIR;
-                this.mutablePos1.setY(sy * 16 + 15);
-                this.mutablePos2.setY(sy * 16 + 14);
-                continue;
+                continue; // 全空 section——无访问行
             }
             LevelChunkSection sec = all.get(sy);
-            // 列级非空掩码（LevelChunkSectionMixin）：跳过全空列/空气行——免逐格
-            // getBlockState（palette 查找）——塔顶露天世界 fillFrom 从 14 万格/chunk
-            // 降到只有方块行（JFR farlands-gen findLowestSourceYAll 占 80%）。
+            // 列级非空掩码（LevelChunkSectionMixin）：bit k = 该行有方块——免逐格
+            // getBlockState（palette 查找）——JFR farlands-gen findLowestSourceYAll 占 80%。
             short[] masks = ((com.inf.farlands.light.IColumnMasks) sec).farlands$ensureColumnMasks();
-            short mask = masks[x + z * 16];
-            if (mask == 0) {
-                // 该列该 section 全空——免 16 次 getBlockState
-                above = FARLANDS_AIR;
-                this.mutablePos1.setY(sy * 16 + 15);
-                this.mutablePos2.setY(sy * 16 + 14);
-                continue;
-            }
-            for (int k = 15; k >= 0; k--) {
-                if ((mask >> k & 1) == 0) {
-                    // 该行无方块（空气）——above=AIR，下移（免 getBlockState）
-                    above = FARLANDS_AIR;
-                    this.mutablePos1.set(this.mutablePos2);
-                    this.mutablePos2.move(Direction.DOWN);
-                    continue;
-                }
+            int m = masks[x + z * 16] & 0xFFFF; // short 符号扩展抹高位，bit 仅 0-15
+            while (m != 0) {
+                // 最高 1 位（自顶向下）——LZCNT 单指令
+                int k = 31 - Integer.numberOfLeadingZeros(m);
+                m ^= 1 << k; // 清当前位
+                int y = sy * 16 + k;
+                BlockState above = prevY == y + 1 ? prevState : FARLANDS_AIR;
+                this.mutablePos1.setY(y + 1);
+                this.mutablePos2.setY(y);
                 BlockState state = sec.getBlockState(x, k, z);
                 if (isEdgeOccluded(chunk, this.mutablePos1, above, this.mutablePos2, state)) {
                     return this.mutablePos1.getY();
                 }
-                above = state;
-                this.mutablePos1.set(this.mutablePos2);
-                this.mutablePos2.move(Direction.DOWN);
+                prevY = y;
+                prevState = state;
             }
         }
         return this.minY;
