@@ -126,8 +126,8 @@ public final class SectionLifecycle {
 
     /** 卸载时写该 chunk 全部脏 section（ChunkMap.scheduleUnload 调用，unloadQueue 线程）。
      * 生成/光照在途（isChunkBusy）→ 跳过：半成品/光照未就绪不落盘，数据由光照完成补触发
-     * persistChunkDirty 兜底写盘（已知限制：卸载+light 在途竞态——光照层可能已被 removeChunk
-     * 清空后补写无光照，既有问题，未修）。 */
+     * persistChunkDirty 兜底写盘。fill 在途由 GEN_WORK_TICKET 保加载（不卸载）、light 在途
+     * 由 CHUNK_WORK_TICKET 保加载——卸载时不在途，写盘数据完整（含光照）。 */
     public static void flushChunk(LevelChunk lc) {
         if (GenQueue.isChunkBusy(lc)) {
             return;

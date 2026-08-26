@@ -1,6 +1,8 @@
 package com.inf.farlands.mixin.axisY;
 
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.SectionPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.chunk.LevelChunkSection;
@@ -37,6 +39,20 @@ public class ChunkSerializerMixin {
             at = @At(value = "INVOKE",
                     target = "Lnet/minecraft/world/level/lighting/LayerLightEventListener;getDataLayerData(Lnet/minecraft/core/SectionPos;)Lnet/minecraft/world/level/chunk/DataLayer;"))
     private static DataLayer noLight(LayerLightEventListener listener, SectionPos pos) {
+        return null;
+    }
+
+    /**
+     * stage（FarLandsGenState.SECTION_STATE attachment）持久化由 fsa 条目负责（encodeNow
+     * 写 stage 字段、applyDecoded 恢复 setStage）——chunk NBT 不再含 attachment，消除双写
+     * 冗余；重进时 fsa 读回优先（applyDecoded setStage 覆盖）。注意：其他 mod 的 chunk
+     * attachment 也会一并跳过（本项目无其他 attachment，将来引入需另议）。
+     * javap 确认字节码 invokevirtual 目标 = ChunkAccess.writeAttachmentsToNBT。
+     */
+    @Redirect(method = "write",
+            at = @At(value = "INVOKE",
+                    target = "Lnet/minecraft/world/level/chunk/ChunkAccess;writeAttachmentsToNBT(Lnet/minecraft/core/HolderLookup$Provider;)Lnet/minecraft/nbt/CompoundTag;"))
+    private static CompoundTag noAttachments(ChunkAccess chunk, HolderLookup.Provider provider) {
         return null;
     }
 }

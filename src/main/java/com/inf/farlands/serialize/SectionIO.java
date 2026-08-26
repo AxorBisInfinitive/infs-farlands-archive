@@ -12,7 +12,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
@@ -135,11 +134,6 @@ public final class SectionIO {
         } catch (Exception e) {
             throw new RuntimeException("fsa open " + path, e);
         }
-    }
-
-    /** 主线程：该文件是否在缓存（读回判定用，避免无关文件被打开）。 */
-    public static boolean isCached(Path path) {
-        return cache.containsKey(path);
     }
 
     // ---- 提交（主线程调用，IO 线程执行） ----
@@ -294,37 +288,6 @@ public final class SectionIO {
             } catch (Exception e) {
                 com.inf.farlands.InfFarlands.LOGGER.error("fsa flushAllSync failed {}", p, e);
             }
-        }
-    }
-
-    /** 主线程：全部文件 flush + close（关服收尾）。 */
-    public static void closeAllAndWait() {
-        List<Path> paths = new ArrayList<>(cache.keySet());
-        CountDownLatch latch = new CountDownLatch(paths.size());
-        for (Path p : paths) {
-            SectionStorage st = cache.remove(p);
-            if (st == null) {
-                latch.countDown();
-                continue;
-            }
-            List<SectionStorage.PageWrite> pages = st.flushAggregate();
-            submit(() -> {
-                try {
-                    if (!pages.isEmpty()) {
-                        st.writePages(pages);
-                    }
-                    st.close();
-                } catch (Exception e) {
-                    com.inf.farlands.InfFarlands.LOGGER.error("fsa close failed {}", p, e);
-                } finally {
-                    latch.countDown();
-                }
-            });
-        }
-        try {
-            latch.await(10, TimeUnit.SECONDS);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
         }
     }
 
