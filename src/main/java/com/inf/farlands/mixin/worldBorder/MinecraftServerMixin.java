@@ -46,7 +46,7 @@ public class MinecraftServerMixin {
     private static Logger LOGGER;
 
     @Shadow
-    private final Map<ResourceKey<Level>, ServerLevel> levels = null;
+    private Map<ResourceKey<Level>, ServerLevel> levels;
 
     @Shadow
     protected long nextTickTimeNanos;
