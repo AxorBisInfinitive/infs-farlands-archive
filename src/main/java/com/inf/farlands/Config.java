@@ -107,6 +107,42 @@ public class Config {
             "")
             .defineInRange("maxGenTasksPerTick", 2000, 1, 65536);
 
+    private static final ModConfigSpec.IntValue GEN_WORKER_THREADS = BUILDER.comment(
+            "",
+            " Terrain generation worker threads. 0 = auto: half of CPU logical processors;",
+            " 1 = single background thread; N = exactly N threads.",
+            "",
+            " 地形生成线程数。0 = 自动：CPU 逻辑线程数一半；1 = 单个后台线程；",
+            " N = 恰好 N 个线程。",
+            "")
+            .defineInRange("genWorkerThreads", 0, 0, 64);
+
+    // ---- fsa 序列化 ----
+
+    private static final ModConfigSpec.IntValue FSA_CACHE_LIMIT = BUILDER.comment(
+            "",
+            " Maximum number of open fsa files kept in cache.",
+            "",
+            " 打开的 fsa 文件缓存上限。",
+            "")
+            .defineInRange("fsaCacheLimit", 128, 16, 1024);
+
+    private static final ModConfigSpec.IntValue FSA_CLEANUP_MARGIN = BUILDER.comment(
+            "",
+            " Sections outside all player windows plus this margin are cleanup candidates.",
+            "",
+            " 玩家窗口并集外加上该余量的 section 为清理候选。",
+            "")
+            .defineInRange("fsaCleanupMargin", 8, 0, 64);
+
+    private static final ModConfigSpec.LongValue FSA_PERSIST_INTERVAL = BUILDER.comment(
+            "",
+            " Interval in ticks between periodic persistence of dirty sections.",
+            "",
+            " 定期持久化脏 section 的间隔，单位 tick。",
+            "")
+            .defineInRange("fsaPersistInterval", 6000L, 100L, 120000L);
+
     // ---- 光照 ----
 
     private static final ModConfigSpec.IntValue PARALLEL_LIGHT_THREADS = BUILDER.comment(
@@ -140,6 +176,10 @@ public class Config {
     public static int sectionSendBytesPerTick = 131072;
     public static int maxCapIter = 512;
     public static int maxGenTasksPerTick = 2000;
+    public static int genWorkerThreads = 0;
+    public static int fsaCacheLimit = 128;
+    public static int fsaCleanupMargin = 8;
+    public static long fsaPersistInterval = 6000;
     public static int parallelLightThreads = 0;
     public static int maxLightTasksPerTick = 4;
 
@@ -155,6 +195,10 @@ public class Config {
         sectionSendBytesPerTick = SECTION_SEND_BYTES_PER_TICK.get();
         maxCapIter = MAX_CAP_ITER.get();
         maxGenTasksPerTick = MAX_GEN_TASKS_PER_TICK.get();
+        genWorkerThreads = GEN_WORKER_THREADS.get();
+        fsaCacheLimit = FSA_CACHE_LIMIT.get();
+        fsaCleanupMargin = FSA_CLEANUP_MARGIN.get();
+        fsaPersistInterval = FSA_PERSIST_INTERVAL.get();
         parallelLightThreads = PARALLEL_LIGHT_THREADS.get();
         maxLightTasksPerTick = MAX_LIGHT_TASKS_PER_TICK.get();
     }

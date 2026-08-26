@@ -186,7 +186,7 @@ public class InfFarlands {
         if (++tickCounter % TRIM_INTERVAL == 0) {
             HashUtil.trimLookups(tickCounter);
         }
-        if (tickCounter % com.inf.farlands.serialize.SectionLifecycle.PERSIST_INTERVAL == 0) {
+        if (tickCounter % Config.fsaPersistInterval == 0) {
             // fsa 定期持久化：窗口内脏 section 写盘（崩溃语义兜底，5 分钟一次）
             com.inf.farlands.serialize.SectionLifecycle.flushAllDirty(event.getServer());
             // 偏移表与数据同节奏落盘（否则运行中磁盘偏移表陈旧 → 重进 getSlot 错位丢 section）

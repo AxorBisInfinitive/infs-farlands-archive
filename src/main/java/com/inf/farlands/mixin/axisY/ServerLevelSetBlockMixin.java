@@ -1,7 +1,7 @@
 package com.inf.farlands.mixin.axisY;
 
+import com.inf.farlands.Config;
 import com.inf.farlands.EntitySectionWindow;
-import com.inf.farlands.serialize.SectionLifecycle;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
@@ -41,7 +41,7 @@ public abstract class ServerLevelSetBlockMixin {
             return;
         }
         int sectionY = pos.getY() >> 4;
-        if (EntitySectionWindow.isOutsideAllWindows(sectionY, SectionLifecycle.CLEANUP_MARGIN)) {
+        if (EntitySectionWindow.isOutsideAllWindows(sectionY, Config.fsaCleanupMargin)) {
             cir.setReturnValue(false);
         }
     }

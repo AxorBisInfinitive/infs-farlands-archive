@@ -1,5 +1,7 @@
 package com.inf.farlands.serialize;
 
+import com.inf.farlands.Config;
+
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -42,7 +44,6 @@ import net.minecraft.world.level.storage.LevelStorageSource;
  */
 public final class SectionIO {
 
-    private static final int CACHE_LIMIT = 128;
     private static final ExecutorService IO = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "farlands-fsa-io");
         t.setDaemon(true);
@@ -50,7 +51,7 @@ public final class SectionIO {
     });
 
     /** 主线程独占：打开的 fsa 文件缓存（LinkedHashMap 插入序 ≈ LRU，getOrOpen 提升）。 */
-    private static final Map<Path, SectionStorage> cache = new LinkedHashMap<>(CACHE_LIMIT, 0.75f, true);
+    private static final Map<Path, SectionStorage> cache = new LinkedHashMap<>(Config.fsaCacheLimit, 0.75f, true);
 
     /** 主线程访问：chunkKey → 读回在途 sectionY 集合。 */
     private static final ConcurrentHashMap<Long, IntSet> readingInFlight = new ConcurrentHashMap<>();
@@ -112,7 +113,7 @@ public final class SectionIO {
             Files.createDirectories(path.getParent());
             storage = SectionStorage.open(path, false);
             cache.put(path, storage);
-            if (cache.size() > CACHE_LIMIT) {
+            if (cache.size() > Config.fsaCacheLimit) {
                 // 淘汰最旧：缓存移除 + 先刷偏移表脏页（否则被淘汰文件的偏移表永不落盘 → 重进
                 // getSlot 读陈旧 offset → 丢 section）+ IO 队列 close（pending 写先执行，队列顺序保证）
                 Path oldest = cache.keySet().iterator().next();

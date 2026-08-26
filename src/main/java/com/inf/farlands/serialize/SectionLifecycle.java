@@ -13,6 +13,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import com.inf.farlands.Config;
 import com.inf.farlands.EntitySectionWindow;
 import com.inf.farlands.InfFarlands;
 import com.inf.farlands.WindowedChunk;
@@ -56,12 +57,8 @@ public final class SectionLifecycle {
 
     /** 每 tick 清理入队上限。 */
     public static final int CLEANUP_BUDGET = 1024;
-    /** 清理余量（section）：防边界抖动 + 保证"滑回读到的必然是已落盘数据"。 */
-    public static final int CLEANUP_MARGIN = 8;
     /** 每 tick 主线程 encode 上限（分摊预算，防卡 tick）。 */
     public static final int ENCODE_BUDGET = 256;
-    /** 定期持久化间隔（tick）：6000 = 5 分钟（20 tick/s）。 */
-    public static final long PERSIST_INTERVAL = 6000;
 
     /** 待编码单元：只存引用，编码时现取最新（主线程串行无竞态）。mode = cleanup 语义。 */
     private record EncodeUnit(LevelChunk chunk, int sectionY, boolean cleanup) {
@@ -109,7 +106,7 @@ public final class SectionLifecycle {
                 }
                 WindowedChunk wc = (WindowedChunk) lc;
                 // 增量扫描：只遍历窗口并集（±余量）外的 section——成本 O(log n + 边界外数)
-                wc.forEachOutsideWindows(CLEANUP_MARGIN, sy -> {
+                wc.forEachOutsideWindows(Config.fsaCleanupMargin, sy -> {
                     if (budget[0] <= 0) {
                         return;
                     }

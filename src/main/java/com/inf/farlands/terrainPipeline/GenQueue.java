@@ -46,7 +46,16 @@ public final class GenQueue {
     /** 生成任务队列（按距最近玩家距离优先级——近先生成；synchronized 保护，PriorityQueue 非线程安全）。 */
     private static final PriorityQueue<GenTask> QUEUE = new PriorityQueue<>(Comparator.comparingInt(GenTask::priority));
 
-    private static final ExecutorService POOL = Executors.newFixedThreadPool(4, r -> {
+    /** 生成 worker 线程数（Config.genWorkerThreads：0 = 自动 CPU 逻辑线程一半，1 = 单线程，N = 恰好 N）。 */
+    private static int genWorkerCount() {
+        int n = Config.genWorkerThreads;
+        if (n <= 0) {
+            n = Math.max(1, Runtime.getRuntime().availableProcessors() / 2);
+        }
+        return n;
+    }
+
+    private static final ExecutorService POOL = Executors.newFixedThreadPool(genWorkerCount(), r -> {
         Thread t = new Thread(r, "farlands-gen");
         t.setDaemon(true);
         return t;
