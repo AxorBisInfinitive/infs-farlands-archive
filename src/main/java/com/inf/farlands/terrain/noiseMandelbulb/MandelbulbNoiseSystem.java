@@ -33,10 +33,10 @@ public final class MandelbulbNoiseSystem implements NoiseSystem {
     /** scale = 2^30：可玩范围 ±2.147e9 / 2^30 = ±2.0 = 集合球 |c| ≤ 2，整个世界一个花朵。 */
     private static final double INV_SCALE = 1.0 / (1L << 30);
     /**
-     * 迭代上限（写死）：256——分形结构（花瓣/尖刺/自相似边界）依赖高迭代显现，
-     * 32 迭代表面仍偏平滑；256 更精细（性能代价：集合内格迭代满 256，实测看）。
+     * 迭代上限（写死）：1024——分形卷曲精度用户实测 256 仍不够，提到 1024。
+     * 性能代价显著：集合内格迭代满 1024（每格 ~2.5 万运算），核心区生成会明显慢，实测看。
      */
-    private static final int MAX_ITER = 256;
+    private static final int MAX_ITER = 1024;
 
     private static final BlockState AIR = Blocks.AIR.defaultBlockState();
     private static final BlockState OBSIDIAN = Blocks.OBSIDIAN.defaultBlockState();
