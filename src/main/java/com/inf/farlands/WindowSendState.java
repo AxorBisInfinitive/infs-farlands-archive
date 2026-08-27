@@ -5,6 +5,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
+import com.inf.farlands.terrainPipeline.GenQueue;
+
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 
@@ -43,9 +45,17 @@ public final class WindowSendState {
      * 窗口内非空 section 列表，按绝对 sectionY 升序。
      * calculateChunkSize 与 extractChunkData 必须共用同一过滤，
      * 否则 buffer 尺寸与实际写入不匹配。
+     *
+     * <p>fill/光照在途（GenQueue.isChunkBusy）的 chunk 返回空：genPool fill 线程
+     * 并发写 section 时，calculateChunkSize 与 extractChunkData 两次遍历间的
+     * section 集合/内容会不一致 → chunk 包 buffer 超支 CTD（迷宫高频生成触发）。
+     * 过滤后 section 稳定才打包发送；数据由 fill 完成后的 §5 section 包补齐。
      */
     @SuppressWarnings("null")
     public static List<Map.Entry<Integer, LevelChunkSection>> sendableSections(LevelChunk chunk) {
+        if (GenQueue.isChunkBusy(chunk)) {
+            return List.of(); // fill/光照在途：不读半成品 section，防打包竞态
+        }
         int minY = windowMinY(chunk);
         int maxY = minY + Config.verticalSimulationDistance * 2;
         List<Map.Entry<Integer, LevelChunkSection>> out = new ArrayList<>();
