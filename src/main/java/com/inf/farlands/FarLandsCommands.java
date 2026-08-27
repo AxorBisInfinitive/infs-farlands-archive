@@ -28,7 +28,7 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 
 /**
  * 诊断命令：/farlands section light dump —— 服务端 dump 玩家当前 section 的
- * sky/block 光照层全量矩阵 + 方块矩阵。op 权限。
+ * sky/block 光照层全量矩阵 + 方块数据。op 权限。
  * 注意：本类不引用任何客户端类，可被 dedicated server 加载；客户端命令在
  * ClientFarLandsCommands。
  */
@@ -91,7 +91,7 @@ public class FarLandsCommands {
         return 1;
     }
 
-    /** 方块矩阵独立命令：/farlands section blocks dump——light dump 不再包含方块矩阵。 */
+    /** 方块数据独立命令：/farlands section block dump——light dump 不再包含方块数据。 */
     @SuppressWarnings("null")
     private static int dumpBlocksCmd(CommandSourceStack source) {
         try {
@@ -188,7 +188,7 @@ public class FarLandsCommands {
         }
     }
 
-    /** 方块矩阵：. = 空气，# = 非空气——与光照矩阵对照，区分方块格的 0 为正常、空气格的 0 为异常 */
+    /** 方块数据：. = 空气，# = 非空气——与光照矩阵对照，区分方块格的 0 为正常、空气格的 0 为异常 */
     @SuppressWarnings("null")
     public static void dumpBlocks(Level level, SectionPos sec) {
         try {
