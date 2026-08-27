@@ -234,7 +234,9 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
     /** 服务端 chunk 卸载清理：side-channel 反查移除该 chunk 全部光照层，storage 不再随卸载增长。 */
     public void removeChunk(ChunkPos pos) {
         storage.removeChunk(ChunkPos.asLong(pos.x, pos.z));
-        // topSections 故意不清：stale 偏高 → O1 快速失败不触发。
+        // 清理该 column 的 topSections 条目，防随 chunk 卸载永存；remove 后 getLightValue
+        // 快速失败不触发 → 走搜索，层仍在 storage，正确。重载播种 updateTopSection re-merge。
+        this.topSections.remove(HashUtil.hashSection((long) pos.x, 0, (long) pos.z));
         // ConcurrentHashMap 让 initializeLight 在 commonPool 异步执行与主线程的
         // setDataLayer/updateSectionStatus 并发写安全；原 Long2IntOpenHashMap 并发写会
         // rehash 损坏 → AIOOBE CTD。

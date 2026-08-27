@@ -494,6 +494,7 @@ public final class SectionLifecycle {
                 }
                 if (pending.decrementAndGet() <= 0) {
                     SectionIO.unmarkReadingBatch(lc, windowSy);
+                    skySourcesReady(lc);
                     onDone.run();
                 }
             });
@@ -545,8 +546,19 @@ public final class SectionLifecycle {
             for (SectionIO.DecodedWithSy d : decodedList) {
                 applyDecoded(lc, d.sectionY(), d.decoded());
             }
+            skySourcesReady(lc);
             onDone.run();
         });
+    }
+
+    /** 读回完成触发：清理 SKY_WAITERS 中等待该 chunk 的条目，并触发邻居边界重播。
+     * 读回 chunk 的 SkyLightSources 未 fillFrom（source 全 minY）→ boundaryAllOpen false →
+     * 触发重播，重播用伪源与播种时一致，无新增错误；读回每 chunk 一次，低频。 */
+    private static void skySourcesReady(LevelChunk lc) {
+        if (lc.getLevel() instanceof ServerLevel sl
+                && sl.getChunkSource().getLightEngine() instanceof com.inf.farlands.light.FarLandsLightEngine fle) {
+            fle.onChunkSkySourcesReady(lc.getPos());
+        }
     }
 
     /** 读回结果应用，主线程：数据 + 光照 + stage + §5 补发。读回不标脏，磁盘已有。 */
