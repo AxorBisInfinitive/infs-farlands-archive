@@ -827,15 +827,20 @@ taskLocal.clear(); // 批次入口
                             int lowestE = rx == 15 ? neighborLowest(cx + 1, cz, 0, rz) : s0.getLowestSourceY(rx + 1, rz);
                             // L2：露天/未加载邻居（MIN=本 chunk 无源，MAX=跨 chunk 未加载/空气/露天）
                             // 自己播种填 15（或加载后播种）——本格水平传播冗余 → 方向位 false +
-                            // 不参与 neighborMin（塔顶全露天 seedCells ÷16）。down（by==baseY）
-                            // 保留：下方空 section 穿行（propagateFromEmptySections）到遮挡处。
+                            // 不参与 neighborMin（塔顶全露天 seedCells ÷16）。
+                            // L3：down 剪枝——下方 section 在本 chunk 播种循环内（keySet 含 sy-1）
+                            // → 该列光照由下方自己播种处理（填 15，时序：播种先填全部再统一传播）
+                            // → down 传播白检查跳过，冗余剪掉。下方 section 不存在（空/未创建）
+                            // → down 保留（propagateFromEmptySections 穿行到遮挡处）。atLowest
+                            // （非露天列地表向下进地下）不剪——地下光依赖传播，播种不填地表以下。
                             boolean nOpen = lowestN == Integer.MIN_VALUE || lowestN == Integer.MAX_VALUE;
                             boolean sOpen = lowestS == Integer.MIN_VALUE || lowestS == Integer.MAX_VALUE;
                             boolean wOpen = lowestW == Integer.MIN_VALUE || lowestW == Integer.MAX_VALUE;
                             boolean eOpen = lowestE == Integer.MIN_VALUE || lowestE == Integer.MAX_VALUE;
+                            boolean belowInSow = wc2.windowedAllSections().containsKey(sy - 1);
                             for (int by = maxY; by >= baseY; by--) {
                                 dl.set(rx, by - baseY, rz, 15);
-                                boolean down = by == baseY;
+                                boolean down = by == baseY && !belowInSow;
                                 boolean north = !nOpen && by < lowestN;
                                 boolean south = !sOpen && by < lowestS;
                                 boolean west = !wOpen && by < lowestW;
