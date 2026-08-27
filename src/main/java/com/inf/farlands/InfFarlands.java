@@ -280,6 +280,20 @@ public class InfFarlands {
             lastPlayerRoster = roster;
             windowChanged = true;
         }
+        // P2 动态优先级：玩家 chunk 位置变化 → 地形+光照队列按当前距离重排
+        // （快照旧/FIFO 无优先级 → 玩家附近任务延后——近的先算）。
+        for (ServerPlayer player : players) {
+            ChunkPos pc = player.chunkPosition();
+            if (GenQueue.updatePlayerPosition(pc.x, pc.z)) {
+                GenQueue.rebuildQueue();
+                for (ServerLevel lvl : server.getAllLevels()) {
+                    if (lvl.getChunkSource().getLightEngine() instanceof com.inf.farlands.light.FarLandsLightEngine fle) {
+                        fle.rebuildLightQueue();
+                    }
+                }
+                break; // 单机单玩家快照（多玩家可扩展最近玩家）
+            }
+        }
         // 实体 section 窗口并集更新（先于补触发，刷新用新窗口）
         EntitySectionWindow.update(players);
         if (windowChanged) {

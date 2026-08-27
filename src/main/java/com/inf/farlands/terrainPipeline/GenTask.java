@@ -33,8 +33,9 @@ public final class GenTask {
     private final LevelChunk chunk;
     /** 预加载模式：指定 section 集合（null = 窗口模式——collectSegments 用玩家窗口并集）。 */
     private final int[] preloadSections;
-    /** 该 chunk 到最近玩家的 XZ Chebyshev 距离（入队快照）——GenQueue PriorityQueue 排序，近先生成。 */
-    private final int priority;
+    /** 该 chunk 到最近玩家的 XZ Chebyshev 距离（入队快照，P2 玩家移动时 refreshPriority 重算）——
+     * GenQueue PriorityQueue 排序，近先生成。 */
+    private int priority;
 
     public GenTask(LevelChunk chunk) {
         this(chunk, null);
@@ -50,6 +51,11 @@ public final class GenTask {
     /** 距最近玩家距离（无玩家 → 0，退化为 FIFO）。 */
     int priority() {
         return this.priority;
+    }
+
+    /** P2：玩家位置变化时重算 priority（GenQueue.rebuildQueue 调用——修复快照旧）。 */
+    void refreshPriority() {
+        this.priority = computePriority(this.chunk);
     }
 
     private static int computePriority(LevelChunk chunk) {

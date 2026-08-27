@@ -46,6 +46,55 @@ public final class GenQueue {
     /** 生成任务队列（按距最近玩家距离优先级——近先生成；synchronized 保护，PriorityQueue 非线程安全）。 */
     private static final PriorityQueue<GenTask> QUEUE = new PriorityQueue<>(Comparator.comparingInt(GenTask::priority));
 
+    // ---- P2 动态优先级 ----
+    // 玩家位置快照（onServerTick 更新）：队列按入队快照距离排序，玩家移动后顺序旧——
+    // 玩家附近任务延后。位置变化时 rebuildQueue 重算全部任务 priority + 重新堆化。
+    private static volatile int playerChunkX = Integer.MIN_VALUE;
+    private static volatile int playerChunkZ = Integer.MIN_VALUE;
+
+    /** onServerTick 更新玩家位置；返回位置是否变化（变化才重排——静止零开销）。 */
+    public static boolean updatePlayerPosition(int cx, int cz) {
+        if (cx == playerChunkX && cz == playerChunkZ) {
+            return false;
+        }
+        playerChunkX = cx;
+        playerChunkZ = cz;
+        return true;
+    }
+
+    /** 当前玩家快照下的 chunk 距离（Chebyshev——光照队列重排共用；无玩家 → 0）。 */
+    public static int priorityOf(ChunkPos cp) {
+        int px = playerChunkX, pz = playerChunkZ;
+        if (px == Integer.MIN_VALUE) {
+            return 0;
+        }
+        return Math.max(Math.abs(cp.x - px), Math.abs(cp.z - pz));
+    }
+
+    /** priorityOf 的 long key 版（光照队列重排 comparator 用——免 new ChunkPos 分配）。 */
+    public static int priorityOf(long chunkKey) {
+        int px = playerChunkX, pz = playerChunkZ;
+        if (px == Integer.MIN_VALUE) {
+            return 0;
+        }
+        return Math.max(Math.abs(ChunkPos.getX(chunkKey) - px), Math.abs(ChunkPos.getZ(chunkKey) - pz));
+    }
+
+    /** P2：玩家位置变化 → 全部在途任务按当前距离重排（快照旧修复）。 */
+    public static void rebuildQueue() {
+        synchronized (QUEUE) {
+            if (QUEUE.isEmpty()) {
+                return;
+            }
+            List<GenTask> all = new ArrayList<>(QUEUE);
+            QUEUE.clear();
+            for (GenTask t : all) {
+                t.refreshPriority(); // 按当前玩家位置重算
+                QUEUE.offer(t);      // 重新堆化
+            }
+        }
+    }
+
     /** 生成 worker 线程数（Config.genWorkerThreads：0 = 自动 CPU 逻辑线程一半，1 = 单线程，N = 恰好 N）。 */
     private static int genWorkerCount() {
         int n = Config.genWorkerThreads;

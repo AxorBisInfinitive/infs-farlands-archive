@@ -113,6 +113,27 @@ public final class FarLandsLightQueue {
         }
     }
 
+    /** P2：玩家位置变化 → 队列按距玩家距离重排（近的先处理——原 FIFO 远处先入队先处理，
+     * 玩家附近光照延后）。无分配 comparator（ChunkPos.getX/Z 静态）。与 nextDirty 同锁互斥。 */
+    public void rebuildQueue() {
+        synchronized (pendingWork) {
+            if (pendingWork.isEmpty()) {
+                return;
+            }
+            long[] keys = new long[pendingWork.size()];
+            int n = 0;
+            while (!pendingWork.isEmpty()) {
+                keys[n++] = pendingWork.dequeueLong();
+            }
+            it.unimi.dsi.fastutil.longs.LongArrays.quickSort(keys, 0, n, (a, b) ->
+                    Integer.compare(com.inf.farlands.terrainPipeline.GenQueue.priorityOf(a),
+                            com.inf.farlands.terrainPipeline.GenQueue.priorityOf(b)));
+            for (int i = 0; i < n; i++) {
+                pendingWork.enqueue(keys[i]);
+            }
+        }
+    }
+
     /** 从 map 取走任务并标记执行中。 */
     public ChunkWork takeTask(long key) {
         ChunkWork tasks = workMap.remove(key);
