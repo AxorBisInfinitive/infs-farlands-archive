@@ -227,12 +227,8 @@ public final class MazeNoiseSystem implements NoiseSystem {
             if (rx <= CELL_XZ - 1 && rz <= CELL_XZ - 1) { // Y 隔断面 3×3
                 if (isOpen(gx, gy, gz, 0, 1, 0)) {
                     // 垂直井口开口：贴壁列挂藤蔓（衔接隔断层 1 格，玩家可全高攀爬）
-                    int dir = vineDir(gx, gy, gz);
-                    if (dir == 0 && rx == 1 && rz == 0) return VINE_NORTH;
-                    if (dir == 1 && rx == 0 && rz == 1) return VINE_WEST;
-                    if (dir == 2 && rx == 2 && rz == 1) return VINE_EAST;
-                    if (dir == 3 && rx == 1 && rz == 2) return VINE_SOUTH;
-                    return AIR;
+                    BlockState vine = vineAt(gx, gy, gz, rx, rz);
+                    return vine != null ? vine : AIR;
                 }
                 // 天花板灯：嵌在未打通的 Y 隔断层中央（通道净高保持 5），每 4 格 1 盏
                 if (rx == 1 && rz == 1 && (gx & 3) == 0 && (gz & 3) == 0) {
@@ -247,34 +243,50 @@ public final class MazeNoiseSystem implements NoiseSystem {
         if (!u.valid[id]) {
             return wall(x, y, z); // 无效格（非树节点）
         }
-        // 藤蔓：垂直井（与 gy±1 打通）内贴壁中央列，从通道底到通道顶全高连续。
-        // 当前格无壁（四叉）时链方向向上扫描（悬空链：由上方藤蔓支撑，穿过无壁段）。
+        // 藤蔓：垂直井（与 gy±1 打通）内多条贴壁链（每个实心壁方向 1 条，中央列），
+        // 从通道底到通道顶全高连续；四叉（全无壁）时悬空链兜底（向上扫描链方向）。
         if (ry <= CELL_Y - 1 && rx <= CELL_XZ - 1
                 && (isOpen(gx, gy, gz, 0, 1, 0) || isOpen(gx, gy, gz, 0, -1, 0))) {
-            int dir = vineDir(gx, gy, gz);
+            BlockState vine = vineAt(gx, gy, gz, rx, rz);
+            if (vine != null) {
+                return vine;
+            }
+        }
+        return AIR;
+    }
+
+    /** 垂直井口内该通道块 (rx,rz) 的藤蔓方块：每个实心壁方向各 1 条贴壁链（中央列）；
+     *  全无壁（四叉）→ 悬空链（向上扫描链上第一个有壁格的方向）。非藤蔓返回 null。 */
+    private BlockState vineAt(int gx, int gy, int gz, int rx, int rz) {
+        boolean wallN = !isOpen(gx, gy, gz, 0, 0, -1);
+        boolean wallW = !isOpen(gx, gy, gz, -1, 0, 0);
+        boolean wallE = !isOpen(gx, gy, gz, 1, 0, 0);
+        boolean wallS = !isOpen(gx, gy, gz, 0, 0, 1);
+        if (wallN && rz == 0 && rx == 1) return VINE_NORTH;
+        if (wallW && rx == 0 && rz == 1) return VINE_WEST;
+        if (wallE && rx == 2 && rz == 1) return VINE_EAST;
+        if (wallS && rz == 2 && rx == 1) return VINE_SOUTH;
+        if (!wallN && !wallW && !wallE && !wallS) {
+            // 四叉：悬空链——链由上方第一个有壁格垂下，穿过无壁段（每格由上方藤蔓支撑）
+            int dir = vineHangDir(gx, gy, gz);
             if (dir == 0 && rz == 0 && rx == 1) return VINE_NORTH;
             if (dir == 1 && rx == 0 && rz == 1) return VINE_WEST;
             if (dir == 2 && rx == 2 && rz == 1) return VINE_EAST;
             if (dir == 3 && rz == 2 && rx == 1) return VINE_SOUTH;
         }
-        return AIR;
+        return null;
     }
 
-    /** 藤蔓链方向：当前格 4 方向第一个实心水平隔断；无壁则向上沿垂直井链扫描，
-     *  找链上第一个有壁格的方向（链由该格向下延伸，无壁段由上方藤蔓支撑 = 悬空）。
-     *  整条链无壁或超扫描上限 → -1（不挂）。 */
-    private int vineDir(int gx, int gy, int gz) {
-        int dir = vineWallDirLocal(gx, gy, gz);
-        if (dir != -1) {
-            return dir;
-        }
+    /** 悬空链方向：当前格无壁时向上沿垂直井链扫描，找链上第一个有壁格的方向；
+     *  链由该格向下延伸，无壁段由上方藤蔓支撑 = 悬空。整条链无壁或超上限 → -1。 */
+    private int vineHangDir(int gx, int gy, int gz) {
         int gy2 = gy + 1;
         int scan = 0;
         while (scan < MAX_VINE_SCAN) {
             if (!fullyInWorld(gx, gy2, gz)) {
                 return -1; // 世界顶
             }
-            dir = vineWallDirLocal(gx, gy2, gz);
+            int dir = vineWallDirLocal(gx, gy2, gz);
             if (dir != -1) {
                 return dir;
             }
