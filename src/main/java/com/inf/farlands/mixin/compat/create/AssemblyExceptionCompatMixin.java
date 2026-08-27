@@ -77,7 +77,12 @@ public abstract class AssemblyExceptionCompatMixin {
         if (nbt.contains("Position")) {
             Tag posTag = nbt.get("Position");
             BlockPos pos;
-            if (posTag != null && posTag.getId() == Tag.TAG_COMPOUND) {
+            if (posTag != null && posTag.getId() == Tag.TAG_INT_ARRAY) {
+                // 1.21+ BlockPos NBT 格式：NbtUtils.writeBlockPos 输出 [I;x,y,z]
+                int[] arr = ((net.minecraft.nbt.IntArrayTag) posTag).getAsIntArray();
+                pos = new BlockPos(arr[0], arr[1], arr[2]);
+            } else if (posTag != null && posTag.getId() == Tag.TAG_COMPOUND) {
+                // 1.20.4- BlockPos NBT 格式：{X,Y,Z}
                 CompoundTag posC = (CompoundTag) posTag;
                 pos = new BlockPos(posC.getInt("X"), posC.getInt("Y"), posC.getInt("Z"));
             } else {

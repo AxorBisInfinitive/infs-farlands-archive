@@ -74,9 +74,13 @@ public abstract class DisplayTargetCompatMixin {
         cir.setReturnValue(false);
     }
 
-    /** 双格式兼容：compound（本 mod 三 int）优先；long（旧 paletted 存档，vanilla 位布局）走位解码。 */
+    /** 双格式兼容：IntArrayTag（1.21+ writeBlockPos 输出）优先；compound（1.20.4-）次之；long（旧 paletted，vanilla 位布局）走位解码。 */
     private static BlockPos readReservedPos(CompoundTag compound, String key) {
         Tag posTag = compound.get(key);
+        if (posTag != null && posTag.getId() == Tag.TAG_INT_ARRAY) {
+            int[] arr = ((net.minecraft.nbt.IntArrayTag) posTag).getAsIntArray();
+            return new BlockPos(arr[0], arr[1], arr[2]);
+        }
         if (posTag != null && posTag.getId() == Tag.TAG_COMPOUND) {
             CompoundTag posC = (CompoundTag) posTag;
             return new BlockPos(posC.getInt("X"), posC.getInt("Y"), posC.getInt("Z"));
