@@ -65,7 +65,11 @@ public final class MazeNoiseSystem implements NoiseSystem {
     private static final BlockState OBSIDIAN = Blocks.OBSIDIAN.defaultBlockState();
     private static final BlockState CRYING_OBSIDIAN = Blocks.CRYING_OBSIDIAN.defaultBlockState();
     private static final BlockState SEA_LANTERN = Blocks.SEA_LANTERN.defaultBlockState();
+    /** 藤蔓状态：墙在 -Z/-X/+X/+Z 侧分别 = NORTH/WEST/EAST/SOUTH（附着面朝外）。 */
     private static final BlockState VINE_NORTH = Blocks.VINE.defaultBlockState().setValue(VineBlock.NORTH, true);
+    private static final BlockState VINE_WEST = Blocks.VINE.defaultBlockState().setValue(VineBlock.WEST, true);
+    private static final BlockState VINE_EAST = Blocks.VINE.defaultBlockState().setValue(VineBlock.EAST, true);
+    private static final BlockState VINE_SOUTH = Blocks.VINE.defaultBlockState().setValue(VineBlock.SOUTH, true);
 
     // ---- 单元数据 ----
 
@@ -211,15 +215,28 @@ public final class MazeNoiseSystem implements NoiseSystem {
             }
             return wall(x, y, z); // 角块
         }
-        if (ry == PERIOD_Y - 1) {
-            if (rx <= CELL_XZ - 1 && rz <= CELL_XZ - 1) { // Y 隔断面 3×3
-                return isOpen(gx, gy, gz, 0, 1, 0) ? AIR : wall(x, y, z);
-            }
-            return wall(x, y, z);
-        }
         if (rz == PERIOD_XZ - 1) {
             if (rx <= CELL_XZ - 1 && ry <= CELL_Y - 1) { // Z 隔断面 3×5
                 return isOpen(gx, gy, gz, 0, 0, 1) ? AIR : wall(x, y, z);
+            }
+            return wall(x, y, z);
+        }
+        if (ry == PERIOD_Y - 1) {
+            if (rx <= CELL_XZ - 1 && rz <= CELL_XZ - 1) { // Y 隔断面 3×3
+                if (isOpen(gx, gy, gz, 0, 1, 0)) {
+                    // 垂直井口开口：贴壁列挂藤蔓（衔接隔断层 1 格，玩家可全高攀爬）
+                    int dir = vineWallDir(gx, gy, gz);
+                    if (dir == 0 && rx == 1 && rz == 0) return VINE_NORTH;
+                    if (dir == 1 && rx == 0 && rz == 1) return VINE_WEST;
+                    if (dir == 2 && rx == 2 && rz == 1) return VINE_EAST;
+                    if (dir == 3 && rx == 1 && rz == 2) return VINE_SOUTH;
+                    return AIR;
+                }
+                // 天花板灯：嵌在未打通的 Y 隔断层中央（通道净高保持 5），每 4 格 1 盏
+                if (rx == 1 && rz == 1 && (gx & 3) == 0 && (gz & 3) == 0) {
+                    return SEA_LANTERN;
+                }
+                return wall(x, y, z);
             }
             return wall(x, y, z);
         }
@@ -228,17 +245,25 @@ public final class MazeNoiseSystem implements NoiseSystem {
         if (!u.valid[id]) {
             return wall(x, y, z); // 无效格（非树节点）
         }
-        // 灯柱：有效格且水平每 4 格 1 盏，通道顶中央 (1,4,1)
-        if (rx == 1 && ry == 4 && rz == 1 && (gx & 3) == 0 && (gz & 3) == 0) {
-            return SEA_LANTERN;
-        }
-        // 藤蔓：垂直打通（与 gy+1 树边/门）且贴 -Z 实心壁 → 挂藤蔓（可攀爬）
-        if (ry <= CELL_Y - 1 && rz == 0 && rx <= CELL_XZ - 1
-                && isOpen(gx, gy, gz, 0, 1, 0)
-                && !isOpen(gx, gy, gz, 0, 0, -1)) {
-            return VINE_NORTH;
+        // 藤蔓：垂直井（与 gy±1 打通）内贴壁中央列，从通道底到通道顶全高连续
+        if (ry <= CELL_Y - 1 && rx <= CELL_XZ - 1
+                && (isOpen(gx, gy, gz, 0, 1, 0) || isOpen(gx, gy, gz, 0, -1, 0))) {
+            int dir = vineWallDir(gx, gy, gz);
+            if (dir == 0 && rz == 0 && rx == 1) return VINE_NORTH;
+            if (dir == 1 && rx == 0 && rz == 1) return VINE_WEST;
+            if (dir == 2 && rx == 2 && rz == 1) return VINE_EAST;
+            if (dir == 3 && rz == 2 && rx == 1) return VINE_SOUTH;
         }
         return AIR;
+    }
+
+    /** 垂直井贴壁方向：确定性顺序 -Z, -X, +X, +Z 选第一个实心水平隔断；无壁返回 -1。 */
+    private int vineWallDir(int gx, int gy, int gz) {
+        if (!isOpen(gx, gy, gz, 0, 0, -1)) return 0; // -Z 壁
+        if (!isOpen(gx, gy, gz, -1, 0, 0)) return 1; // -X 壁
+        if (!isOpen(gx, gy, gz, 1, 0, 0)) return 2; // +X 壁
+        if (!isOpen(gx, gy, gz, 0, 0, 1)) return 3; // +Z 壁
+        return -1;
     }
 
     // ---- 隔断判定 ----
