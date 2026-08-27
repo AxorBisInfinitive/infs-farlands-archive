@@ -27,8 +27,9 @@ import net.minecraft.world.level.levelgen.PositionalRandomFactory;
  *
  * <p>确定性（相对世界种子）：单元 = 8³ 格，单元种子 = hashPos(seed, ux,uy,uz)，
  * 单元内迭代 DFS 在"有效格"（格块范围完全在可玩范围）上生成完美迷宫（树）；
- * 单元间每对相邻有效单元共享面 1 个确定性门（面种子 = hashPos(seed^dirSalt, 单元)，
- * 面内 (ly,lz) 选中格对）；墙材质 = LegacyPerlinNoise 低频分区（黑曜石/哭泣黑曜石）；
+ * 单元间门 = C1 稀疏规则（3D 网格模拟验证连通）：X 面恒开（主干）、Y 面 ⟺ ux 偶、
+ * Z 面 ⟺ ux 偶 && uy 偶——门数 6 → ~3.4/单元，死路显著增多（单元边界 Y/Z 多为墙）；
+ * 墙材质 = LegacyPerlinNoise 低频分区（黑曜石/哭泣黑曜石）；
  * 通道顶部每 4 格 1 盏海晶灯；垂直打通井壁挂藤蔓（可攀爬，CLIMBABLE tag）。
  *
  * <p>壳封口（保证外部仅两口）：
@@ -333,7 +334,9 @@ public final class MazeNoiseSystem implements NoiseSystem {
             if (dy == -1) return !u.wallY[idx(lx, ly - 1, lz)];
             return !u.wallZ[idx(lx, ly, lz - 1)];
         }
-        // 跨单元 → 门：规范面（较小单元 + 方向码）hash 选中面内 (ly,lz)
+        // 跨单元 → 门：C1 稀疏门规则（3D 网格模拟验证：严格连通、无孤岛，最小度 2）。
+        // 门开条件：X 面恒开（连通主干）；Y 面 ⟺ ux 偶；Z 面 ⟺ ux 偶 && uy 偶。
+        // 门数 6 → ~3.4/单元（死路显著增多：单元边界 Y/Z 方向多为墙）。
         int fx, fy, fz, code;
         if (uAx != uBx) {
             if (uAx < uBx) { fx = uAx; fy = uAy; fz = uAz; } else { fx = uBx; fy = uBy; fz = uBz; }
@@ -345,6 +348,13 @@ public final class MazeNoiseSystem implements NoiseSystem {
             if (uAz < uBz) { fx = uAx; fy = uAy; fz = uAz; } else { fx = uBx; fy = uBy; fz = uBz; }
             code = 2;
         }
+        if (code == 1 && (fx & 1) != 0) {
+            return false; // Y 门：ux 奇 → 不开（死路）
+        }
+        if (code == 2 && ((fx & 1) != 0 || (fy & 1) != 0)) {
+            return false; // Z 门：ux 或 uy 奇 → 不开（死路）
+        }
+        // 门位置：faceSeed hash 选中面内格对（同 C1 规则内每个开门面的门位）
         long faceSeed = HashUtil.hashPos(fx, fy, fz) ^ worldSeed ^ DIR_SALT[code];
         int s1 = (int) (faceSeed >>> 32) & UNIT_MASK;
         int s2 = (int) faceSeed & UNIT_MASK;
