@@ -967,7 +967,7 @@ clearSectionCache(); // M3 任务入口
             // 塔顶世界大部分格子空气，JFR getState 21.2%）。columnMasksIfReady 不 rebuild：
             // 懒创建空 section 掩码 null → 走 palette（防 ensure 扫 4096 格风暴）。
             short[] masks = ((com.inf.farlands.light.IColumnMasks) s).farlands$columnMasksIfReady();
-            if (masks != null && (masks[x + z * 16] & (1 << (y & 15))) == 0) {
+            if (masks != null && (masks[(x & 15) + (z & 15) * 16] & (1 << (y & 15))) == 0) {
                 return Blocks.AIR.defaultBlockState();
             }
             return s.getBlockState(x & 15, y & 15, z & 15);
