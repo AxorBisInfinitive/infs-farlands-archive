@@ -30,7 +30,9 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.chunk.ImposterProtoChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.LightChunk;
 import net.minecraft.world.level.chunk.LightChunkGetter;
+import net.minecraft.world.level.lighting.ChunkSkyLightSources;
 import net.minecraft.world.level.lighting.LayerLightEventListener;
 
 /**
@@ -68,8 +70,53 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
         // 诊断：重播触发数（= 本次 fillFrom 后需重播的 waiter 总数）
         com.inf.farlands.diag.SeedDiag.replayTriggers.add(waiters.size());
         for (long wk : waiters) {
+            // R1-B：pos 面向 waiter 的 16 边界列全露天（getLowestSourceY 全 MIN_VALUE）→
+            // waiter 往 pos 的方向位与 fill 中（MIN）相同（L2 剪枝）→ 重播无效果，跳过。
+            if (boundaryAllOpen(pos, wk)) {
+                continue;
+            }
             enqueueLightSeeding(new ChunkPos(wk));
         }
+    }
+
+    /** pos fillFrom 后面向 waiter 的边界列是否全露天（R1-B 跳过判定）。 */
+    private boolean boundaryAllOpen(ChunkPos pos, long waiterKey) {
+        int cx = pos.x, cz = pos.z;
+        int wcx = ChunkPos.getX(waiterKey), wcz = ChunkPos.getZ(waiterKey);
+        LightChunk lc = chunkSource.getChunkForLighting(cx, cz);
+        if (lc == null) {
+            return false; // 保守：无法判断 → 重播
+        }
+        ChunkSkyLightSources src = lc.getSkyLightSources();
+        if (src == null) {
+            return false; // 保守（fill 中不触发本方法——fillFrom 完成才到，防御）
+        }
+        if (wcz < cz) { // waiter 在北 → pos 的 z==15 列
+            for (int i = 0; i < 16; i++) {
+                if (src.getLowestSourceY(i, 15) != Integer.MIN_VALUE) {
+                    return false;
+                }
+            }
+        } else if (wcz > cz) { // waiter 在南 → pos 的 z==0 列
+            for (int i = 0; i < 16; i++) {
+                if (src.getLowestSourceY(i, 0) != Integer.MIN_VALUE) {
+                    return false;
+                }
+            }
+        } else if (wcx < cx) { // waiter 在西 → pos 的 x==15 列
+            for (int i = 0; i < 16; i++) {
+                if (src.getLowestSourceY(15, i) != Integer.MIN_VALUE) {
+                    return false;
+                }
+            }
+        } else { // waiter 在东 → pos 的 x==0 列
+            for (int i = 0; i < 16; i++) {
+                if (src.getLowestSourceY(0, i) != Integer.MIN_VALUE) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     /** 播种任务（lightChunk + 邻居 fillFrom 触发的边界修正重播共用）。 */
@@ -77,20 +124,16 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
         FarLandsLightQueue.ChunkWork tasks = queue.queueChunkLighting(pos, () -> {
             // 诊断：重播播种执行次数
             com.inf.farlands.diag.SeedDiag.replayRuns.increment();
+            // R1-A：重播只播 sky 边界列增量（邻居 fillFrom 后方向位修正）——block 光来自
+            // 方块发光、不受邻居 fillFrom 影响，跳过 block 播种/传播；边界列传播自然扩散内部。
             FarLandsSkyLightEngine sky = getSkyForTask();
-            FarLandsBlockLightEngine blk = getBlockForTask();
             try {
-                blk.propagateLightSources(pos);
                 if (skyEngine != null) {
-                    sky.propagateLightSources(pos);
-                }
-                blk.runPropagation();
-                if (skyEngine != null) {
+                    sky.propagateLightSourcesBoundary(pos);
                     sky.runPropagation();
                 }
             } finally {
                 releaseSky(sky);
-                releaseBlock(blk);
             }
         });
         // 必须 onEnqueued（addWorkRef + CHUNK_WORK_TICKET）：executeTask 完成时无条件

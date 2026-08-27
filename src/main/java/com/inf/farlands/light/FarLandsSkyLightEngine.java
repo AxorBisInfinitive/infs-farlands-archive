@@ -713,7 +713,15 @@ taskLocal.clear(); // 批次入口
 
     public void propagateLightSources(ChunkPos pos) {
         synchronized (queueLock) {
-            propagateLightSourcesLocked(pos);
+            propagateLightSourcesLocked(pos, false);
+        }
+    }
+
+    /** 重播专用（R1）：只播 XZ 边界列（rx/rz ∈ {0,15}）——邻居 fillFrom 后方向位修正只影响
+     * 边界列（内部列邻居是本 chunk 内部，未变）；边界列传播自然扩散内部。 */
+    public void propagateLightSourcesBoundary(ChunkPos pos) {
+        synchronized (queueLock) {
+            propagateLightSourcesLocked(pos, true);
         }
     }
 
@@ -755,7 +763,7 @@ taskLocal.clear(); // 批次入口
         FarLandsLightEngine.registerSkyWaiter(ChunkPos.asLong(cx + 1, cz), selfKey);
     }
 
-    private void propagateLightSourcesLocked(ChunkPos pos) {
+    private void propagateLightSourcesLocked(ChunkPos pos, boolean boundaryOnly) {
         int cx = pos.x, cz = pos.z;
         // 诊断：本批播种 putBlock 格数（局部累加，方法末尾一次性 add）
         long cellsLocal = 0;
@@ -813,6 +821,10 @@ taskLocal.clear(); // 批次入口
 
                 for (int rx = 0; rx < 16; rx++) {
                     for (int rz = 0; rz < 16; rz++) {
+                        // R1：重播只播边界列（方向位修正只影响边界——内部列邻居是本 chunk）
+                        if (boundaryOnly && rx != 0 && rx != 15 && rz != 0 && rz != 15) {
+                            continue;
+                        }
                         int lowest0 = s0.getLowestSourceY(rx, rz);
                         if (lowest0 == Integer.MIN_VALUE) {
                             // 露天列（fillFrom 从最高到最低非空 section 该列无遮挡——真露天）：
