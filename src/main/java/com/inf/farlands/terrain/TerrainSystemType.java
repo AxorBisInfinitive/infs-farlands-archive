@@ -22,5 +22,7 @@ public enum TerrainSystemType {
     /** Mandelbox：整个世界一个分形（box fold + sphere fold），scale=2^30，纯折叠/缩放无超越函数。 */
     MANDELBOX,
     /** 闪长岩填充：整个世界所有坐标全部填满闪长岩（与 VOID 纯空气相反），普通测试用基底。 */
-    DIORITE
+    DIORITE,
+    /** WaterWorld：整个世界所有坐标全部是水，无一例外。 */
+    WATER_WORLD
 }
