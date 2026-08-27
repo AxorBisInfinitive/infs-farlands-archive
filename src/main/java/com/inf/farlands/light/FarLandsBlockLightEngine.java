@@ -73,6 +73,11 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
     private int lastSecZ2 = Integer.MIN_VALUE;
     private LevelChunkSection lastSec2;
 
+    // P5：任务内 section 缓存（getState 2-slot miss 时查——传播任务 section 集合有限，
+    // 首访后全命中，免 CHM.get(sy) 装箱+桶查）。与 taskLocal 同生命周期（任务入口 clear）。
+    private final Long2ObjectOpenHashMap<LevelChunkSection> taskSections =
+            new Long2ObjectOpenHashMap<>(128);
+
     private DataLayer localGet(long sec) {
         DataLayer dl = taskLocal.get(sec);
         if (dl == null) {
@@ -489,7 +494,7 @@ clearSectionCache(); // M3 任务入口
 
     // ==================== 方块访问 ====================
 
-    /** M3/O1：任务入口清 section 缓存（2-slot，防跨任务读旧 section——客户端包替换新对象）。 */
+    /** M3/O1/P5：任务入口清 section 缓存（2-slot + 任务内缓存，防跨任务读旧 section）。 */
     private void clearSectionCache() {
         this.lastSecX1 = Integer.MIN_VALUE;
         this.lastSecY1 = Integer.MIN_VALUE;
@@ -499,6 +504,7 @@ clearSectionCache(); // M3 任务入口
         this.lastSecY2 = Integer.MIN_VALUE;
         this.lastSecZ2 = Integer.MIN_VALUE;
         this.lastSec2 = null;
+        this.taskSections.clear();
     }
 
     // M3/O1：坐标版 getState + 2-slot section 缓存——传播调用点坐标已知（省 mutablePos + CHM.get 装箱）。
@@ -514,7 +520,15 @@ clearSectionCache(); // M3 任务入口
             if (lc == null) {
                 return Blocks.BEDROCK.defaultBlockState();
             }
-            s = lc instanceof WindowedChunk wc ? wc.windowedAllSections().get(sy) : null;
+            // P5：先查任务内 section 缓存（fastutil 无装箱）——CHM.get 只剩任务内首访
+            long secKey = HashUtil.hashSection((long) sx, (long) sy, (long) sz);
+            s = this.taskSections.get(secKey);
+            if (s == null) {
+                s = lc instanceof WindowedChunk wc ? wc.windowedAllSections().get(sy) : null;
+                if (s != null) { // 不缓存 null section（fastutil get null 歧义；null section 极少）
+                    this.taskSections.put(secKey, s);
+                }
+            }
             // LRU：旧 slot1 降级 slot2，新值进 slot1
             this.lastSecX2 = this.lastSecX1;
             this.lastSecY2 = this.lastSecY1;
