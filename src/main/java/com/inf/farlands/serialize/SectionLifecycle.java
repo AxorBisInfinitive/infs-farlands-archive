@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedDeque;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import com.inf.farlands.Config;
@@ -35,6 +36,7 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.lighting.LevelLightEngine;
 
 /**
@@ -122,15 +124,103 @@ public final class SectionLifecycle {
         }
     }
 
+    /** 卸载编码在途任务数，关服等待用，任务 finally 递减。 */
+    private static final AtomicInteger ENCODE_TASKS_IN_FLIGHT = new AtomicInteger();
+
     /** 卸载时写该 chunk 全部脏 section，ChunkMap.scheduleUnload 调用，unloadQueue 线程。
      * 生成/光照在途即 isChunkBusy → 跳过：半成品/光照未就绪不落盘，数据由光照完成补触发
      * persistChunkDirty 兜底写盘。fill 在途由 GEN_WORK_TICKET 保加载，不卸载；light 在途
-     * 由 CHUNK_WORK_TICKET 保加载——卸载时不在途，写盘数据完整，含光照。 */
+     * 由 CHUNK_WORK_TICKET 保加载——卸载时不在途，写盘数据完整，含光照。
+     * A1'：编码提交 genPool 执行，不占主线程预算、不阻塞 unloadQueue——flushChunk 返回后
+     * LevelChunk 引用即释放（闭包只被 genPool 任务短暂持有）。并发约定：cleanup 主线程
+     * 可能并发删除本 chunk 窗口外 section——编码读 null/旧引用均无害，cleanup 只删磁盘
+     * 已有或已入队的 section；同一 section 的重复写幂等。 */
     public static void flushChunk(LevelChunk lc) {
         if (GenQueue.isChunkBusy(lc)) {
             return;
         }
-        enqueueDirty(lc);
+        ServerLevel level = (ServerLevel) lc.getLevel();
+        ENCODE_TASKS_IN_FLIGHT.incrementAndGet();
+        try {
+            GenQueue.submitEncodeTask(() -> {
+                try {
+                    encodeAndSubmit(lc, level);
+                } finally {
+                    ENCODE_TASKS_IN_FLIGHT.decrementAndGet();
+                }
+            });
+        } catch (RejectedExecutionException e) {
+            ENCODE_TASKS_IN_FLIGHT.decrementAndGet();
+            // 池关闭：编码丢弃，数据由重进重生成兜底
+        }
+    }
+
+    /** genPool 线程：现取现编码该 chunk 全部脏 section，回主线程 prepareWrite + submitWrite。
+     * 提交前验证 chunk 对象未变——已重新加载为新对象则丢弃该编码，数据由新 chunk 的写盘
+     * 路径处理，防旧数据覆盖新数据。验证 null 或同一对象均提交（未重载 = 正常卸载）。 */
+    private static void encodeAndSubmit(LevelChunk lc, ServerLevel level) {
+        ChunkPos cp = lc.getPos();
+        // path → (entry, slotIdx, sy)
+        Map<Path, List<Object[]>> byFile = new LinkedHashMap<>();
+        for (Integer sy : ((WindowedChunk) lc).windowedAllSections().keySet()) {
+            if (!((WindowedChunk) lc).isSectionDirty(sy)) {
+                continue;
+            }
+            byte[] entry = encodeNow(lc, sy);
+            if (entry == null) {
+                continue;
+            }
+            Path path = SectionIO.filePath(level, cp.x, cp.z, sy);
+            byFile.computeIfAbsent(path, k -> new ArrayList<>())
+                    .add(new Object[] { entry, SectionStorage.slotIndex(cp.x & 31, cp.z & 31, sy & 31), sy });
+        }
+        if (byFile.isEmpty()) {
+            return;
+        }
+        SectionIO.runOnMainThread(() -> {
+            // 验证：chunk 未重新加载（同一对象或已完全卸载）才提交
+            ChunkAccess ca = level.getChunk(cp.x, cp.z, ChunkStatus.FULL, false);
+            if (ca != null && ca != lc) {
+                return; // 重新加载为新对象 → 丢弃旧编码
+            }
+            for (Map.Entry<Path, List<Object[]>> e : byFile.entrySet()) {
+                Path path = e.getKey();
+                SectionStorage st = SectionIO.getOrOpen(path);
+                List<SectionStorage.PendingWrite> batch = new ArrayList<>();
+                for (Object[] meta : e.getValue()) {
+                    SectionStorage.PendingWrite pw = st.prepareWrite((Integer) meta[1], (byte[]) meta[0]);
+                    if (pw != null) {
+                        batch.add(pw);
+                    }
+                }
+                if (!batch.isEmpty()) {
+                    // 卸载路径：onAllDone 只 commit，不 clearDirty——chunk 已释放，dirty 随对象消亡
+                    SectionIO.submitWrite(level, path, batch, () -> {
+                        SectionStorage st2 = SectionIO.getOrOpen(path);
+                        for (SectionStorage.PendingWrite pw : batch) {
+                            st2.commitWrite(pw);
+                        }
+                    });
+                }
+            }
+        }, level);
+    }
+
+    /** 关服：等卸载编码任务全部提交，有界。genPool 执行编码 → runOnMainThread 提交
+     * prepareWrite+submitWrite——循环内反复 drain 主线程以消费提交回调。超时：未提交的
+     * 编码丢弃，重进重生成兜底。必须在 awaitIODrain 之前调用，否则编码任务提交的
+     * IO 写未被等待。 */
+    public static void awaitEncodeTasks(MinecraftServer server, long timeoutMs) {
+        long deadline = System.currentTimeMillis() + timeoutMs;
+        while (System.currentTimeMillis() < deadline && ENCODE_TASKS_IN_FLIGHT.get() > 0) {
+            SectionIO.drainMainThreadTasks(server);
+            try {
+                Thread.sleep(50);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
     }
 
     /** 光照完成补触发，GenQueue.triggerLight whenComplete，lightPool 线程：该 chunk 脏 section
@@ -186,7 +276,7 @@ public final class SectionLifecycle {
             if (u == null) {
                 break;
             }
-            byte[] entry = encodeNow(u);
+            byte[] entry = encodeNow(u.chunk(), u.sectionY());
             if (entry == null) {
                 continue; // encode 失败：丢弃，dirty 保留，下次触发重入队
             }
@@ -236,7 +326,7 @@ public final class SectionLifecycle {
                     if (!wc.isSectionDirty(sy)) {
                         continue;
                     }
-                    byte[] entry = encodeNow(new EncodeUnit(lc, sy, false)); // PERSIST 语义
+                    byte[] entry = encodeNow(lc, sy); // PERSIST 语义
                     if (entry == null) {
                         continue;
                     }
@@ -303,11 +393,10 @@ public final class SectionLifecycle {
     /** 诊断：encodeNow 失败计数，写盘静默失败盲区，重进消失 H1a 证据。 */
     private static final AtomicInteger ENCODE_FAIL_LOGGED = new AtomicInteger();
 
-    /** 主线程现取并编码，等待期间的变化被捕捉；编码时刻与主线程写串行 → 无竞态。 */
-    private static byte[] encodeNow(EncodeUnit u) {
+    /** 现取现编码单个 section，等待期间的变化被捕捉。主线程 tick 编码与 genPool 卸载编码
+     * 共用：纯读 + 局部对象，任意线程安全；编码时刻与主线程写串行 → 无竞态。 */
+    private static byte[] encodeNow(LevelChunk lc, int sy) {
         try {
-            LevelChunk lc = u.chunk();
-            int sy = u.sectionY();
             LevelChunkSection section = ((WindowedChunk) lc).windowedAllSections().get(sy);
             if (section == null) {
                 return null;
@@ -323,7 +412,7 @@ public final class SectionLifecycle {
             // encode 失败静默 → 数据不写盘 → 丢，dirty 保留重试
             if (ENCODE_FAIL_LOGGED.getAndIncrement() < 20) {
                 InfFarlands.LOGGER.info("ENCODE-FAIL chunk={},{} sy={} err={}",
-                        u.chunk().getPos().x, u.chunk().getPos().z, u.sectionY(), e.toString());
+                        lc.getPos().x, lc.getPos().z, sy, e.toString());
             }
             return null;
         }

@@ -111,6 +111,13 @@ public final class GenQueue {
         return t;
     });
 
+    /** 提交卸载编码任务到 genPool。编码不占主线程预算、不阻塞 unloadQueue；genPool 空闲时
+     * 立即执行，忙时排队插空，lz4 编码远快于 fill，稳态不堆积。池关闭抛
+     * RejectedExecutionException，调用方负责计数回滚。 */
+    public static void submitEncodeTask(Runnable task) {
+        POOL.submit(task);
+    }
+
     private static final AtomicBoolean consumerActive = new AtomicBoolean();
 
     /** 每 chunk 光照在途标志，chunkKey → CAS；卸载残留接受，量小。 */

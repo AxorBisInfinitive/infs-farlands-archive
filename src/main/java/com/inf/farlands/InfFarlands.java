@@ -195,13 +195,17 @@ public class InfFarlands {
     }
 
     /**
-     * 关服走同步路径：等 IO 队列 drain，所有 doWrite 完成后 → 主线程排空
+     * 关服走同步路径：等卸载编码任务全部提交（genPool → 主线程提交回调，循环内
+     * drain 主线程消费）→ 等 IO 队列 drain，所有 doWrite 完成后 → 主线程排空
      * commit 回调并更新 offsets → 同步兜底写仍脏 section + 同步刷盘——无异步回调依赖，
      * 顺序保证：数据扇区 → offsets → 刷盘全部完成，重进可读。
      */
     private static void onServerStopping(net.neoforged.neoforge.event.server.ServerStoppingEvent event) {
         try {
             MinecraftServer server = event.getServer();
+            // A1'：卸载编码任务（flushChunk 提交 genPool）必须先于 awaitIODrain 完成提交，
+            // 否则其 IO 写未被等待 → 关服丢已卸载 section 数据。
+            com.inf.farlands.serialize.SectionLifecycle.awaitEncodeTasks(server, 5000);
             com.inf.farlands.serialize.SectionIO.awaitIODrain();
             com.inf.farlands.serialize.SectionIO.drainMainThreadTasks(server);
             // A+B：关服前等生成/光照在途收敛，有界 5s；超时由 shutdownSyncFlush 的
