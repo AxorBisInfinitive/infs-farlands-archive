@@ -1,6 +1,7 @@
 package com.inf.farlands.terrain;
 
 import com.inf.farlands.Config;
+import com.inf.farlands.terrain.blockDiorite.DioriteBlockSystem;
 import com.inf.farlands.terrain.blockInfdev_20100226.Infdev20100226BlockSystem;
 import com.inf.farlands.terrain.blockMandelbox.MandelboxBlockSystem;
 import com.inf.farlands.terrain.blockMandelbulb.MandelbulbBlockSystem;
@@ -45,6 +46,7 @@ public final class NoiseSystemRegistry {
                         case MANDELBULB -> new MandelbulbBlockSystem();
                         case INFDEV_20100226 -> new Infdev20100226BlockSystem();
                         case MANDELBOX -> new MandelboxBlockSystem();
+                        case DIORITE -> new DioriteBlockSystem();
                     };
                     current = s;
                 }
