@@ -1,12 +1,15 @@
 package com.inf.farlands.mixin.noise;
 
+import com.inf.farlands.terrain.NoiseSystem;
 import com.inf.farlands.terrain.NoiseSystemRegistry;
+import com.inf.farlands.terrain.TerrainSystem;
 
 import java.lang.reflect.Method;
 
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.levelgen.Aquifer;
 import net.minecraft.world.level.levelgen.DensityFunction;
+import net.minecraft.world.level.levelgen.DensityFunctions;
 import net.minecraft.world.level.levelgen.NoiseChunk;
 import net.minecraft.world.level.levelgen.NoiseRouter;
 import net.minecraft.world.level.levelgen.PositionalRandomFactory;
@@ -31,10 +34,14 @@ public abstract class NoiseChunkMixin {
         }
     }
 
-    /** finalDensity 由当前噪声系统提供，具体由 Config.noiseSystem 选择；vanilla 原样放行。 */
+    /** finalDensity 由当前地形系统提供，具体由 Config.terrainSystem 选择；vanilla 原样放行。
+     * NoiseSystem（密度链）返回系统 finalDensity；BlockSystem（逐块几何）给廉价占位
+     * zero()——fillBlock 短路下密度链永不 compute，消除 vanilla 链白构建（已反编译
+     * 验证 NoiseChunk <init> 仅惰性包装，compute 唯一路径被短路）。 */
     @Redirect(method = "<init>", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/levelgen/NoiseRouter;finalDensity()Lnet/minecraft/world/level/levelgen/DensityFunction;"))
     private DensityFunction replaceFinalDensity(NoiseRouter router) {
-        return NoiseSystemRegistry.get().createFinalDensity(router);
+        TerrainSystem sys = NoiseSystemRegistry.get();
+        return sys instanceof NoiseSystem n ? n.createFinalDensity(router) : DensityFunctions.zero();
     }
 
     /**

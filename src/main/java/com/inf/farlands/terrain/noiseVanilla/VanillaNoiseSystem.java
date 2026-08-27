@@ -2,7 +2,6 @@ package com.inf.farlands.terrain.noiseVanilla;
 
 import com.inf.farlands.terrain.NoiseSystem;
 
-import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.levelgen.NoiseRouter;
 
@@ -17,10 +16,5 @@ public final class VanillaNoiseSystem implements NoiseSystem {
     @Override
     public void onLevelLoad(long seed) {
         // vanilla 密度链从 RandomState 派生，无需按 seed 预初始化
-    }
-
-    @Override
-    public void onChunkFillStart(ChunkAccess chunk) {
-        // vanilla 密度链不依赖 chunk 上下文
     }
 }

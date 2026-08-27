@@ -1,44 +1,46 @@
 package com.inf.farlands.terrain;
 
 import com.inf.farlands.Config;
+import com.inf.farlands.terrain.blockMandelbulb.MandelbulbBlockSystem;
+import com.inf.farlands.terrain.blockMaze.MazeBlockSystem;
+import com.inf.farlands.terrain.blockMenger.MengerSpongeBlockSystem;
+import com.inf.farlands.terrain.blockSierpinski.SierpinskiPyramidBlockSystem;
 import com.inf.farlands.terrain.noiseBeta1_7_3.Beta173NoiseSystem;
-import com.inf.farlands.terrain.noiseMandelbulb.MandelbulbNoiseSystem;
-import com.inf.farlands.terrain.noiseMaze.MazeNoiseSystem;
-import com.inf.farlands.terrain.noiseMenger.MengerSpongeNoiseSystem;
-import com.inf.farlands.terrain.noiseSierpinski.SierpinskiPyramidNoiseSystem;
 import com.inf.farlands.terrain.noiseVanilla.VanillaNoiseSystem;
 import com.inf.farlands.terrain.noiseVoid.VoidNoiseSystem;
 
 import net.minecraft.world.level.chunk.ChunkAccess;
 
 /**
- * 噪声系统注册表：按 {@link Config#noiseSystem} 懒建单例并转发生命周期回调。
+ * 地形系统注册表：按 {@link Config#terrainSystem} 懒建单例并转发生命周期回调。
  *
  * 线程安全：volatile + 双重检查锁，仿 GenQueue.filler——onLevelLoad 主线程首建，
  * createFinalDensity/onChunkFillStart 在 genPool 线程读。provider 在首次 get 时定型，
  * 运行中改配置不重建，切配置需重启/重进世界。
+ * 返回 {@link TerrainSystem}（基接口）：两类互斥子接口——{@link NoiseSystem}（密度链）
+ * 与 {@link BlockSystem}（逐块几何），调用点以 instanceof 分派。
  */
 public final class NoiseSystemRegistry {
 
-    private static volatile NoiseSystem current;
+    private static volatile TerrainSystem current;
 
     private NoiseSystemRegistry() {
     }
 
-    public static NoiseSystem get() {
-        NoiseSystem s = current;
+    public static TerrainSystem get() {
+        TerrainSystem s = current;
         if (s == null) {
             synchronized (NoiseSystemRegistry.class) {
                 s = current;
                 if (s == null) {
-                    s = switch (Config.noiseSystem) {
+                    s = switch (Config.terrainSystem) {
                         case VANILLA -> new VanillaNoiseSystem();
                         case BETA_1_7_3 -> new Beta173NoiseSystem();
                         case VOID -> new VoidNoiseSystem();
-                        case MENGER_SPONGE -> new MengerSpongeNoiseSystem();
-                        case SIERPINSKI_PYRAMID -> new SierpinskiPyramidNoiseSystem();
-                        case MAZE_3D -> new MazeNoiseSystem();
-                        case MANDELBULB -> new MandelbulbNoiseSystem();
+                        case MENGER_SPONGE -> new MengerSpongeBlockSystem();
+                        case SIERPINSKI_PYRAMID -> new SierpinskiPyramidBlockSystem();
+                        case MAZE_3D -> new MazeBlockSystem();
+                        case MANDELBULB -> new MandelbulbBlockSystem();
                     };
                     current = s;
                 }

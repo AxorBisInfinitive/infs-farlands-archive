@@ -1,7 +1,8 @@
 package com.inf.farlands.terrain;
 
-/** 噪声系统类型，由 Config.noiseSystem 指定。 */
-public enum NoiseSystemType {
+/** 地形系统类型，由 Config.terrainSystem 指定。两类互斥范式：
+ * 密度链噪声（VANILLA/BETA_1_7_3/VOID）与逐块几何（MENGER/SIERPINSKI/MAZE/MANDELBULB）。 */
+public enum TerrainSystemType {
     /** vanilla 1.21.1 噪声链：由 worldgen settings 派生，无 surface rules，即管线裸地形。 */
     VANILLA,
     /** beta 1.7.3 五通道八度噪声：LegacyPerlinNoise 生成边境之地地形。 */

@@ -1,7 +1,9 @@
 package com.inf.farlands.terrainPipeline;
 
 import com.inf.farlands.mixin.noise.NoiseChunkInvoker;
+import com.inf.farlands.terrain.BlockSystem;
 import com.inf.farlands.terrain.NoiseSystemRegistry;
+import com.inf.farlands.terrain.TerrainSystem;
 
 import java.lang.reflect.Constructor;
 
@@ -193,8 +195,9 @@ public final class NoiseFiller {
                         int blockZ = baseZ + cz * cw + kz;
                         int rz = blockZ & 15;
                         inv.farlands$updateForZ(blockZ, (double) kz / (double) cw);
-                        // 块级填充优先，分形等逐格几何用；null 时走密度链
-                        BlockState bs = NoiseSystemRegistry.get().fillBlock(blockX, blockY, blockZ);
+                        // 块级填充优先（BlockSystem 逐块几何），否则走密度链（NoiseSystem）
+                        TerrainSystem sys = NoiseSystemRegistry.get();
+                        BlockState bs = sys instanceof BlockSystem b ? b.fillBlock(blockX, blockY, blockZ) : null;
                         if (bs == null) {
                             bs = inv.farlands$getInterpolatedState();
                             if (bs == null) {

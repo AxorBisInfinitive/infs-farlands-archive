@@ -1,25 +1,19 @@
-package com.inf.farlands.terrain.noiseMaze;
+package com.inf.farlands.terrain.blockMaze;
 
 import com.inf.farlands.util.HashUtil;
 import com.inf.farlands.util.WorldBounds;
-import com.inf.farlands.terrain.NoiseSystem;
+import com.inf.farlands.terrain.BlockSystem;
 import com.inf.farlands.terrain.noiseBeta1_7_3.LegacyPerlinNoise;
 
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.VineBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.Aquifer;
-import net.minecraft.world.level.levelgen.DensityFunction;
-import net.minecraft.world.level.levelgen.NoiseChunk;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
-import net.minecraft.world.level.levelgen.NoiseRouter;
-import net.minecraft.world.level.levelgen.PositionalRandomFactory;
 
 /**
- * 3D 确定性单元迷宫噪声系统。
+ * 3D 确定性单元迷宫逐块几何系统。
  *
  * <p>几何：迷宫格 = 3×3×5 通道块（XZ 3、Y 5），格间 1 块厚隔断，周期 XZ=4 / Y=6。
  * 可玩范围 [-MAX_BLOCK, MAX_BLOCK-1] 内铺满迷宫；外壳只在两对角开一个口：
@@ -41,7 +35,7 @@ import net.minecraft.world.level.levelgen.PositionalRandomFactory;
  * 有效格判定用 WorldBounds 固定常量，不用 Config（防配置漂移迷宫形状）。
  */
 @SuppressWarnings("null")
-public final class MazeNoiseSystem implements NoiseSystem {
+public final class MazeBlockSystem implements BlockSystem {
 
     // ---- 几何常量 ----
 
@@ -140,43 +134,15 @@ public final class MazeNoiseSystem implements NoiseSystem {
     // ---- NoiseSystem ----
 
     @Override
-    public DensityFunction createFinalDensity(NoiseRouter router) {
-        // fillBlock 短路密度链（每格返回非 null），density 不参与；保守返回 vanilla 链
-        return router.finalDensity();
-    }
-
-    @Override
     public Aquifer.FluidPicker createFluidPicker(NoiseGeneratorSettings settings) {
         // 空气 picker：恒 AIR，防低 Y 迷宫通道被水淹没
         return (x, y, z) -> new Aquifer.FluidStatus(Integer.MIN_VALUE, Blocks.AIR.defaultBlockState());
     }
 
     @Override
-    public Aquifer createAquifer(NoiseChunk chunk, ChunkPos pos, NoiseRouter router,
-            PositionalRandomFactory random, int minY, int height, Aquifer.FluidPicker picker) {
-        // 空气 aquifer：恒 AIR 且非 null → MaterialRuleList 短路，无流体/矿脉
-        return new Aquifer() {
-            @Override
-            public BlockState computeSubstance(DensityFunction.FunctionContext context, double substance) {
-                return Blocks.AIR.defaultBlockState();
-            }
-
-            @Override
-            public boolean shouldScheduleFluidUpdate() {
-                return false;
-            }
-        };
-    }
-
-    @Override
     public void onLevelLoad(long seed) {
         this.worldSeed = seed;
         this.matNoise = null; // 种子变化 → 材质噪声重建（懒）
-    }
-
-    @Override
-    public void onChunkFillStart(ChunkAccess chunk) {
-        // 无 chunk 上下文依赖
     }
 
     // ---- fillBlock：逐格判定 ----

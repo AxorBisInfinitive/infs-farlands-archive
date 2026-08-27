@@ -5,7 +5,6 @@ import com.inf.farlands.terrain.NoiseSystem;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.Aquifer;
 import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.levelgen.DensityFunctions;
@@ -49,9 +48,5 @@ public final class VoidNoiseSystem implements NoiseSystem {
 
     @Override
     public void onLevelLoad(long seed) {
-    }
-
-    @Override
-    public void onChunkFillStart(ChunkAccess chunk) {
     }
 }

@@ -1,20 +1,14 @@
-package com.inf.farlands.terrain.noiseMandelbulb;
+package com.inf.farlands.terrain.blockMandelbulb;
 
-import com.inf.farlands.terrain.NoiseSystem;
+import com.inf.farlands.terrain.BlockSystem;
 
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.Aquifer;
-import net.minecraft.world.level.levelgen.DensityFunction;
-import net.minecraft.world.level.levelgen.NoiseChunk;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
-import net.minecraft.world.level.levelgen.NoiseRouter;
-import net.minecraft.world.level.levelgen.PositionalRandomFactory;
 
 /**
- * Mandelbulb 分形噪声系统（n=8）：整个 ±2.14B 可玩世界 = 一个巨型 Mandelbulb 花朵。
+ * Mandelbulb 分形逐块几何系统（n=8）：整个 ±2.14B 可玩世界 = 一个巨型 Mandelbulb 花朵。
  *
  * 缩放 scale = 2^30：cx = x/2^30 ∈ [-2, 2) 恰好覆盖集合球 |c| ≤ 2，花朵充满世界并在边界截断。
  * 迭代 z = z⁸ + c（球坐标幂），迭代 MAX_ITER 次未逃逸 = 集合内（黑曜石实心）；内部空洞 = 空气。
@@ -28,7 +22,7 @@ import net.minecraft.world.level.levelgen.PositionalRandomFactory;
  * 核心实心区（|c| &lt; 1）每格迭代满 MAX_ITER，生成较慢，按需跟随玩家。
  */
 @SuppressWarnings("null")
-public final class MandelbulbNoiseSystem implements NoiseSystem {
+public final class MandelbulbBlockSystem implements BlockSystem {
 
     /** scale = 2^30：可玩范围 ±2.147e9 / 2^30 = ±2.0 = 集合球 |c| ≤ 2，整个世界一个花朵。 */
     private static final double INV_SCALE = 1.0 / (1L << 30);
@@ -108,41 +102,13 @@ public final class MandelbulbNoiseSystem implements NoiseSystem {
     }
 
     @Override
-    public DensityFunction createFinalDensity(NoiseRouter router) {
-        // fillBlock 短路密度链（每格返回非 null），density 不参与；保守返回 vanilla 链
-        return router.finalDensity();
-    }
-
-    @Override
     public Aquifer.FluidPicker createFluidPicker(NoiseGeneratorSettings settings) {
         // 空气 picker：分形实心 + 空洞，不生成流体
         return (x, y, z) -> new Aquifer.FluidStatus(Integer.MIN_VALUE, Blocks.AIR.defaultBlockState());
     }
 
     @Override
-    public Aquifer createAquifer(NoiseChunk chunk, ChunkPos pos, NoiseRouter router,
-            PositionalRandomFactory random, int minY, int height, Aquifer.FluidPicker picker) {
-        // 空气 aquifer：恒 AIR 且非 null → MaterialRuleList 短路，无流体/矿脉
-        return new Aquifer() {
-            @Override
-            public BlockState computeSubstance(DensityFunction.FunctionContext context, double substance) {
-                return Blocks.AIR.defaultBlockState();
-            }
-
-            @Override
-            public boolean shouldScheduleFluidUpdate() {
-                return false;
-            }
-        };
-    }
-
-    @Override
     public void onLevelLoad(long seed) {
         // Mandelbulb 纯数学，与种子无关——所有世界形状相同
-    }
-
-    @Override
-    public void onChunkFillStart(ChunkAccess chunk) {
-        // 无 chunk 上下文依赖
     }
 }

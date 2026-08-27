@@ -1,19 +1,16 @@
-package com.inf.farlands.terrain.noiseMenger;
+package com.inf.farlands.terrain.blockMenger;
 
-import com.inf.farlands.terrain.NoiseSystem;
+import com.inf.farlands.terrain.BlockSystem;
 
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.chunk.ChunkAccess;
-import net.minecraft.world.level.levelgen.DensityFunction;
-import net.minecraft.world.level.levelgen.NoiseRouter;
 
-/** 谢尔宾斯基海绵 Menger Sponge 噪声系统：全局三进制分形，黑曜石实心。
+/** 谢尔宾斯基海绵 Menger Sponge 逐块几何系统：全局三进制分形，黑曜石实心。
  * 每层挖掉坐标三进制至少两位 = 1 的格，即 3³ 块中心 7 块，无限递归，任意坐标直接判定。
  * 正负对称：用 |坐标| 判定（long 防 Integer.MIN_VALUE 溢出），八象限互为镜像——
  * 负坐标的 floorDiv/floorMod 展开会收敛到 -1 不动点（死循环）且位 = 2 ≠ 1 破坏对称，
  * 绝对值映射同时修复两者。 */
-public final class MengerSpongeNoiseSystem implements NoiseSystem {
+public final class MengerSpongeBlockSystem implements BlockSystem {
 
     @Override
     public BlockState fillBlock(int x, int y, int z) {
@@ -34,16 +31,6 @@ public final class MengerSpongeNoiseSystem implements NoiseSystem {
     }
 
     @Override
-    public DensityFunction createFinalDensity(NoiseRouter router) {
-        // fillBlock 短路密度链，不计算；返回 vanilla 链作保守兜底，不参与计算
-        return router.finalDensity();
-    }
-
-    @Override
     public void onLevelLoad(long seed) {
-    }
-
-    @Override
-    public void onChunkFillStart(ChunkAccess chunk) {
     }
 }

@@ -1,6 +1,6 @@
 package com.inf.farlands;
 
-import com.inf.farlands.terrain.NoiseSystemType;
+import com.inf.farlands.terrain.TerrainSystemType;
 
 import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.neoforge.common.ModConfigSpec;
@@ -10,13 +10,13 @@ public class Config {
 
     // ---- 世界生成 / 地形 ----
 
-    private static final ModConfigSpec.EnumValue<NoiseSystemType> NOISE_SYSTEM = BUILDER.comment(
+    private static final ModConfigSpec.EnumValue<TerrainSystemType> TERRAIN_SYSTEM = BUILDER.comment(
             "",
-            " Noise system for terrain density.",
+            " Terrain system for world generation: density-chain noise or per-block geometry.",
             "",
-            " 地形密度噪声系统。",
+            " 地形系统：密度链噪声或逐块几何。",
             "")
-            .defineEnum("noiseSystem", NoiseSystemType.BETA_1_7_3);
+            .defineEnum("terrainSystem", TerrainSystemType.BETA_1_7_3);
 
     private static final ModConfigSpec.IntValue WORLD_GEN_MAX_Y = BUILDER.comment(
             "",
@@ -164,7 +164,7 @@ public class Config {
 
     static final ModConfigSpec SPEC = BUILDER.build();
 
-    public static NoiseSystemType noiseSystem = NoiseSystemType.BETA_1_7_3;
+    public static TerrainSystemType terrainSystem = TerrainSystemType.BETA_1_7_3;
     public static int worldGenMaxY = Constants.MAX_BLOCK;
     public static int worldGenMinY = -Constants.MAX_BLOCK;
     public static boolean disableFluidSpread = true;
@@ -183,7 +183,7 @@ public class Config {
     public static int maxLightTasksPerTick = 4;
 
     static void onLoad(final ModConfigEvent event) {
-        noiseSystem = NOISE_SYSTEM.get();
+        terrainSystem = TERRAIN_SYSTEM.get();
         worldGenMaxY = WORLD_GEN_MAX_Y.get();
         worldGenMinY = WORLD_GEN_MIN_Y.get();
         disableFluidSpread = DISABLE_FLUID_SPREAD.get();
