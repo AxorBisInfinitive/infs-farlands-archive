@@ -231,19 +231,23 @@ public final class RubikCubeBlockSystem implements BlockSystem {
             return AIR;
         }
 
-        // depth == 1：色板层（色板原位）+ 黑线框（收 1 格到这层，黑段位置黑色）
-        int faces = 0;
-        int face = -1;
-        if (dXp == 1) { faces++; face = 0; }
-        if (dXn == 1) { faces++; face = 1; }
-        if (dYp == 1) { faces++; face = 2; }
-        if (dYn == 1) { faces++; face = 3; }
-        if (dZp == 1) { faces++; face = 4; }
-        if (dZn == 1) { faces++; face = 5; }
-        if (faces != 1) {
-            return AIR; // 棱/角（多面）→ 空气（用户规格）
+        // depth == 1：色板层——色板完整显示（用户方案 A：交叠处显示所属面之一，不削边）
+        // 主面：优先级 +X > -X > +Y > -Y > +Z > -Z（第一个 depth==1 的方向）
+        int face;
+        if (dXp == 1) {
+            face = 0;
+        } else if (dXn == 1) {
+            face = 1;
+        } else if (dYp == 1) {
+            face = 2;
+        } else if (dYn == 1) {
+            face = 3;
+        } else if (dZp == 1) {
+            face = 4;
+        } else {
+            face = 5;
         }
-        // 唯一面：其他两轴色段 → 贴纸色（色板）；黑段 → 黑色（线框收 1 格）
+        // 其他两轴色段 → 贴纸色（色板）；黑段 → 黑色（线框收 1 格，同层）
         switch (face) {
             case 0: // +X
                 return isColorSeg(ly) && isColorSeg(lz)
