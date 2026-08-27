@@ -13,13 +13,13 @@ import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
  * 缩放 scale = 2^30：cx = x/2^30 ∈ [-1,1] 作为迭代常数 c，迭代 z = scale·fold(z) + c。
  * 盒折叠（box fold，折叠到 [-1,1]）+ 球折叠（sphere fold，半径落到 [0.5,1]）——
  * 纯折叠/缩放运算，无超越函数，确定性（与种子无关）。
- * MAX_ITER = 256：实测 1024 每格迭代满太慢（含 sqrt），降至 256——精度与速度的平衡点。
+ * MAX_ITER = 64：实测 1024/256 每格迭代满仍太慢（含 sqrt），降至 64——速度优先，卷曲精度让位于可玩性。
  */
 @SuppressWarnings("null")
 public final class MandelboxBlockSystem implements BlockSystem {
 
     private static final double INV_SCALE = 1.0 / (1L << 30);
-    private static final int MAX_ITER = 256;
+    private static final int MAX_ITER = 64;
 
     private static final BlockState AIR = Blocks.AIR.defaultBlockState();
     private static final BlockState OBSIDIAN = Blocks.OBSIDIAN.defaultBlockState();
