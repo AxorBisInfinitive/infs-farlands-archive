@@ -44,11 +44,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class ChunkHolderMixin {
 
     /**
-     * 方块变化按「绝对 sectionY」记录（Map），广播时用绝对坐标 + 3int 编码。
-     * 这取代了 vanilla 的 changedBlocksPerSection 数组（其索引是 Level 的
-     * section 索引，极端 Y 越界；若改用窗口索引则与 broadcastChanges 的
-     * vanilla 解码错位，导致 sectionY 系统性偏移 -(windowMinY+4)——
-     * 表现为真树叶上方 112 格出现无法破坏的假树叶投影）。
+     * 方块变化按「绝对 sectionY」记录，广播时用绝对坐标 + 3int 编码。
+     * 取代 vanilla 的 changedBlocksPerSection 数组：其索引是 Level 的 section
+     * 索引，极端 Y 越界；若改用窗口索引则与 broadcastChanges 的 vanilla 解码
+     * 错位，导致 sectionY 系统性偏移 -(windowMinY+4)。
      *
      * 批量路径发送 mod 自定义包 FarLandsSectionBlocksUpdatePacket（3int 编码），
      * 因为 vanilla ClientboundSectionBlocksUpdatePacket 用 SectionPos.asLong()
@@ -58,7 +57,7 @@ public class ChunkHolderMixin {
     @Unique
     private final Map<Integer, ShortSet> changedSectionsMap = new HashMap<>();
 
-    /** 光照增量 affected section（绝对 sectionY）——sectionLightChanged @Inject 收集，broadcastChanges 消费。 */
+    /** 光照增量（绝对 sectionY）——sectionLightChanged @Inject 收集，broadcastChanges 消费。 */
     @Unique
     private final LongOpenHashSet affectedSkySections = new LongOpenHashSet();
 
@@ -136,9 +135,7 @@ public class ChunkHolderMixin {
 
         Level level = chunk.getLevel();
         // 光照增量：统一走自定义包 FarLandsLightUpdatePacket（绝对 sectionY，无范围限制）。
-        // vanilla ClientboundLightUpdatePacket 的 BitSet 索引在极端 Y 会内存爆炸且范围
-        // [-5,21] 挡掉极端 Y。BitSet filter 仍被 vanilla sectionLightChanged 填充，
-        // 这里无条件清空防残留。
+        // BitSet filter 仍被 vanilla sectionLightChanged 填充，这里无条件清空防残留。
         if (!this.affectedSkySections.isEmpty() || !this.affectedBlockSections.isEmpty()) {
             List<ServerPlayer> list = this.playerProvider.getPlayers(chunk.getPos(), true);
             if (!list.isEmpty()) {

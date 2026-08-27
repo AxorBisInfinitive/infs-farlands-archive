@@ -15,8 +15,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
 /**
- * 钳制模式虚拟面选择框：虚拟命中（空气格）时放行 isAir 检查（选择框出现），
- * 并用完整方块形状渲染框（空气形状为空，需 AABB.ofFull）。
+ * 钳制模式虚拟面选择框：虚拟命中（空气格）时放行 isAir 检查，
+ * 并用完整方块形状渲染框（空气形状为空）。
  */
 @Mixin(LevelRenderer.class)
 public class LevelRendererMixin {

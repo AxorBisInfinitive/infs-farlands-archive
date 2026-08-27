@@ -40,7 +40,7 @@ import net.minecraft.world.level.lighting.LevelLightEngine;
 /**
  * fsa 生命周期层：清理判定/编码队列/批调度/内存管理/读回。
  *
- * encode 一律主线程（方案 A：静止假设与窗口内 section 冲突——用主线程串行代替静止）：
+ * encode 一律主线程（静止假设与窗口内 section 冲突——用主线程串行代替静止）：
  *   待编码队列 pendingEncode（ConcurrentLinkedDeque——unloadQueue 线程 flushChunk 入队、
  *   主线程 tick 消费）只存 (chunk, sy, mode)，编码时现取最新状态——等待期间 setBlock/
  *   光照变化被编码捕捉，且编码时刻与主线程写串行 → 无竞态。
@@ -213,7 +213,7 @@ public final class SectionLifecycle {
         submitBatches(levelByPath, persistByFile, persistUnits, false);
     }
 
-    /** 关服同步兜底（方向 1）：仍脏 section 同步 encode+prepare+doWrite+commit + 同步刷盘。
+    /** 关服同步兜底：仍脏 section 同步 encode+prepare+doWrite+commit + 同步刷盘。
      * 调用方已 awaitIODrain（IO 队列空）+ drainMainThreadTasks（commit 回调执行完）——
      * 本方法处理屏障后新标脏的（罕见），全主线程同步，无异步回调依赖。 */
     public static void shutdownSyncFlush(MinecraftServer server) {
@@ -408,7 +408,7 @@ public final class SectionLifecycle {
     public static void retryPendingReads(MinecraftServer server) {
         if (pendingWindowRead.isEmpty() || EntitySectionWindow.ranges().length == 0) {
             return; // 无 pending 或窗口未建立（Preparing/玩家未注册期）：零开销早退——
-                    // 此前 ranges 空也全量重试 → 初次进入世界每 tick 巨量 stat 卡死（jstack 实测）
+                    // 此前 ranges 空也全量重试 → 初次进入世界每 tick 巨量 stat 卡死
         }
         int budget = 32; // 每 tick 最多重试 32 个（防单 tick 巨量 Files.exists stat）
         for (LevelChunk lc : pendingWindowRead) {

@@ -33,22 +33,22 @@ import org.spongepowered.asm.mixin.Unique;
 /**
  * 地形管线：拦截 vanilla chunk 生成调度，短路到 FULL 空壳。
  *
- * 所有 chunk 生成入口（getChunk 任意状态请求、ChunkHolder.updateFutures 的
- * prepare* 链）都汇聚到 {@code scheduleChunkGenerationTask}。拦截后不创建
- * ChunkGenerationTask（ChunkPyramid/ChunkStatusTasks 一行不跑），改为：
- * 读盘/建空壳 ProtoChunk → 构造 LevelChunk（存在性容器，保留）→ 逐状态
+ * 所有 chunk 生成入口，getChunk 任意状态请求、ChunkHolder.updateFutures 的
+ * prepare* 链，都汇聚到 {@code scheduleChunkGenerationTask}。拦截后不创建
+ * ChunkGenerationTask，ChunkPyramid/ChunkStatusTasks 一行不跑，改为：
+ * 读盘/建空壳 ProtoChunk → 构造 LevelChunk，存在性容器，保留 → 逐状态
  * completeFuture → 全部请求立即拿到 LevelChunk。per-section 生成由独立的
- * terrainPipeline 系统异步驱动（后续步骤接入）。
+ * terrainPipeline 系统异步驱动。
  *
  * 线程：拦截在主线程；scheduleChunkLoad 内部后台读盘 + 主线程建 ProtoChunk；
- * thenAccept 跟随主线程（与 vanilla full 一致）。
+ * thenAccept 跟随主线程，与 vanilla full 一致。
  */
 @Mixin(GenerationChunkHolder.class)
 public abstract class GenerationChunkHolderMixin {
 
     // ---- @Shadow：startedWork 必须置 FULL，否则 getLatestChunk 返回 null
-    // → saveChunkIfNeeded 永不保存。final 字段用 @Shadow 非 final 声明（mixin
-    // 生成 putfield 直写，绕开反射写 final 的 JVM 限制）。----
+    // → saveChunkIfNeeded 永不保存。final 字段用 @Shadow 非 final 声明：mixin
+    // 生成 putfield 直写，绕开反射写 final 的 JVM 限制。----
 
     @Shadow
     private AtomicReference<ChunkStatus> startedWork;
@@ -59,7 +59,7 @@ public abstract class GenerationChunkHolderMixin {
     @Shadow
     public abstract FullChunkStatus getFullStatus();
 
-    // ---- 反射：ChunkMap.scheduleChunkLoad（private）/ level（final，只读）----
+    // ---- 反射：ChunkMap.scheduleChunkLoad private / level final，只读 ----
 
     private static final Method M_SCHEDULE_CHUNK_LOAD;
     private static final Field F_LEVEL;
@@ -74,7 +74,7 @@ public abstract class GenerationChunkHolderMixin {
         }
     }
 
-    // ---- 反射：GenerationChunkHolder 私有方法（getOrCreateFuture/completeFuture/isStatusDisallowed）----
+    // ---- 反射：GenerationChunkHolder 私有方法 getOrCreateFuture/completeFuture/isStatusDisallowed ----
 
     private static final Method M_GET_OR_CREATE_FUTURE;
     private static final Method M_COMPLETE_FUTURE;
@@ -92,7 +92,7 @@ public abstract class GenerationChunkHolderMixin {
         }
     }
 
-    /** 每 holder 短路只跑一次（completeFuture 对已成功完成的 future 再 complete 会抛）。 */
+    /** 每 holder 短路只跑一次；completeFuture 对已成功完成的 future 再 complete 会抛。 */
     @Unique
     private final AtomicBoolean farlandsExistenceStarted = new AtomicBoolean();
 
@@ -137,7 +137,7 @@ public abstract class GenerationChunkHolderMixin {
             levelchunk.registerTickContainerInLevel(level);
             NeoForge.EVENT_BUS.post(new ChunkEvent.Load(levelchunk, isNew));
 
-            // 主线程初始化 per-section 状态 attachment（IdentityHashMap 写只在主线程）
+            // 主线程初始化 per-section 状态 attachment；IdentityHashMap 写只在主线程
             FarLandsGenState.initialize(levelchunk);
 
             this.startedWork.set(ChunkStatus.FULL);
@@ -146,7 +146,7 @@ public abstract class GenerationChunkHolderMixin {
                 farlandsCompleteFuture(status, levelchunk);
             }
 
-            // fsa 读回：先查磁盘窗口内 section（异步）→ 有则读回恢复（数据+光照+stage+§5），
+            // fsa 读回：先查磁盘窗口内 section，异步 → 有则读回恢复，数据+光照+stage+补发；
             // 完成后再 enqueueChunk——collectSegments 的 isOrAfter(GEN) 自动跳过已读回的；
             // 磁盘无的 section 正常入生成队列。
             com.inf.farlands.serialize.SectionLifecycle.loadChunkSections(levelchunk,

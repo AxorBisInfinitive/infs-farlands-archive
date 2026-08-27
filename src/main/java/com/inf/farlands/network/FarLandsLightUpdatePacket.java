@@ -9,20 +9,20 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.chunk.DataLayer;
 
 /**
- * 光照增量包（自定义，替代 vanilla ClientboundLightUpdatePacket）。
+ * 光照增量包，自定义，替代 vanilla ClientboundLightUpdatePacket。
  *
- * 绝对 sectionY（VarInt）编码，无 vanilla 的 minLightSection 范围限制
- * （ChunkHolder.sectionLightChanged 的 BitSet 索引在极端 Y 会内存爆炸，
- * 且范围 [-5,21] 挡掉极端 Y 增量）。
+ * 绝对 sectionY VarInt 编码，无 vanilla 的 minLightSection 范围限制：
+ * ChunkHolder.sectionLightChanged 的 BitSet 索引在极端 Y 会内存爆炸，
+ * 且范围 [-5,21] 挡掉极端 Y 增量。
  *
- * 数据三态（复用 FarLandsChunkDataPacket.encodeLight/decodeLight）：
- *   data == null  → 清空该 section 层（客户端 remove，getLightValue 恢复搜索语义）
- *   data == [v]   → 均匀层（1 字节）
+ * 数据三态，复用 FarLandsChunkDataPacket.encodeLight/decodeLight：
+ *   data == null  → 清空该 section 层，客户端 remove，getLightValue 恢复搜索语义
+ *   data == [v]   → 均匀层，1 字节
  *   data == [0xFF + 2048] → 完整层
  *
- * 发送端：ChunkHolderMixin.broadcastChanges（affected 收集自
- * ChunkHolder.sectionLightChanged @Inject RETURN，无范围检查）。
- * 接收端：InfFarlands.registerPayloads（queueSectionData + setSectionDirty）。
+ * 发送端：ChunkHolderMixin.broadcastChanges，affected 收集自
+ * ChunkHolder.sectionLightChanged @Inject RETURN，无范围检查。
+ * 接收端：InfFarlands.registerPayloads，queueSectionData + setSectionDirty。
  */
 public record FarLandsLightUpdatePacket(
         int chunkX,
@@ -79,7 +79,7 @@ public record FarLandsLightUpdatePacket(
         return out;
     }
 
-    /** 供发送端（ChunkHolderMixin）复用：null/空层 → null（清空信号）。 */
+    /** 供发送端 ChunkHolderMixin 复用：null/空层 → null，清空信号。 */
     public static byte[] encodeSectionLight(DataLayer layer) {
         if (layer == null || layer.isEmpty()) {
             return null;
@@ -87,7 +87,7 @@ public record FarLandsLightUpdatePacket(
         return FarLandsChunkDataPacket.encodeLight(layer);
     }
 
-    /** 供接收端（InfFarlands handler）复用：null → null（客户端 remove）。 */
+    /** 供接收端 InfFarlands handler 复用：null → null，客户端 remove。 */
     public static DataLayer decodeSectionLight(byte[] data) {
         return data == null ? null : FarLandsChunkDataPacket.decodeLight(data);
     }

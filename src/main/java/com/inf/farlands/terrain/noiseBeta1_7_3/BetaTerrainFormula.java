@@ -10,7 +10,7 @@ public final class BetaTerrainFormula {
     private static final double Y_CELLS = 17.0;
 
     // C9：恢复 beta 原样 1/512（此前 1/256 使 height 幅度 2 倍——地表范围从 ±128 扩到
-    // ±256 block，山可顶到 384 格世界顶。实测确认影响巨大）。
+    // ±256 block，山可顶到 384 格世界顶）。
     private static final double heightScale = 1.0 / 512.0;
 
     private BetaTerrainFormula() {

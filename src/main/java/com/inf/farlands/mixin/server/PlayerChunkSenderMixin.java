@@ -21,7 +21,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * sendChunk 是 private static，每 chunk 调用一次（PlayerChunkSender
  * 按玩家独立持有队列）——HEAD 设置该玩家的窗口 minY，RETURN 清除。
  * extractChunkData 读 ThreadLocal 决定发送范围：多玩家各自窗口，
- * 且窗口 = 发送时刻的玩家 Y（比 mark 快照更实时）。
+ * 窗口 = 发送时刻的玩家 Y。
  */
 @Mixin(PlayerChunkSender.class)
 public class PlayerChunkSenderMixin {

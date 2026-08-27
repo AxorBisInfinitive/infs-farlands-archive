@@ -26,7 +26,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * 本 mixin 保持完全相同的线上布局（sound、source、x、y、z、volume、pitch、
  * seed），但坐标以 8 字节 long 传输（{@code (long)(coord * 8.0)}）。解码通过
  * {@link Redirect} 三个 {@code readInt} 调用改用 {@code readLong}；原 int
- * 字段保留饱和值但不再读取（getter 被覆写为从 long 字段解码）。包增大 12 字节。
+ * 字段保留饱和值但不再读取。包增大 12 字节。
  */
 @Mixin(ClientboundSoundPacket.class)
 public abstract class ClientboundSoundPacketMixin {

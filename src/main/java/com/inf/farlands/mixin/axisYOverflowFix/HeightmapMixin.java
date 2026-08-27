@@ -91,8 +91,8 @@ public class HeightmapMixin {
     }
 
     /**
-     * 纵深防御：钳制 primeHeightmaps 的循环，任何未来路径在窗口覆盖极端 Y 的
-     * chunk 上到达它时，每列不会迭代 21 亿次。
+     * 钳制 primeHeightmaps 的循环：窗口覆盖极端 Y 的 chunk 到达它时，
+     * 每列不会迭代 21 亿次。
      */
     @SuppressWarnings("removal")
     @Redirect(method = "primeHeightmaps", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/chunk/ChunkAccess;getHighestSectionPosition()I"))

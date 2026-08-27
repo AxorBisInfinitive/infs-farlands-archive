@@ -35,10 +35,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 // 与 Iris 的 MixinChunkBorderRenderer（@Redirect isCameraChunk/isSubChunkBorder 丢弃
 // vanilla 区块线特定线段）冲突：@Overwrite 会 merged 方法 → Iris 注入被拒/0 target →
-// MixinTransformerError CTD（2026-08-27 两次实测）。且本环境 priority 不影响应用顺序
-// （我们的 mixin 恒先应用，priority=100/1000 均无效）。改用 @Inject HEAD + cancel：
-// 方法不 merged → Iris 正常注入原版；运行时我们画三层区块线后 cancel 跳过原版
-// （Iris 的抑制随之不执行——其锚定 vanilla 结构，与我们无关，无感）。
+// MixinTransformerError CTD。改用 @Inject HEAD + cancel：方法不 merged → Iris 正常注入
+// 原版；运行时我们画三层区块线后 cancel 跳过原版（Iris 的抑制随之不执行——其锚定
+// vanilla 结构，与我们无关，无感）。
 @Mixin(ChunkBorderRenderer.class)
 public class ChunkBorderRendererMixin implements WorldBoxRenderer {
 
@@ -124,7 +123,7 @@ public class ChunkBorderRendererMixin implements WorldBoxRenderer {
 
         // ---- 蓝层（3.0）：3x3x3 section 线框，每段 16 格（132 段）----
         // 只跳过中央 section 的 12 条棱段（白层 5.5 负责）——同位置重叠会 z-fighting 闪烁。
-        // 贯穿线按段拆分：格点 (dy,dz) 的 X 向线属于 3 个 section（sx ∈ {-1,0,1}），
+        // 贯穿线按段拆分：格点 (dy,dz) 的 X 向线属于 3 个 section（sx in {-1,0,1}），
         // 跳过整条会误删邻居 section 的同格点棱（缺 8/12 的 bug），只跳过 sx==0 段。
         VertexConsumer blue = bufferSource.getBuffer(RenderType.debugLineStrip(3.0));
         for (int dy = -1; dy <= 2; dy++) {

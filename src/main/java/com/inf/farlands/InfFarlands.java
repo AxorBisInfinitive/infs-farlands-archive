@@ -196,7 +196,7 @@ public class InfFarlands {
     }
 
     /**
-     * 关服（方向 1，同步路径）：等 IO 队列 drain（所有 doWrite 完成）→ 主线程排空
+     * 关服（同步路径）：等 IO 队列 drain（所有 doWrite 完成）→ 主线程排空
      * commit 回调（offsets 更新）→ 同步兜底写仍脏 section + 同步刷盘——无异步回调依赖，
      * 顺序保证：数据扇区 → offsets → 刷盘全部完成，重进可读。
      */

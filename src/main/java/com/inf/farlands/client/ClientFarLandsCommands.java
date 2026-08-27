@@ -16,9 +16,9 @@ import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
 import net.minecraft.network.chat.Component;
 
 /**
- * 客户端（渲染端）诊断命令：/farlands client section light dump —— 与服务端
+ * 客户端诊断命令：/farlands client section light dump —— 与服务端
  * FLDUMP 同格式输出客户端光照层 + 方块矩阵，用于对比定位同步断链。
- * 本类引用客户端类（Minecraft），只在客户端加载（服务端不注册、不加载）。
+ * 本类引用客户端类 Minecraft，只在客户端加载，服务端不注册、不加载。
  */
 public class ClientFarLandsCommands {
 

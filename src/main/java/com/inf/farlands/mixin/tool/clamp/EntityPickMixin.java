@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /**
  * 钳制模式虚拟面射线命中：开启且未按 shift 时，射线向下穿过虚拟面（当前 section 底）
  * → 返回指向面下格子的虚拟 BlockHitResult（direction=UP，放置到面上方）。
- * 同时记录虚拟命中位置（FarLandsVirtualHit）供选择框识别。
+ * 同时记录虚拟命中位置供选择框识别。
  */
 @Mixin(Entity.class)
 public class EntityPickMixin {

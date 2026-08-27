@@ -21,7 +21,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * LevelChunkSection 列级非空掩码（fillFrom 加速——免逐格 palette 查找）。
  *
  * 掩码维护：
- * - setBlockState（useLocks 版——L54 无锁版委托它）@Inject RETURN：按写入 state 更新
+ * - setBlockState（useLocks 版——无锁版委托它）@Inject RETURN：按写入 state 更新
  *   对应列行位（isEmpty = 非空方块——对齐 nonEmptyBlockCount 的 Neo 语义）
  * - read（fsa/网络读回）@Inject RETURN：掩码 invalid（下次 ensure 重建扫 4096 格）
  * - 懒创建：ensure 前 setBlockState 不维护（掩码 null）——ensure 时重建扫当前 states
@@ -51,7 +51,7 @@ public abstract class LevelChunkSectionMixin implements IColumnMasks {
         if (m == null) {
             // 首次写入初始化掩码（增量维护起点）：fill 路径（NoiseFiller setBlockState）
             // 逐格写——初始化后逐格更新——fill 完成掩码 = 实际状态，fillFrom ensure
-            // 不 rebuild（rebuild 扫 4096 格会抵消省——此前懒创建 + rebuild 无效）。
+            // 不 rebuild（rebuild 扫 4096 格会抵消省）。
             m = new short[256];
             this.farlands$colMasks = m;
             this.farlands$colMasksValid = true;

@@ -144,7 +144,7 @@ public final class GenQueue {
     /** fill 任务期间保持 chunk 加载的 ticket（radius 0 → ticketLevel 33 = FULL，只保加载不卸载）。
      * 与 light 的 CHUNK_WORK_TICKET 同型不同类——避免同 chunk 双 ticket 引用计数混淆。
      * 根因：fill 在途无 ticket 时 chunk 可被卸载 → fill 完成后的 light 播种错对象/空播种 →
-     * 补触发写盘无光照 + stage=LIGHTED → 重进光照永久缺失（竞态追踪，方向 2）。 */
+     * 补触发写盘无光照 + stage=LIGHTED → 重进光照永久缺失（竞态）。 */
     private static final TicketType<Unit> GEN_WORK_TICKET =
             TicketType.create("inf_farlands_gen", (a, b) -> 0, 0);
 

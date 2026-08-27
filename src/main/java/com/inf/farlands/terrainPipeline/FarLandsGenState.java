@@ -25,7 +25,7 @@ import net.neoforged.neoforge.registries.NeoForgeRegistries;
  * ConcurrentHashMap<sectionY, stage>。无 key = UNPROCESSED（getOrDefault）。
  * 持久化：自定义 IAttachmentSerializer 直写 NBT（list of {y, stage}）——Mojang 通用
  * Codec（unboundedMap/compoundList/pair）在 NbtOps 下都要求 String key 或 prefix
- * append，int key 无法编码（实测三次失败），手动序列化最稳。
+ * append，int key 无法编码，手动序列化最稳。
  * LevelChunk 构造自动从 ProtoChunk 复制（copyChunkAttachmentsOnPromotion）。
  *
  * 并发约束（重要）：AttachmentHolder 的 attachments 容器是 IdentityHashMap（非线程安全）。

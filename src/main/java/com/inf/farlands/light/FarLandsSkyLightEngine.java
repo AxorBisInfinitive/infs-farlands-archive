@@ -238,7 +238,7 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
         // topSections 故意不清：stale 偏高 → O1 快速失败不触发（安全）。
         // ConcurrentHashMap：initializeLight（commonPool 异步）与主线程（setDataLayer/
         // updateSectionStatus）并发写安全（原 Long2IntOpenHashMap 并发写 → rehash 损坏
-        // → AIOOBE CTD，2026-08-23 实崩）。
+        // → AIOOBE CTD）。
     }
 
     public void setDataLayer(long sectionKey, DataLayer layer, long chunkKey) {
@@ -756,7 +756,7 @@ clearSectionCache(); // M3 任务入口
         }
     }
 
-    /** 重播专用（R1）：只播 XZ 边界列（rx/rz ∈ {0,15}）——邻居 fillFrom 后方向位修正只影响
+    /** 重播专用（R1）：只播 XZ 边界列（rx/rz in {0,15}）——邻居 fillFrom 后方向位修正只影响
      * 边界列（内部列邻居是本 chunk 内部，未变）；边界列传播自然扩散内部。 */
     public void propagateLightSourcesBoundary(ChunkPos pos) {
         synchronized (queueLock) {

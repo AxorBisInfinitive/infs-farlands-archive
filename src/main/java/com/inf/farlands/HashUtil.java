@@ -29,7 +29,7 @@ public class HashUtil {
         long h = xb ^ ha;
         // 外层 finalizer（fmix 双射包层）：保持 P(y,z)^fmix(x) 无仿射恒等碰撞
         // 证明（碰撞方程不变），完整 key 高位充分混合 → CHM 桶分布均匀——
-        // 消除塔顶坐标的桶树化（JFR 193G comparableClassFor 反射；实测树化桶
+        // 消除塔顶坐标的桶树化（JFR 193G comparableClassFor 反射；树化桶
         // section 800→0、block 24576→38）。
         h ^= h >>> 33;
         h *= 0xFF51AFD7ED558CCDL;
@@ -80,8 +80,8 @@ public class HashUtil {
     // Aquifer 专用持久表：aquiferLocationCache 跨 tick 长期反查 block 哈希 key，
     // 通用 blockLookup（swap 瞬态，400 tick 无条件丢弃）会 miss → fallback 位解码
     // 垃圾坐标污染。专用表用 lastAccess 保活（生成期活跃不清理），反查不 miss。
-    // 值类型 AquiferPos（含 lastAccess）——与 IntBlockPos（block 空间无 lastAccess，
-    // note.md L312 原设计）分离，恢复 a70804cb 误加字段前的设计。
+    // 值类型 AquiferPos（含 lastAccess）——与 IntBlockPos（block 空间无 lastAccess
+    // 原设计）分离，恢复误加字段前的设计。
 
     private static final Long2ObjectStripedMap<AquiferPos> aquiferLookup = new Long2ObjectStripedMap<>(1 << 20);
 

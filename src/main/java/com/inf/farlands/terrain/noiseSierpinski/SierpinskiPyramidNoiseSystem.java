@@ -8,9 +8,10 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.levelgen.NoiseRouter;
 
-/** 谢尔宾斯基棱锥（四棱锥点集）噪声系统：黑曜石结点，O1 位运算判定（用户算法）。
- * 顶点 (0, 2^30-1, 0)，层数 d = 2^30-1 - y（顶点原点平移，long 防溢出）。
- * 判定：d=0 → 仅原点；否则 diff=d-x、d-z 必须偶且 diff>>1 的位 ⊆ d（(diff>>1) & ~d == 0）。 */
+/** 谢尔宾斯基四棱锥。
+ * 顶点 0 2^30-1 0
+ * 层数 d = 2^30-1 - y。
+ */
 public final class SierpinskiPyramidNoiseSystem implements NoiseSystem {
 
     private static final int Y_MAX = (1 << 30) - 1;   // 顶点 y = 1073741823
@@ -20,9 +21,9 @@ public final class SierpinskiPyramidNoiseSystem implements NoiseSystem {
         return isInSet(x, y, z) ? Blocks.OBSIDIAN.defaultBlockState() : Blocks.AIR.defaultBlockState();
     }
 
-    /** 用户 O1 位运算：diff = d - coord 偶且 diff>>1 的位 ⊆ d。 */
+    /** diff = d - coord 偶且 diff>>1 的位 in d。 */
     private static boolean isInSet(int x, int y, int z) {
-        long d = (long) Y_MAX - y; // 层数（= 用户 -y；long 防极端负 Y 溢出）
+        long d = (long) Y_MAX - y; // 层数
         if (d < 0) {
             return false; // 顶点上方
         }

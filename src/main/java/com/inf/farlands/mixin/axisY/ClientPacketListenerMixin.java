@@ -174,7 +174,7 @@ public abstract class ClientPacketListenerMixin {
             FarLandsLightPacketData fd = (FarLandsLightPacketData) FARLANDS_LIGHT_FIELD.get(packet);
             if (fd != null) fd.apply(fle, packet.getX(), packet.getZ());
         } catch (Exception e) {
-            // 不静默吞错（历史教训：catch ignored 掩盖 farlandsLightData 应用失败）
+            // 不静默吞错（catch ignored 会掩盖 farlandsLightData 应用失败）
             InfFarlands.LOGGER.error("FLPKT apply EXCEPTION chunk={},{}", packet.getX(), packet.getZ(), e);
         }
         // §5 补应用：chunk 加载完成（replaceWithPacketData 后）→ 应用此前因 chunk 未加载

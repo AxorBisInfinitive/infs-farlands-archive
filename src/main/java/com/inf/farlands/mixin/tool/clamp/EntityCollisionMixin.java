@@ -21,13 +21,13 @@ import javax.annotation.Nullable;
 /**
  * 钳制模式真实碰撞：玩家 move 时在 collideBoundingBox 的碰撞盒列表加一个虚拟板
  * （顶面 = 玩家当前 section 底，覆盖移动范围）。玩家下落接触该面真实撞到——
- * onGround/deltaMovement 由物理引擎自然处理（等同站在方块上，可跳起、掉落被接住）。
- * 按住 shift（isShiftKeyDown）跳过——可穿过。
+ * onGround/deltaMovement 由物理引擎自然处理。
+ * 按住 shift 跳过——可穿过。
  */
 @Mixin(Entity.class)
 public class EntityCollisionMixin {
 
-    /** getEntityCollisions 返回不可变列表，add 虚拟板会抛 UnsupportedOperationException——包一层可变 ArrayList。 */
+    /** getEntityCollisions 返回不可变列表，add 虚拟板会抛 UnsupportedOperationException。 */
     @SuppressWarnings("null")
     @Redirect(method = "collide", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;getEntityCollisions(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/AABB;)Ljava/util/List;"))
     private static List<VoxelShape> mutableEntityCollisions(Level level, Entity entity, AABB aabb) {

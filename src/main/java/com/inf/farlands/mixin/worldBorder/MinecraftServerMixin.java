@@ -78,16 +78,16 @@ public class MinecraftServerMixin {
     }
 
     /**
-     * 预加载出生点 7×7×7（XZ ±3 chunk × Y ±3 section，中心出生点 y）——阻塞等待完成
-     * （Preparing start region 进度可见）。不恢复 START 常驻：ticket 保留到第一个玩家
-     * 加入（InfFarlands.onPlayerJoin 移除，视距 ticket 接管）——chunk 不卸载不重载，
-     * 避免卸载-重载读回/写盘竞态（预加载退化 + 掉虚空）；玩家离开后仍按需卸载落盘。
+     * 预加载出生点 7×7×7：XZ ±3 chunk × Y ±3 section，中心出生点 y——阻塞等待完成，
+     * Preparing start region 进度可见。不恢复 START 常驻：ticket 保留到第一个玩家
+     * 加入，InfFarlands.onPlayerJoin 移除，视距 ticket 接管——chunk 不卸载不重载，
+     * 避免卸载-重载读回/写盘竞态，预加载退化 + 掉虚空；玩家离开后仍按需卸载落盘。
      *
-     * 驱动链（关键）：ticket → chunk 调度依赖 ServerChunkCache.tick 的
-     * runDistanceManagerUpdates（prepareLevels 期间主循环未开始 → 手动调 cache.tick 驱动）；
-     * 短路链（scheduleChunkLoad 的 thenApplyAsync mainThreadExecutor）由 waitUntilNextTick
-     * （runAllTasks）驱动；生成（GenQueue.preload 指定 section）由 genPool 异步推进。
-     * 每轮 sleep(2ms) 让出 CPU（否则 Server thread 忙循环饿死同 JVM 渲染线程——画面动画不动）。
+     * 驱动链：ticket → chunk 调度依赖 ServerChunkCache.tick 的
+     * runDistanceManagerUpdates，prepareLevels 期间主循环未开始 → 手动调 cache.tick 驱动；
+     * 短路链 scheduleChunkLoad 的 thenApplyAsync mainThreadExecutor 由 waitUntilNextTick
+     * runAllTasks 驱动；生成 GenQueue.preload 指定 section 由 genPool 异步推进。
+     * 每轮 sleep(2ms) 让出 CPU，否则 Server thread 忙循环饿死同 JVM 渲染线程——画面动画不动。
      */
     @Unique
     private void preloadSpawnArea(ServerLevel level, BlockPos spawnPos, ChunkProgressListener listener) {
@@ -98,20 +98,20 @@ public class MinecraftServerMixin {
         int maxSy = Math.min(spawnSy + 3, Constants.MAX_CHUNK - 1);
         ServerChunkCache cache = level.getChunkSource();
         int total = (maxSy - minSy + 1) * 49;
-        long deadline = Util.getNanos() + 60_000_000_000L; // 超时 60s 兜底（不阻塞进世界）
+        long deadline = Util.getNanos() + 60_000_000_000L; // 超时 60s 兜底，不阻塞进世界
 
         for (int dx = -3; dx <= 3; dx++) {
             for (int dz = -3; dz <= 3; dz++) {
                 ChunkPos cp = new ChunkPos(spawnCx + dx, spawnCz + dz);
                 cache.addRegionTicket(InfFarlands.PRELOAD_TICKET, cp, 0, Unit.INSTANCE);
-                InfFarlands.registerPreloadChunk(cp); // 玩家加入后移除（onPlayerJoin）
+                InfFarlands.registerPreloadChunk(cp); // 玩家加入后由 onPlayerJoin 移除
             }
         }
 
         int ready = 0;
         while (Util.getNanos() < deadline) {
-            cache.tick(() -> false, false); // 手动驱动 ticket → chunk 调度（runDistanceManagerUpdates）
-            this.waitUntilNextTick(); // 驱动短路链（mainThreadExecutor thenApplyAsync → 空壳 + fsa 读回）
+            cache.tick(() -> false, false); // 手动驱动 ticket → chunk 调度 runDistanceManagerUpdates
+            this.waitUntilNextTick(); // 驱动短路链 mainThreadExecutor thenApplyAsync → 空壳 + fsa 读回
             ready = 0;
             for (int dx = -3; dx <= 3; dx++) {
                 for (int dz = -3; dz <= 3; dz++) {
@@ -129,9 +129,9 @@ public class MinecraftServerMixin {
                         }
                     }
                     if (allDone) {
-                        // 画面动画：该 chunk 7 section 全 LIGHTED → 网格该色块变白（固定 spawnChunk
+                        // 画面动画：该 chunk 7 section 全 LIGHTED → 网格该色块变白，固定 spawnChunk
                         // 只变中心一次 → 动画静止；chunk 级逐个变白 → 动画恢复；重复调无害——
-                        // StoringChunkProgressListener 按 chunkPos map put）
+                        // StoringChunkProgressListener 按 chunkPos map put
                         listener.onStatusChange(new ChunkPos(spawnCx + dx, spawnCz + dz), ChunkStatus.FULL);
                     }
                 }
@@ -154,8 +154,6 @@ public class MinecraftServerMixin {
         ServerChunkCache serverchunkcache = serverlevel.getChunkSource();
         this.nextTickTimeNanos = Util.getNanos();
         serverlevel.setDefaultSpawnPos(blockpos, serverlevel.getSharedSpawnAngle());
-        // fsa：跳过 spawn chunk 预生成等待（原版 while getTickingGenerated < j 阻塞）——
-        // 地形由 GenQueue 按需生成。forced chunks 恢复保留。
         for (ServerLevel serverlevel1 : this.levels.values()) {
             ForcedChunksSavedData forcedchunkssaveddata = serverlevel1.getDataStorage()
                     .get(ForcedChunksSavedData.factory(), "chunks");
@@ -169,7 +167,6 @@ public class MinecraftServerMixin {
                 ForcedChunkManager.reinstatePersistentChunks(serverlevel1, forcedchunkssaveddata);
             }
         }
-        // 预加载出生点 7×7×7（阻塞等待，Preparing 进度可见）——不恢复 START 常驻
         preloadSpawnArea(serverlevel, blockpos, listener);
         this.nextTickTimeNanos = Util.getNanos() + PREPARE_LEVELS_DEFAULT_DELAY_NANOS;
         this.waitUntilNextTick();

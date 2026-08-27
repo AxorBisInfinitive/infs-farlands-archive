@@ -40,10 +40,9 @@ public class ChunkSkyLightSourcesMixin implements ISkyLightSourcesAccessor {
      * 未设置 = minY（无光源），与 BitStorage 默认语义等价。heightmap 字段保留但不再
      * 使用（fixBits/@ModifyArg 改的是构造创建的 BitStorage 位数，无害）。
      *
-     * M5：volatile int[256] 替代 CHM&lt;Integer,Integer&gt;——fillFrom 单写（gen 线程）构建
-     * 新数组 volatile 发布 → light 线程播种读（happens-before 由 lightChunk 队列链保证）——
-     * 消 Integer 装箱（JFR 4.4G）+ CHM 结构。构造 RETURN 填 minY（fillFrom 前
-     * getHighestLowestSourceY 的 MIN_VALUE 检查正确）。
+     * volatile int[256]：fillFrom 单写（gen 线程）构建新数组 volatile 发布 → light
+     * 线程播种读（happens-before 由 lightChunk 队列链保证）。构造 RETURN 填 minY
+     * （fillFrom 前 getHighestLowestSourceY 的 MIN_VALUE 检查正确）。
      */
     @Unique
     private volatile int[] source = new int[256];
@@ -109,21 +108,16 @@ public class ChunkSkyLightSourcesMixin implements ISkyLightSourcesAccessor {
 
     @Overwrite
     private void fill(int value) {
-        // M5：新建数组 + volatile 发布（fillFrom 前 getHighestLowestSourceY 读旧数组——
-        // 旧数组内容 = 上次 fill 结果，fill(minY) 语义 = 全部无源 = minY，兼容）。
+        // fillFrom 前 getHighestLowestSourceY 读旧数组——旧数组内容 = 上次 fill
+        // 结果，fill(minY) 语义 = 全部无源 = minY，兼容。
         int[] arr = new int[256];
         java.util.Arrays.fill(arr, value);
         this.source = arr;
     }
 
     /**
-     * 覆盖 fillFrom：直接用 allSections（数据仓库）计算真实最高非空 section 与遮挡，
+     * 覆盖 fillFrom：直接用 allSections 计算真实最高非空 section 与遮挡，
      * 不依赖 getHighestFilledSectionIndex/getSection（窗口数组语义）。
-     *
-     * 原实现依赖窗口：客户端 replaceWithPacketData 时窗口为构造默认（1 section -4）或
-     * 拉正窗口——getHighestFilledSectionIndex 用窗口索引 → fillFrom 从窗口 section 找遮挡
-     * → 最低光源被算到窗口内（如 -4 附近 / 玩家附近）而非真实地表 → 任何破坏格 y >=
-     * lowestY → 破坏格被当天空光源 ADD 15 → 自然衰减传播（任何 y 火把样）。
      */
     @Overwrite
     public void fillFrom(ChunkAccess chunk) {
@@ -134,11 +128,7 @@ public class ChunkSkyLightSourcesMixin implements ISkyLightSourcesAccessor {
         }
         Map<Integer, LevelChunkSection> all = wc.windowedAllSections();
         // 预计算非空 section 升序数组（一次遍历；findLowestSourceYAll 倒序访问）。
-        // 方案 A：section 循环不再按数字区间 [最低非空, 最高非空] 逐 1 空转——塔顶
-        // 塔身 chunk 的区间跨度几千万（highest≈2^30/16，lowest≈0）但实际非空 section
-        // 只有几百个 → 每列空转几千万次（JFR：58 块 chunk 每块 ~37s，9 线程卡 4 分钟）。
-        // 降序访问实际非空 section：循环次数 = section 数，与跨度无关；空 section
-        // 本就走 continue（above 语义由 findLowestSourceYAll 的 prevY 绝对 Y 判定保持）。
+        // 降序访问实际非空 section：循环次数 = section 数，与跨度无关。
         int[] buf = new int[all.size()];
         int n = 0;
         for (Integer sy : all.keySet()) {
@@ -153,9 +143,8 @@ public class ChunkSkyLightSourcesMixin implements ISkyLightSourcesAccessor {
             return;
         }
         int[] nonEmpty = n == buf.length ? buf : java.util.Arrays.copyOf(buf, n);
-        java.util.Arrays.sort(nonEmpty); // 升序；findLowestSourceYAll 倒序遍历
-        // M5：局部数组构建 + volatile 发布（gen 线程写 → light 线程播种读，happens-before
-        // 由 lightChunk 队列链保证）——免 CHM 装箱。
+        java.util.Arrays.sort(nonEmpty);
+        // gen 线程写 → light 线程播种读，happens-before 由 lightChunk 队列链保证。
         int[] arr = new int[256];
         for (int gx = 0; gx < 16; gx++) {
             for (int gz = 0; gz < 16; gz++) {
@@ -172,7 +161,7 @@ public class ChunkSkyLightSourcesMixin implements ISkyLightSourcesAccessor {
         return this.farlandsFillFromDone;
     }
 
-    /** AIR 常量缓存（fillFrom 每列/每 section 调 defaultBlockState——省调用链）。 */
+    /** AIR 常量缓存。 */
     @Unique
     private static final net.minecraft.world.level.block.state.BlockState FARLANDS_AIR =
             net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
@@ -184,10 +173,10 @@ public class ChunkSkyLightSourcesMixin implements ISkyLightSourcesAccessor {
             Map<Integer, LevelChunkSection> all, int[] nonEmpty, int x, int z) {
         this.mutablePos1.set(x, nonEmpty[nonEmpty.length - 1] * 16 + 16, z);
         this.mutablePos2.set(x, nonEmpty[nonEmpty.length - 1] * 16 + 15, z);
-        // 方案 A：降序遍历实际非空 section（升序数组倒序）——循环次数 = section 数，
-        // 与数字跨度无关（现状 sy-- 逐 1 空转，塔身 chunk 跨度几千万 → 每块 37s）。
-        // 空 section 不访问（现状也是 continue），above 语义由 prevY 绝对 Y 判定保持
-        // （方向 X）：跳过的空气行/空洞 section 使 prevY 与当前行不相邻 → above=AIR。
+        // 降序遍历实际非空 section（升序数组倒序）——循环次数 = section 数，
+        // 与数字跨度无关。
+        // 空 section 不访问，above 语义由 prevY 绝对 Y 判定保持（方向 X）：
+        // 跳过的空气行/空洞 section 使 prevY 与当前行不相邻 → above=AIR。
         // 掩码位跳：numberOfLeadingZeros 直接定位最高 1 位行，跳过中间空气行
         // ——塔顶露天世界每 section 只有几行方块，循环从 16 次/列降到方块行数/列。
         int prevY = Integer.MIN_VALUE; // 哨兵：首访问行上方无访问行 → above=AIR
@@ -196,7 +185,7 @@ public class ChunkSkyLightSourcesMixin implements ISkyLightSourcesAccessor {
             int sy = nonEmpty[idx];
             LevelChunkSection sec = all.get(sy);
             // 列级非空掩码（LevelChunkSectionMixin）：bit k = 该行有方块——免逐格
-            // getBlockState（palette 查找）——JFR farlands-gen findLowestSourceYAll 占 80%。
+            // getBlockState（palette 查找）。
             short[] masks = ((com.inf.farlands.light.IColumnMasks) sec).farlands$ensureColumnMasks();
             int m = masks[x + z * 16] & 0xFFFF; // short 符号扩展抹高位，bit 仅 0-15
             while (m != 0) {

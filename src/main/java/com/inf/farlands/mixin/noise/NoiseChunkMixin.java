@@ -40,7 +40,7 @@ public abstract class NoiseChunkMixin {
     /**
      * aquifer 由当前噪声系统提供（null = 默认 NoiseBasedAquifer）。
      * VOID 返回空气 aquifer：computeSubstance 恒 AIR（非 null）→ MaterialRuleList 短路
-     * → 矿脉规则不执行 → 全空气且 O(1)（默认 aquifer 在负 density 下跑网格/表面采样全逻辑）。
+     * → 矿脉规则不执行 → 全空气且 O(1)。
      */
     @Redirect(method = "<init>", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/levelgen/Aquifer;create(Lnet/minecraft/world/level/levelgen/NoiseChunk;Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/world/level/levelgen/NoiseRouter;Lnet/minecraft/world/level/levelgen/PositionalRandomFactory;IILnet/minecraft/world/level/levelgen/Aquifer$FluidPicker;)Lnet/minecraft/world/level/levelgen/Aquifer;"))
     private Aquifer redirectAquiferCreate(NoiseChunk chunk, ChunkPos pos, NoiseRouter router,
