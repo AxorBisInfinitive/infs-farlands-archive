@@ -11,6 +11,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedDeque;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -127,14 +129,22 @@ public final class SectionLifecycle {
     /** 卸载编码在途任务数，关服等待用，任务 finally 递减。 */
     private static final AtomicInteger ENCODE_TASKS_IN_FLIGHT = new AtomicInteger();
 
+    /** 卸载编码独立线程池，单线程 daemon。与 genPool 隔离——编码不抢生成线程
+     * （探索时 fill 与卸载编码曾共享 genPool，fill 被延迟 → 生成效率下降）。 */
+    private static final ExecutorService ENCODE_POOL = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "farlands-encode");
+        t.setDaemon(true);
+        return t;
+    });
+
     /** 卸载时写该 chunk 全部脏 section，ChunkMap.scheduleUnload 调用，unloadQueue 线程。
      * 生成/光照在途即 isChunkBusy → 跳过：半成品/光照未就绪不落盘，数据由光照完成补触发
      * persistChunkDirty 兜底写盘。fill 在途由 GEN_WORK_TICKET 保加载，不卸载；light 在途
      * 由 CHUNK_WORK_TICKET 保加载——卸载时不在途，写盘数据完整，含光照。
-     * A1'：编码提交 genPool 执行，不占主线程预算、不阻塞 unloadQueue——flushChunk 返回后
-     * LevelChunk 引用即释放（闭包只被 genPool 任务短暂持有）。并发约定：cleanup 主线程
-     * 可能并发删除本 chunk 窗口外 section——编码读 null/旧引用均无害，cleanup 只删磁盘
-     * 已有或已入队的 section；同一 section 的重复写幂等。 */
+     * A2：编码提交独立 ENCODE_POOL，不占主线程预算、不阻塞 unloadQueue、不与生成抢线程——
+     * flushChunk 返回后 LevelChunk 引用即释放（闭包只被编码任务短暂持有）。并发约定：
+     * cleanup 主线程可能并发删除本 chunk 窗口外 section——编码读 null/旧引用均无害，
+     * cleanup 只删磁盘已有或已入队的 section；同一 section 的重复写幂等。 */
     public static void flushChunk(LevelChunk lc) {
         if (GenQueue.isChunkBusy(lc)) {
             return;
@@ -142,7 +152,7 @@ public final class SectionLifecycle {
         ServerLevel level = (ServerLevel) lc.getLevel();
         ENCODE_TASKS_IN_FLIGHT.incrementAndGet();
         try {
-            GenQueue.submitEncodeTask(() -> {
+            ENCODE_POOL.submit(() -> {
                 try {
                     encodeAndSubmit(lc, level);
                 } finally {
@@ -155,7 +165,7 @@ public final class SectionLifecycle {
         }
     }
 
-    /** genPool 线程：现取现编码该 chunk 全部脏 section，回主线程 prepareWrite + submitWrite。
+    /** 编码池线程：现取现编码该 chunk 全部脏 section，回主线程 prepareWrite + submitWrite。
      * 提交前验证 chunk 对象未变——已重新加载为新对象则丢弃该编码，数据由新 chunk 的写盘
      * 路径处理，防旧数据覆盖新数据。验证 null 或同一对象均提交（未重载 = 正常卸载）。 */
     private static void encodeAndSubmit(LevelChunk lc, ServerLevel level) {
