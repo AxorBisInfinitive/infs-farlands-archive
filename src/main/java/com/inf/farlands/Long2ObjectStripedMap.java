@@ -50,11 +50,28 @@ public final class Long2ObjectStripedMap<V> {
         return (int) ((key ^ (key >>> 32)) & SEG_MASK);
     }
 
-    /** 乐观读是无锁快路径——写中读则 validate 失败 → readLock 重读，保证一致。 */
+    /**
+     * 乐观读是无锁快路径——写中读则 validate 失败 → readLock 重读，保证一致。
+     * fastutil 的 key 数组非 volatile：rehash（扩容）时乐观读可能看到"新数组 + 旧 mask"
+     * 的中间态 → get 内部索引越界抛 AIOOBE（异常发生在 validate 之前）→ catch 后走读锁
+     * 重读（rehash 与写/读锁互斥，读锁内必然一致）。
+     */
     public V get(long key) {
         StampedLock l = locks[seg(key)];
         long stamp = l.tryOptimisticRead();
-        V v = segments[seg(key)].get(key);
+        V v;
+        try {
+            v = segments[seg(key)].get(key);
+        } catch (ArrayIndexOutOfBoundsException e) {
+            // rehash 中间态：乐观读失效，直接读锁重读（rehash 与写锁互斥，必无此态）
+            stamp = l.readLock();
+            try {
+                v = segments[seg(key)].get(key);
+            } finally {
+                l.unlockRead(stamp);
+            }
+            return v;
+        }
         if (!l.validate(stamp)) {
             stamp = l.readLock();
             try {
