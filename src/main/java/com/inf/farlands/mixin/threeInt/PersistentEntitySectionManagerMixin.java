@@ -111,7 +111,11 @@ public abstract class PersistentEntitySectionManagerMixin<T extends EntityAccess
             boolean oldTicking = old.isTicking();
             boolean newTicking = applied.isTicking();
             if (oldTicking && !newTicking) {
-                section.getEntities().filter(ent -> !ent.isAlwaysTicking()).forEach(this::stopTicking);
+                // contraption 实体豁免：窗口外保持 tick（Create 原版"chunk 在就动"语义——
+                // 列车位置由 GlobalRailwayManager 驱动、非列车结构由实体 tick 驱动，
+                // 冻结会导致列车"空跑"（位置动结构不动）或活塞停半空）。
+                section.getEntities().filter(ent -> !ent.isAlwaysTicking() && !isContraption(ent))
+                    .forEach(this::stopTicking);
             }
             if (oldAccessible && !newAccessible) {
                 section.getEntities().filter(ent -> !ent.isAlwaysTicking()).forEach(this::stopTracking);
@@ -134,6 +138,23 @@ public abstract class PersistentEntitySectionManagerMixin<T extends EntityAccess
         }
     }
 
+    /** Create contraption 实体类（懒加载类定义不初始化），Create 缺失时 null——mod 单独跑不崩。 */
+    private static final Class<?> C_ABSTRACT_CONTRAPTION = loadContraptionClass();
+
+    private static Class<?> loadContraptionClass() {
+        try {
+            return Class.forName("com.simibubi.create.content.contraptions.AbstractContraptionEntity",
+                    false, PersistentEntitySectionManagerMixin.class.getClassLoader());
+        } catch (Throwable t) {
+            return null; // Create 未安装
+        }
+    }
+
+    /** contraption 实体豁免窗口冻结：isInstance 只在 Create 装载时生效。 */
+    private static boolean isContraption(Object ent) {
+        Class<?> c = C_ABSTRACT_CONTRAPTION;
+        return c != null && c.isInstance(ent);
+    }
     @Unique
     @SuppressWarnings({ "rawtypes", "unchecked" })
     private static Map<Long, EntitySection> sectionsMap(EntitySectionStorage storage) {
