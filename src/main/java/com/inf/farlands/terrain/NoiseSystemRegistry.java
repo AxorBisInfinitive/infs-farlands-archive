@@ -7,7 +7,6 @@ import com.inf.farlands.terrain.blockMandelbox.MandelboxBlockSystem;
 import com.inf.farlands.terrain.blockMandelbulb.MandelbulbBlockSystem;
 import com.inf.farlands.terrain.blockMaze.MazeBlockSystem;
 import com.inf.farlands.terrain.blockMenger.MengerSpongeBlockSystem;
-import com.inf.farlands.terrain.blockRubik.RubikCubeBlockSystem;
 import com.inf.farlands.terrain.blockSierpinski.SierpinskiPyramidBlockSystem;
 import com.inf.farlands.terrain.blockWaterWorld.WaterWorldBlockSystem;
 import com.inf.farlands.terrain.noiseBeta1_7_3.Beta173NoiseSystem;
@@ -50,7 +49,6 @@ public final class NoiseSystemRegistry {
                         case MANDELBOX -> new MandelboxBlockSystem();
                         case DIORITE -> new DioriteBlockSystem();
                         case WATER_WORLD -> new WaterWorldBlockSystem();
-                        case RUBIK_CUBE -> new RubikCubeBlockSystem();
                     };
                     current = s;
                 }
