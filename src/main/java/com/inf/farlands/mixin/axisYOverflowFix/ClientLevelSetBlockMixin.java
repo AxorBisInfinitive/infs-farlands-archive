@@ -16,9 +16,10 @@ import net.minecraft.client.multiplayer.ClientLevel;
 @Mixin(ClientLevel.class)
 public class ClientLevelSetBlockMixin {
 
-    // 窗口外 setBlock 拒绝。窗口外数据写入后会被丢弃（写入-丢弃循环风险），源头拒绝更干净。
-    // 正常交互位置必然在窗口内（交互距离 ≤ 5 block << 窗口 272 block），拒绝只触发于
-    // 物理连锁传播出窗口——服务端权威最终修正（setServerVerifiedBlockState 绕过本注入）。
+    // 窗口外 setBlock 拒绝。窗口外数据写入后会被丢弃，存在写入-丢弃循环风险，
+    // 源头拒绝更干净。正常交互位置必然在窗口内，交互距离 ≤ 5 block 远小于窗口
+    // 272 block，拒绝只触发于物理连锁传播出窗口；服务端权威最终修正，
+    // setServerVerifiedBlockState 绕过本注入。
     // 渲染取数与窗口解耦，相机每帧拉回窗口，滑窗无意义。
     @SuppressWarnings({ "resource", "null" })
     @Inject(method = "setBlock", at = @At("HEAD"), cancellable = true)

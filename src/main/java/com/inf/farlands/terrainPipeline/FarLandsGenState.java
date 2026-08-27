@@ -18,23 +18,23 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 
 /**
- * per-section 生成状态机（XYZ 同结构：状态挂在 section 立方体上）。
+ * per-section 生成状态机，XYZ 同结构，状态挂在 section 立方体上。
  *
- * 顺序单值：UNPROCESSED → GEN → LIGHTED（未来扩展 SURFACE/DECORATED 为更大的 int 值）。
- * 存储：NeoForge attachment（ChunkAccess 已实现 IAttachmentHolder），
- * ConcurrentHashMap<sectionY, stage>。无 key = UNPROCESSED（getOrDefault）。
- * 持久化：自定义 IAttachmentSerializer 直写 NBT（list of {y, stage}）——Mojang 通用
- * Codec（unboundedMap/compoundList/pair）在 NbtOps 下都要求 String key 或 prefix
+ * 顺序单值：UNPROCESSED → GEN → LIGHTED。未来扩展 SURFACE/DECORATED 为更大的 int 值。
+ * 存储：NeoForge attachment，ChunkAccess 已实现 IAttachmentHolder，
+ * 用 ConcurrentHashMap<sectionY, stage> 保存状态。无 key 时 getOrDefault 返回 UNPROCESSED。
+ * 持久化：自定义 IAttachmentSerializer 直写 NBT，格式为 list of {y, stage}。Mojang 通用
+ * Codec 的 unboundedMap/compoundList/pair 在 NbtOps 下都要求 String key 或 prefix
  * append，int key 无法编码，手动序列化最稳。
- * LevelChunk 构造自动从 ProtoChunk 复制（copyChunkAttachmentsOnPromotion）。
+ * LevelChunk 构造自动从 ProtoChunk 复制，走 copyChunkAttachmentsOnPromotion。
  *
- * 并发约束（重要）：AttachmentHolder 的 attachments 容器是 IdentityHashMap（非线程安全）。
+ * 重要并发约束：AttachmentHolder 的 attachments 容器是 IdentityHashMap，非线程安全。
  * getData 首次调用会 put 默认值进该容器——因此【首次初始化只允许在主线程】：
- * 短路完成（主线程）调 initialize()；genPool 线程此后 getData 只读容器 + 操作 CHM 值。
+ * 短路完成在主线程调 initialize()；genPool 线程此后 getData 只读容器 + 操作 CHM 值。
  */
 public final class FarLandsGenState {
 
-    // ---- per-section 状态（顺序单值）----
+    // ---- per-section 状态：顺序单值 ----
 
     public static final int UNPROCESSED = 0;
     public static final int GEN = 1;
@@ -83,37 +83,37 @@ public final class FarLandsGenState {
 
     // ---- helper ----
 
-    /** 主线程初始化（attachments 容器写入只在主线程——IdentityHashMap 非线程安全）。 */
+    /** 主线程初始化：attachments 容器只在主线程写入，IdentityHashMap 非线程安全。 */
     public static void initialize(ChunkAccess chunk) {
         chunk.getData(SECTION_STATE);
     }
 
-    /** 推进状态（getData 初始化后只读容器 + CHM.put，genPool 多线程安全）。 */
+    /** 推进状态：getData 初始化后 genPool 线程只读容器并 CHM.put，多线程安全。 */
     public static void setStage(ChunkAccess chunk, int sectionY, int stage) {
         chunk.getData(SECTION_STATE).put(sectionY, stage);
     }
 
-    /** 某阶段是否已做（无 key = UNPROCESSED）。 */
+    /** 某阶段是否已做：无 key 时按 UNPROCESSED 处理。 */
     public static boolean isOrAfter(ChunkAccess chunk, int sectionY, int stage) {
         return chunk.getData(SECTION_STATE).getOrDefault(sectionY, UNPROCESSED) >= stage;
     }
 
-    /** 删除某 section 的状态（fsa 清理：状态随 section 落盘，attachment 同步删）。 */
+    /** 删除某 section 的状态：fsa 清理时状态随 section 落盘，attachment 同步删除。 */
     public static void removeStage(ChunkAccess chunk, int sectionY) {
         chunk.getData(SECTION_STATE).remove(sectionY);
     }
 
-    /** 当前 stage（无 key = UNPROCESSED）。 */
+    /** 当前 stage：无 key 时按 UNPROCESSED。 */
     public static int getStage(ChunkAccess chunk, int sectionY) {
         return chunk.getData(SECTION_STATE).getOrDefault(sectionY, UNPROCESSED);
     }
 
-    /** 该 chunk 全部 GEN 升 LIGHTED（光照完成回调；CHM.replaceAll 线程安全）。 */
+    /** 光照完成回调：该 chunk 全部 GEN 升 LIGHTED，CHM.replaceAll 线程安全。 */
     public static void promoteAllGenToLighted(ChunkAccess chunk) {
         chunk.getData(SECTION_STATE).replaceAll((k, v) -> v == GEN ? LIGHTED : v);
     }
 
-    /** 该 chunk 是否还有 GEN 未 LIGHTED 的 section（光照完成后再检查，驱动下一批）。 */
+    /** 该 chunk 是否还有 GEN 未 LIGHTED 的 section；光照完成后再检查，驱动下一批。 */
     public static boolean hasAnyGen(ChunkAccess chunk) {
         for (int v : chunk.getData(SECTION_STATE).values()) {
             if (v == GEN) {
@@ -123,7 +123,7 @@ public final class FarLandsGenState {
         return false;
     }
 
-    /** 遍历该 chunk 的 section 状态（诊断命令用）。 */
+    /** 诊断命令用：遍历该 chunk 的 section 状态。 */
     public static void forEachStage(ChunkAccess chunk, java.util.function.BiConsumer<Integer, Integer> consumer) {
         chunk.getData(SECTION_STATE).forEach(consumer);
     }

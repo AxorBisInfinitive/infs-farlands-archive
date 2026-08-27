@@ -8,27 +8,27 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import net.minecraft.world.level.ChunkPos;
 
 /**
- * per-chunk 光照任务锁（半径 2）。
+ * per-chunk 光照任务锁，半径 2。
  *
- * 一个 chunk 的传播会写邻居 section（方块光最远 15 格 = XZ ±1 section），且
+ * 一个 chunk 的传播会写邻居 section，方块光最远 15 格即 XZ ±1 section，且
  * 天空光初始化/空 section 检查涉 3×3 邻居——锁半径 2 保证相邻 chunk 的光照任务
- * 不并发（同一 section 不被两个任务同时写，DataLayer.set 半字节读改写不竞争）。
+ * 不并发，同一 section 不被两个任务同时写，DataLayer.set 半字节读改写不竞争。
  *
- * 获取按 chunk key 排序（防死锁）；任一失败回滚已获取的锁并返回 false（调用方
- * 将任务放回队列重试）。
+ * 获取按 chunk key 排序以防死锁；任一失败回滚已获取的锁并返回 false，调用方
+ * 将任务放回队列重试。
  */
 public final class LightTaskLock {
 
     public static final int RADIUS = 2;
     private static final int KEY_COUNT = (RADIUS * 2 + 1) * (RADIUS * 2 + 1); // 25
 
-    /** 无装箱分段 map（key = ChunkPos.asLong——相邻 chunk 位布局低位聚集，CHM 会树化）。 */
+    /** 无装箱分段 map，key 为 ChunkPos.asLong，相邻 chunk 位布局低位聚集，CHM 会树化。 */
     private final Long2ObjectStripedMap<AtomicBoolean> locks = new Long2ObjectStripedMap<>(1 << 8);
 
     /**
-     * key 缓冲复用（实例字段）：tryLock 只在 drainLight 单例（consumerActive CAS）调用——
-     * 同一时刻至多一个 tryLock，缓冲无并发。消除每次 tryLock 的 new long[25] 分配
-     * （JFR 55G——传播任务调度热路径）。
+     * key 缓冲复用为实例字段：tryLock 只在 drainLight 单例调用，consumerActive CAS
+     * 保证同一时刻至多一个 tryLock，缓冲无并发。消除每次 tryLock 的 new long[25]
+     * 分配，JFR 55G，传播任务调度热路径。
      */
     private final long[] keyBuf = new long[KEY_COUNT];
 

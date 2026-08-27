@@ -44,13 +44,13 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
     private static final Direction[] PROPAGATION_DIRECTIONS = Direction.values();
 
     final FarLandsDataLayerStorage storage;
-    // M1：LongRingQueue（enqueue 扩容、dequeue 不缩容）——fastutil 扩-缩震荡 → JFR resize 269GB
+    // M1：LongRingQueue 只在 enqueue 时扩容、dequeue 不缩容——fastutil 扩-缩震荡 → JFR resize 269GB
     private final LongRingQueue increaseQueue = new LongRingQueue(131072);
     private final LongRingQueue decreaseQueue = new LongRingQueue(131072);
     final LongOpenHashSet blockNodesToCheck = new LongOpenHashSet(512, 0.5F);
     private final Object queueLock = new Object();
 
-    /** 传播写入影响的 section（对齐 vanilla sectionsAffectedByLightUpdates）——runLightUpdates 末尾通知。 */
+    /** 传播写入影响的 section，对齐 vanilla sectionsAffectedByLightUpdates，runLightUpdates 末尾通知。 */
     private final LongOpenHashSet affectedSections = new LongOpenHashSet();
 
     private final LightChunkGetter chunkSource;
@@ -58,12 +58,12 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
     private final long[] lastChunkKeys = new long[2];
     private final LightChunk[] lastChunks = new LightChunk[2];
 
-    // ---- 传播批次局部缓存：引用共享，纯读加速（省 CHM 装箱）。任务内单线程。
-    // 预分配 1024（传播批次访问 section 数可达几百——消 rehash；clear 保留数组复用）。----
+    // ---- 传播批次局部缓存：引用共享，纯读加速，省 CHM 装箱。任务内单线程。
+    // 预分配 1024，传播批次访问的 section 数可达几百，消 rehash；clear 保留数组复用。----
     private final Long2ObjectOpenHashMap<DataLayer> taskLocal = new Long2ObjectOpenHashMap<>(1024);
 
-    // M3/O1：getState section 缓存（2-slot LRU——垂直传播 A/B section 交替，1-slot 反复
-    // miss 装箱；2-slot 覆盖）。任务入口清空（taskLocal.clear 处）。
+    // M3/O1：getState section 缓存用 2-slot LRU——垂直传播 A/B section 交替，1-slot 反复
+    // miss 装箱；2-slot 覆盖。任务入口清空，在 taskLocal.clear 处。
     private int lastSecX1 = Integer.MIN_VALUE;
     private int lastSecY1 = Integer.MIN_VALUE;
     private int lastSecZ1 = Integer.MIN_VALUE;
@@ -73,19 +73,19 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
     private int lastSecZ2 = Integer.MIN_VALUE;
     private LevelChunkSection lastSec2;
 
-    // P5：任务内 section 缓存（getState 2-slot miss 时查——传播任务 section 集合有限，
-    // 首访后全命中，免 CHM.get(sy) 装箱+桶查）。与 taskLocal 同生命周期（任务入口 clear）。
+    // P5：任务内 section 缓存，getState 2-slot miss 时查询——传播任务 section 集合有限，
+    // 首访后全命中，免 CHM.get(sy) 装箱+桶查。与 taskLocal 同生命周期，任务入口 clear。
     private final Long2ObjectOpenHashMap<LevelChunkSection> taskSections =
             new Long2ObjectOpenHashMap<>(128);
 
-    // N2：任务内 secKey 缓存（getStoredLevel/setStoredLevel 的 section key——传播链格子
-    // 连续同 section，命中率高——省 hashSection 纯计算）。
+    // N2：任务内 secKey 缓存，缓存 getStoredLevel/setStoredLevel 的 section key——传播链
+    // 格子连续同 section，命中率高，省 hashSection 纯计算。
     private int lastKx = Integer.MIN_VALUE;
     private int lastKy = Integer.MIN_VALUE;
     private int lastKz = Integer.MIN_VALUE;
     private long lastKeyVal;
 
-    /** N2：section key 计算 + 1-slot 缓存（同 section 连续命中省 hashSection）。 */
+    /** N2：section key 计算 + 1-slot 缓存，同 section 连续命中省 hashSection。 */
     private long secKeyOf(int x, int y, int z) {
         int sx = x >> 4, sy = y >> 4, sz = z >> 4;
         if (sx == this.lastKx && sy == this.lastKy && sz == this.lastKz) {
@@ -125,7 +125,7 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
         this(chunkSource, new FarLandsDataLayerStorage());
     }
 
-    /** 服务端共享 storage 构造（多个引擎实例共享同一仓库，供并行任务池化复用）。 */
+    /** 服务端共享 storage 构造，多个引擎实例共享同一仓库，供并行任务池化复用。 */
     FarLandsBlockLightEngine(LightChunkGetter chunkSource, FarLandsDataLayerStorage storage) {
         this.chunkSource = chunkSource;
         this.storage = storage;
@@ -143,8 +143,8 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
 
     public void checkBlock(BlockPos pos) {
         synchronized (queueLock) {
-            // P1：补注册 side-channel——checkNode 反查依赖（播种不再 putBlock 注册；
-            // 客户端 runLightUpdates 路径的 levelPos 无 asLong 注册，miss → 位解码垃圾坐标）
+            // P1：补注册 side-channel——checkNode 反查依赖；播种不再 putBlock 注册，
+            // 客户端 runLightUpdates 路径的 levelPos 无 asLong 注册，miss → 位解码垃圾坐标。
             HashUtil.putBlock(HashUtil.hashPos(
                     (long) pos.getX(), (long) pos.getY(), (long) pos.getZ()),
                     pos.getX(), pos.getY(), pos.getZ());
@@ -165,7 +165,7 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
         storage.put(sectionKey, layer, chunkKey);
     }
 
-    /** 移除某 section 的光照层（fsa 清理用）。 */
+    /** 移除某 section 的光照层，供 fsa 清理使用。 */
     public void removeDataLayer(long sectionKey, long chunkKey) {
         storage.remove(sectionKey, chunkKey);
     }
@@ -173,21 +173,21 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
     // ==================== 服务端 per-chunk 任务入口 ====================
 
     /**
-     * 处理一个 chunk 的方块变化 + section 变化。任务独占本引擎实例（单线程），
-     * 队列/affectedSections 在任务内消耗。先建层（section 变化）再 checkNode。
+     * 处理一个 chunk 的方块变化 + section 变化。任务独占本引擎实例，单线程执行，
+     * 队列/affectedSections 在任务内消耗。先建层处理 section 变化，再 checkNode。
      */
     public void processBlocksChanged(int chunkX, int chunkZ, Set<BlockPos> positions,
             Map<Integer, Boolean> sectionChanges) {
         taskLocal.clear(); // 批次入口
         clearSectionCache(); // M3 任务入口
-        blockNodesToCheck.clear(); // 防池化复用残留（任务路径不经 blockNodesToCheck）
+        blockNodesToCheck.clear(); // 防池化复用残留，任务路径不经 blockNodesToCheck
         if (sectionChanges != null) {
             for (Map.Entry<Integer, Boolean> e : sectionChanges.entrySet()) {
                 updateSectionStatus(SectionPos.of(chunkX, e.getKey(), chunkZ), e.getValue());
             }
         }
         for (BlockPos pos : positions) {
-            // 必须用 asLong()（会 putBlock 注册 side-channel）——直接 hashPos 会 miss，
+            // 必须用 asLong()，它会 putBlock 注册 side-channel——直接 hashPos 会 miss，
             // 传播链反查位解码垃圾坐标 → 光照写错位置 → 损坏。
             checkNode(pos.asLong());
         }
@@ -196,7 +196,7 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
 
     /**
      * 处理传播队列 + 通知。方块变化任务与播种任务共用——propagateLightSources 只
-     * enqueue 光源，必须经本方法 propagate 才扩散（原同步模型靠每 tick runLightUpdates）。
+     * enqueue 光源，必须经本方法 propagate 才扩散；原同步模型靠每 tick runLightUpdates。
      */
     public void runPropagation() {
         taskLocal.clear(); // 批次入口；播种后传播
@@ -207,7 +207,7 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
         notifyLightChanges();
     }
 
-    /** 服务端 chunk 卸载清理：按索引移除该 chunk 全部光照层（O(sections/chunk)）。 */
+    /** 服务端 chunk 卸载清理：按索引移除该 chunk 全部光照层，O(sections/chunk)。 */
     public void removeChunk(ChunkPos pos) {
         storage.removeChunk(ChunkPos.asLong(pos.x, pos.z));
     }
@@ -238,15 +238,15 @@ clearSectionCache(); // M3 任务入口
         }
     }
 
-    // ==================== affected-section 通知（对齐 vanilla swapSectionMap → onLightUpdate）====================
+    // ==================== affected-section 通知：对齐 vanilla swapSectionMap → onLightUpdate ====================
 
-    /** 写入影响 block 周围所有 section（对齐 vanilla setStoredLevel 的 aroundAndAtBlockPos）。
-     * 传坐标（调用点已知 x/y/z）——省 IntBlockPos.getBlockPos 反查（传播 get 优化）。 */
+    /** 写入影响 block 周围所有 section，对齐 vanilla setStoredLevel 的 aroundAndAtBlockPos。
+     * 传坐标，因为调用点已知 x/y/z，省 IntBlockPos.getBlockPos 反查，是传播 get 的优化。 */
     private void markAffected(int x, int y, int z) {
         SectionPos.aroundAndAtBlockPos(x, y, z, affectedSections::add);
     }
 
-    /** 传播后通知（服务端 → sectionLightChanged → 增量包；客户端 → setSectionDirty 渲染刷新）。 */
+    /** 传播后通知，服务端走 sectionLightChanged 发增量包，客户端走 setSectionDirty 刷新渲染。 */
     private void notifyLightChanges() {
         if (affectedSections.isEmpty()) {
             return;
@@ -254,7 +254,7 @@ clearSectionCache(); // M3 任务入口
         for (long key : affectedSections) {
             IntSectionPos sp = HashUtil.getSection(key);
             if (sp == null) {
-                continue; // 无 side-channel 条目（标记点漏 putSection）→ 跳过防垃圾坐标
+                continue; // 无 side-channel 条目，说明标记点漏 putSection → 跳过防垃圾坐标
             }
             chunkSource.onLightUpdate(LightLayer.BLOCK, SectionPos.of(sp.x, sp.y, sp.z));
         }
@@ -265,7 +265,7 @@ clearSectionCache(); // M3 任务入口
 
     private int propagateIncreases() {
         int i;
-        // 队列条目 4-long（x,y,z,entry）——坐标随条目走，传播免 side-channel 反查（P1）
+        // 队列条目 4-long 即 x,y,z,entry——坐标随条目走，传播免 side-channel 反查，即 P1
         for (i = 0; increaseQueue.size() >= 4; i++) {
             int x = (int) increaseQueue.dequeueLong();
             int y = (int) increaseQueue.dequeueLong();
@@ -311,7 +311,7 @@ clearSectionCache(); // M3 任务入口
     }
 
     // ==================== 存储读写 ====================
-    // 改传坐标（P1）：调用点（传播队列/checkNode）坐标已知——免 side-channel 反查。
+    // 改传坐标，即 P1：调用点传播队列/checkNode 处坐标已知——免 side-channel 反查。
 
     private int getStoredLevel(int x, int y, int z) {
         long sec = secKeyOf(x, y, z);
@@ -326,7 +326,7 @@ clearSectionCache(); // M3 任务入口
         markAffected(x, y, z);
     }
 
-    // ==================== checkNode（移植自 BlockLightEngine L26-43）====================
+    // ==================== checkNode：移植自 BlockLightEngine L26-43 ====================
 
     private void checkNode(long packedPos) {
         IntBlockPos bp = IntBlockPos.getBlockPos(packedPos);
@@ -350,7 +350,7 @@ clearSectionCache(); // M3 任务入口
         }
     }
 
-    // ==================== propagateIncrease（移植自 BlockLightEngine L46-79）====================
+    // ==================== propagateIncrease：移植自 BlockLightEngine L46-79 ====================
 
     private void propagateIncrease(int srcX, int srcY, int srcZ, long queueEntry, int lightLevel) {
         BlockState blockstate = null;
@@ -358,12 +358,12 @@ clearSectionCache(); // M3 任务入口
         for (Direction dir : PROPAGATION_DIRECTIONS) {
             if (!LightEngine.QueueEntry.shouldPropagateInDirection(queueEntry, dir)) continue;
 
-            // C2：内联 BlockPos.offset——src 坐标直接来自队列（免反查）
+            // C2：内联 BlockPos.offset——src 坐标直接来自队列，免反查
             int nbpX = srcX + dir.getStepX();
             int nbpY = srcY + dir.getStepY();
             int nbpZ = srcZ + dir.getStepZ();
             long nSec = HashUtil.hashSection((long) (nbpX >> 4), (long) (nbpY >> 4), (long) (nbpZ >> 4));
-            DataLayer ndl = localGet(nSec); // 按需建层：先 get，需要写时才 getOrCreate（消除传播白建空层积累）
+            DataLayer ndl = localGet(nSec); // 按需建层：先 get，需要写时才 getOrCreate，消除传播白建空层积累
             int nVal = ndl == null ? 0 : ndl.get(nbpX & 15, nbpY & 15, nbpZ & 15);
 
             int reduced = lightLevel - 1;
@@ -398,7 +398,7 @@ clearSectionCache(); // M3 任务入口
         }
     }
 
-    // ==================== propagateDecrease（移植自 BlockLightEngine L82-109）====================
+    // ==================== propagateDecrease：移植自 BlockLightEngine L82-109 ====================
 
     private void propagateDecrease(int srcX, int srcY, int srcZ, long lightLevel) {
         int fromLevel = LightEngine.QueueEntry.getFromLevel(lightLevel);
@@ -406,7 +406,7 @@ clearSectionCache(); // M3 任务入口
         for (Direction dir : PROPAGATION_DIRECTIONS) {
             if (!LightEngine.QueueEntry.shouldPropagateInDirection(lightLevel, dir)) continue;
 
-            // C2：内联 BlockPos.offset——src 坐标直接来自队列（免反查）
+            // C2：内联 BlockPos.offset——src 坐标直接来自队列，免反查
             int nbpX = srcX + dir.getStepX();
             int nbpY = srcY + dir.getStepY();
             int nbpZ = srcZ + dir.getStepZ();
@@ -441,7 +441,7 @@ clearSectionCache(); // M3 任务入口
         }
     }
 
-    // ==================== emission（移植自 BlockLightEngine L111-114）====================
+    // ==================== emission：移植自 BlockLightEngine L111-114 ====================
 
     private int getEmission(int x, int y, int z, BlockState state) {
         int emission = state.getLightEmission(chunkSource.getLevel(), mutablePos);
@@ -449,7 +449,7 @@ clearSectionCache(); // M3 任务入口
         return emission > 0 && localContains(sec) ? emission : 0;
     }
 
-    // ==================== propagateLightSources（移植自 BlockLightEngine L117-126）====================
+    // ==================== propagateLightSources：移植自 BlockLightEngine L117-126 ====================
 
     @Override
     public void propagateLightSources(ChunkPos pos) {
@@ -458,7 +458,7 @@ clearSectionCache(); // M3 任务入口
         if (lc != null) {
             lc.findBlockLightSources((blockPos, state) -> {
                 int emission = state.getLightEmission(chunkSource.getLevel(), blockPos);
-                // P1：免 asLong（不注册）——enqueue 直接带坐标
+                // P1：免 asLong，即不注册——enqueue 直接带坐标
                 enqueueIncrease(blockPos.getX(), blockPos.getY(), blockPos.getZ(),
                         LightEngine.QueueEntry.increaseLightFromEmission(emission, isEmptyShape(state)));
             });
@@ -470,9 +470,9 @@ clearSectionCache(); // M3 任务入口
     public void updateSectionStatus(SectionPos pos, boolean isEmpty) {
         long chunkKey = ChunkPos.asLong(pos.x(), pos.z());
         if (isEmpty) {
-            // 不删层：层保留到 chunk 卸载（removeChunk 清理）。立即删层会让
+            // 不删层：层保留到 chunk 卸载，由 removeChunk 清理。立即删层会让
             // checkNode 的 localContains 早退 → decrease 不传播 → 相邻 section
-            // 光残留（打掉方块 section 变空场景，跨任务时序无法保证 checkNode 先于删层）。
+            // 光残留，打掉方块后 section 变空场景下，跨任务时序无法保证 checkNode 先于删层。
         } else {
             storage.getOrCreate(pos.asLong(), chunkKey);
         }
@@ -515,7 +515,7 @@ clearSectionCache(); // M3 任务入口
 
     // ==================== 方块访问 ====================
 
-    /** M3/O1/P5：任务入口清 section 缓存（2-slot + 任务内缓存，防跨任务读旧 section）。 */
+    /** M3/O1/P5：任务入口清 section 缓存，包括 2-slot 与任务内缓存，防跨任务读旧 section。 */
     private void clearSectionCache() {
         this.lastSecX1 = Integer.MIN_VALUE;
         this.lastSecY1 = Integer.MIN_VALUE;
@@ -529,7 +529,7 @@ clearSectionCache(); // M3 任务入口
         this.lastKx = Integer.MIN_VALUE; // N2：secKey 缓存哨兵重置
     }
 
-    // M3/O1：坐标版 getState + 2-slot section 缓存——传播调用点坐标已知（省 mutablePos + CHM.get 装箱）。
+    // M3/O1：坐标版 getState + 2-slot section 缓存——传播调用点坐标已知，省 mutablePos + CHM.get 装箱。
     private BlockState getState(int x, int y, int z) {
         int sx = x >> 4, sy = y >> 4, sz = z >> 4;
         LevelChunkSection s;
@@ -542,12 +542,12 @@ clearSectionCache(); // M3 任务入口
             if (lc == null) {
                 return Blocks.BEDROCK.defaultBlockState();
             }
-            // P5：先查任务内 section 缓存（fastutil 无装箱）——CHM.get 只剩任务内首访
+            // P5：先查任务内 section 缓存，fastutil 无装箱——CHM.get 只剩任务内首访
             long secKey = HashUtil.hashSection((long) sx, (long) sy, (long) sz);
             s = this.taskSections.get(secKey);
             if (s == null) {
                 s = lc instanceof WindowedChunk wc ? wc.windowedAllSections().get(sy) : null;
-                if (s != null) { // 不缓存 null section（fastutil get null 歧义；null section 极少）
+                if (s != null) { // 不缓存 null section，fastutil get null 有歧义且 null section 极少
                     this.taskSections.put(secKey, s);
                 }
             }
@@ -562,7 +562,7 @@ clearSectionCache(); // M3 任务入口
             this.lastSec1 = s;
         }
         if (s != null) {
-            // N1：列掩码快路径——该行无方块（空气）→ 直接 AIR 常量（免 palette 查找）。
+            // N1：列掩码快路径——该行无方块即空气 → 直接 AIR 常量，免 palette 查找。
             // columnMasksIfReady 不 rebuild：懒创建空 section 掩码 null → 走 palette。
             short[] masks = ((com.inf.farlands.light.IColumnMasks) s).farlands$columnMasksIfReady();
             if (masks != null && (masks[(x & 15) + (z & 15) * 16] & (1 << (y & 15))) == 0) {

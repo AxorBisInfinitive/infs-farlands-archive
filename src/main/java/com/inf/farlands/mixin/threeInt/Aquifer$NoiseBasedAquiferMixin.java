@@ -152,7 +152,7 @@ public abstract class Aquifer$NoiseBasedAquiferMixin {
                     if (cache != Long.MAX_VALUE) {
                         longPos = cache;
                         AquiferPos c = HashUtil.getAquiferBlock(longPos);
-                        // 专用持久表（lastAccess 保活，生成期不 miss）；miss 罕见，
+                        // 专用持久表靠 lastAccess 保活，生成期不 miss；miss 罕见，
                         // fallback 位解码只读不写回——不污染专用/通用表。
                         if (c == null) {
                             IntBlockPos bp = IntBlockPos.getBlockPos(longPos);

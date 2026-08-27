@@ -28,7 +28,7 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 /**
  * 诊断命令：/farlands section light dump —— 服务端 dump 玩家当前 section 的
  * sky/block 光照层全量矩阵 + 方块矩阵。op 权限。
- * 注意：本类不引用任何客户端类（dedicated server 加载）；客户端命令在
+ * 注意：本类不引用任何客户端类，可被 dedicated server 加载；客户端命令在
  * ClientFarLandsCommands。
  */
 public class FarLandsCommands {
@@ -88,7 +88,7 @@ public class FarLandsCommands {
         return 1;
     }
 
-    /** dump 玩家当前 chunk 的 per-section 生成状态（PLSTATE）。 */
+    /** dump 玩家当前 chunk 的 per-section 生成状态，即 PLSTATE。 */
     @SuppressWarnings("null")
     private static int dumpPipelineState(CommandSourceStack source) {
         try {
@@ -111,7 +111,7 @@ public class FarLandsCommands {
         return 1;
     }
 
-    /** 当前 section 的 4x4x4 biome 网格（服务端/客户端共用）。 */
+    /** 当前 section 的 4x4x4 biome 网格，服务端/客户端共用。 */
     @SuppressWarnings("null")
     public static void dumpBiomes(Level level, SectionPos sec) {
         try {
@@ -167,7 +167,7 @@ public class FarLandsCommands {
         }
     }
 
-    /** 方块矩阵（. = 空气，# = 非空气）——与光照矩阵对照，区分方块格 0（正常）与空气格 0（异常） */
+    /** 方块矩阵：. = 空气，# = 非空气——与光照矩阵对照，区分方块格的 0 为正常、空气格的 0 为异常 */
     @SuppressWarnings("null")
     public static void dumpBlocks(Level level, SectionPos sec) {
         try {

@@ -1,15 +1,15 @@
 package com.inf.farlands.terrain;
 
-/** 噪声系统类型（Config.noiseSystem）。 */
+/** 噪声系统类型，由 Config.noiseSystem 指定。 */
 public enum NoiseSystemType {
-    /** vanilla 1.21.1 噪声链（worldgen settings 派生，无 surface rules——管线裸地形）。 */
+    /** vanilla 1.21.1 噪声链：由 worldgen settings 派生，无 surface rules，即管线裸地形。 */
     VANILLA,
-    /** beta 1.7.3 五通道八度噪声（LegacyPerlinNoise，边境之地地形）。 */
+    /** beta 1.7.3 五通道八度噪声：LegacyPerlinNoise 生成边境之地地形。 */
     BETA_1_7_3,
-    /** 纯空气：什么都不生成（VOID 虚空世界）。 */
+    /** 纯空气：什么都不生成，用于 VOID 虚空世界。 */
     VOID,
-    /** 谢尔宾斯基海绵：全局三进制分形，黑曜石实心（任意坐标判定）。 */
+    /** 谢尔宾斯基海绵：全局三进制分形，黑曜石实心，任意坐标直接判定。 */
     MENGER_SPONGE,
-    /** 谢尔宾斯基棱锥：巨型黑曜石镂空棱锥分形（底 y=-2^30 → 顶 y=2^30-1，居中）。 */
+    /** 谢尔宾斯基棱锥：巨型黑曜石镂空棱锥分形，底 y=-2^30 → 顶 y=2^30-1，居中。 */
     SIERPINSKI_PYRAMID
 }

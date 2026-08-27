@@ -112,11 +112,11 @@ public abstract class NoiseBasedChunkGeneratorMixin {
         return doFillRange(blender, structureManager, random, chunk, minSy, maxSy);
     }
 
-    // ---- on‑demand fill — 任意 Y 窗口地形生成（预留入口；当前无调用点）----
+    // ---- on‑demand fill — 任意 Y 窗口地形生成，预留入口，当前无调用点 ----
 
     /**
      * 把地形填入 {@code [minSection, maxSection]} 范围内的 chunk section。
-     * 创建覆盖所需 block-Y 范围的临时 NoiseChunk（自定义 NoiseSettings），
+     * 创建覆盖所需 block-Y 范围的临时 NoiseChunk，采用自定义 NoiseSettings，
      * 使 beta 地形可在任意 Y 生成。
      */
     @SuppressWarnings("null")

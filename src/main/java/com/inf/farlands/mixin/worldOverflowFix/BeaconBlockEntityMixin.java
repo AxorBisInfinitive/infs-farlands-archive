@@ -25,8 +25,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * 2. tick / setLevel `lastCheckY = getMinBuildHeight() - 1`、updateBase
  * 基座下限——Config 化。
  *
- * tick 是 static（@Redirect handler 必须 static、拿不到信标 pos）→
- * @Inject HEAD 捕获 pos 到 ThreadLocal（下 tick HEAD 覆盖；异常路径残留无害）。
+ * tick 是 static，@Redirect handler 必须 static 且拿不到信标 pos，所以
+ * @Inject HEAD 捕获 pos 到 ThreadLocal；下 tick HEAD 覆盖，异常路径残留无害。
  */
 @Mixin(BeaconBlockEntity.class)
 public abstract class BeaconBlockEntityMixin {

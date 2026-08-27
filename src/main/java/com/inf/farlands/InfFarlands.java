@@ -88,7 +88,7 @@ public class InfFarlands {
         return tickCounter;
     }
 
-    // ---- §4.1 per-player 窗口状态（window.md，服务端主线程）----
+    // ---- §4.1 per-player 窗口状态：window.md 所述，服务端主线程维护 ----
 
     private static final class PlayerWindowState {
         int centerY;
@@ -100,16 +100,16 @@ public class InfFarlands {
         }
     }
 
-    /** UUID → 上次窗口中心（centerY）+ 维度。维度变化 = 首次记录语义（不发 difference）。 */
+    /** UUID → 上次窗口中心 centerY 与维度。维度变化按首次记录语义处理，不发 difference。 */
     private static final Map<UUID, PlayerWindowState> windowStates = new ConcurrentHashMap<>();
 
-    /** §4.2 队列：UUID → (chunkPos asLong → 新进入 sectionY 集合)。已发送即出队（队列语义，无历史状态机）。 */
+    /** §4.2 队列：UUID → (chunkPos asLong → 新进入 sectionY 集合)。已发送即出队，队列无历史状态机。 */
     private static final Map<UUID, Map<Long, IntSet>> pendingQueues = new ConcurrentHashMap<>();
 
-    // ---- §5 包缓存（客户端）----
-    // §5 section 包到达时 chunk 未加载 → 缓存，chunk 加载后（handleLevelChunkWithLight
-    // RETURN）补应用——防丢弃后服务端已出队不重发 → 方块数据永久缺失（空缺/双端不同步：
-    // 客户端空预测下坠 vs 服务端实心判定不动）。
+    // ---- §5 客户端包缓存 ----
+    // §5 section 包到达时 chunk 未加载 → 缓存，chunk 加载后于 handleLevelChunkWithLight
+    // RETURN 处补应用——防丢弃后服务端已出队不重发 → 方块数据永久缺失，表现为空缺/双端不同步：
+    // 客户端空预测下坠 vs 服务端实心判定不动。
 
     private static final class PendingSections {
         final int minY;
@@ -122,20 +122,20 @@ public class InfFarlands {
 
     private static final ConcurrentHashMap<Long, PendingSections> PENDING_SECTION_DATA = new ConcurrentHashMap<>();
 
-    /** §5 数据应用（handler + 补应用共用）。 */
+    /** §5 数据应用，handler 与补应用共用。 */
     @SuppressWarnings("null")
     private static void applySectionData(ClientLevel level, LevelLightEngine le, LevelChunk lc,
             FarLandsChunkDataPacket.SectionEntry e, int minY) {
         ((WindowedChunk) lc).setLastPacketWindow(minY,
                 minY + ((WindowedChunk) lc).windowHalfBelow() + ((WindowedChunk) lc).windowHalfAbove());
-        // 不可变切换：新建 section 整体替换（PalettedContainer.read 的 createOrReuseData
+        // 不可变切换：新建 section 整体替换。PalettedContainer.read 的 createOrReuseData
         // 会复用现有 Data 原地改 palette——与渲染编译线程并发读时读到 palette 中间状态
-        // → MissingPaletteEntryException CTD（重生窗口跳变场景）。新建对象无并发读者。
+        // → MissingPaletteEntryException CTD，重生窗口跳变场景下触发。新建对象无并发读者。
         LevelChunkSection ns = new LevelChunkSection(
                 level.registryAccess().registryOrThrow(Registries.BIOME));
         ns.read(new FriendlyByteBuf(Unpooled.wrappedBuffer(e.sectionData())));
         ((WindowedChunk) lc).windowedAllSections().put(e.sectionY(), ns);
-        lc.getSection(lc.getSectionIndexFromSectionY(e.sectionY())); // 数组同步（get 内部 arr[idx]=s）
+        lc.getSection(lc.getSectionIndexFromSectionY(e.sectionY())); // 数组同步，get 内部执行 arr[idx]=s
         DataLayer bl = FarLandsChunkDataPacket.decodeLight(e.blockLight());
         if (bl != null) {
             le.queueSectionData(LightLayer.BLOCK, SectionPos.of(lc.getPos(), e.sectionY()), bl);
@@ -147,7 +147,7 @@ public class InfFarlands {
         level.setSectionDirtyWithNeighbors(e.chunkX(), e.sectionY(), e.chunkZ());
     }
 
-    /** chunk 加载完成后补应用缓存的 §5 数据（handleLevelChunkWithLight RETURN 调）。 */
+    /** chunk 加载完成后补应用缓存的 §5 数据，由 handleLevelChunkWithLight RETURN 调用。 */
     @SuppressWarnings("null")
     public static void applyPendingSectionData(int cx, int cz) {
         Minecraft mc = Minecraft.getInstance();
@@ -161,7 +161,7 @@ public class InfFarlands {
         }
         ChunkAccess chunk = level.getChunkSource().getChunk(cx, cz, ChunkStatus.FULL, false);
         if (!(chunk instanceof LevelChunk lc)) {
-            return; // 仍未加载（补应用在 handleLevelChunkWithLight 后——理论不触发）
+            return; // 仍未加载；补应用在 handleLevelChunkWithLight 之后，理论不触发
         }
         LevelLightEngine le = level.getLightEngine();
         for (FarLandsChunkDataPacket.SectionEntry e : pending.entries) {
@@ -169,7 +169,7 @@ public class InfFarlands {
         }
     }
 
-    /** chunk 卸载时丢弃缓存（handleForgetLevelChunk 调——防残留堆积）。 */
+    /** chunk 卸载时丢弃缓存，由 handleForgetLevelChunk 调用，防残留堆积。 */
     public static void discardPendingSectionData(ChunkPos pos) {
         PENDING_SECTION_DATA.remove(pos.toLong());
     }
@@ -178,7 +178,7 @@ public class InfFarlands {
 
     public InfFarlands(IEventBus modBus, ModContainer container) {
         modBus.addListener(this::registerPayloads);
-        modBus.addListener(Config::onLoad); // 配置读取：ModConfigEvent → 静态字段（缺失则全部配置失效）
+        modBus.addListener(Config::onLoad); // 配置读取：ModConfigEvent 写入静态字段，缺失时全部配置失效
         container.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
         FarLandsGenState.ATTACHMENTS.register(modBus);
         NeoForge.EVENT_BUS.addListener(this::onServerTick);
@@ -196,8 +196,8 @@ public class InfFarlands {
     }
 
     /**
-     * 关服（同步路径）：等 IO 队列 drain（所有 doWrite 完成）→ 主线程排空
-     * commit 回调（offsets 更新）→ 同步兜底写仍脏 section + 同步刷盘——无异步回调依赖，
+     * 关服走同步路径：等 IO 队列 drain，所有 doWrite 完成后 → 主线程排空
+     * commit 回调并更新 offsets → 同步兜底写仍脏 section + 同步刷盘——无异步回调依赖，
      * 顺序保证：数据扇区 → offsets → 刷盘全部完成，重进可读。
      */
     private static void onServerStopping(net.neoforged.neoforge.event.server.ServerStoppingEvent event) {
@@ -205,8 +205,8 @@ public class InfFarlands {
             MinecraftServer server = event.getServer();
             com.inf.farlands.serialize.SectionIO.awaitIODrain();
             com.inf.farlands.serialize.SectionIO.drainMainThreadTasks(server);
-            // A+B：关服前等生成/光照在途收敛（有界 5s；超时由 shutdownSyncFlush 的
-            // isChunkBusy 跳过兜底——在途 section 重进重生成）
+            // A+B：关服前等生成/光照在途收敛，有界 5s；超时由 shutdownSyncFlush 的
+            // isChunkBusy 跳过兜底——在途 section 重进重生成。
             GenQueue.awaitIdle(5000);
             com.inf.farlands.serialize.SectionLifecycle.shutdownSyncFlush(server);
         } catch (Exception e) {
@@ -220,22 +220,22 @@ public class InfFarlands {
         pendingQueues.remove(id);
     }
 
-    // ---- 出生点预加载（MinecraftServerMixin.preloadSpawnArea 配合）----
+    // ---- 出生点预加载，配合 MinecraftServerMixin.preloadSpawnArea ----
     // ticket 保留到第一个玩家加入：chunk 保持加载，玩家出生直接内存数据——避免卸载-重载
-    // 读回/写盘竞态（预加载退化 + 掉虚空）；玩家加入后移除（视距 ticket 接管，仍非常驻——
-    // 玩家离开 chunk 卸载落盘）。
+    // 读回/写盘竞态，表现为预加载退化 + 掉虚空；玩家加入后移除，由视距 ticket 接管，仍非常驻——
+    // 玩家离开 chunk 卸载落盘。
 
     public static final TicketType<Unit> PRELOAD_TICKET =
             TicketType.create("inf_farlands_preload", (a, b) -> 0, 0);
 
     private static final Set<Long> PRELOAD_CHUNKS = ConcurrentHashMap.newKeySet();
 
-    /** preloadSpawnArea 注册预加载 chunk（ticket 已加）。 */
+    /** preloadSpawnArea 注册预加载 chunk，ticket 已加。 */
     public static void registerPreloadChunk(ChunkPos pos) {
         PRELOAD_CHUNKS.add(pos.toLong());
     }
 
-    /** 玩家加入：移除预加载 ticket（一次；视距 ticket 接管）。 */
+    /** 玩家加入：移除预加载 ticket 一次，之后由视距 ticket 接管。 */
     public static void clearPreloadTickets(ServerLevel level) {
         if (PRELOAD_CHUNKS.isEmpty()) {
             return;
@@ -257,9 +257,9 @@ public class InfFarlands {
             HashUtil.trimLookups(tickCounter);
         }
         if (tickCounter % Config.fsaPersistInterval == 0) {
-            // fsa 定期持久化：窗口内脏 section 写盘（崩溃语义兜底，5 分钟一次）
+            // fsa 定期持久化：窗口内脏 section 写盘，作为崩溃语义兜底，5 分钟一次
             com.inf.farlands.serialize.SectionLifecycle.flushAllDirty(event.getServer());
-            // 偏移表与数据同节奏落盘（否则运行中磁盘偏移表陈旧 → 重进 getSlot 错位丢 section）
+            // 偏移表与数据同节奏落盘；否则运行中磁盘偏移表陈旧 → 重进 getSlot 错位丢 section
             com.inf.farlands.serialize.SectionIO.flushAllOffsetTables();
         }
 
@@ -278,8 +278,8 @@ public class InfFarlands {
             lastPlayerRoster = roster;
             windowChanged = true;
         }
-        // P2 动态优先级：玩家 chunk 位置变化 → 地形+光照队列按当前距离重排
-        // （快照旧/FIFO 无优先级 → 玩家附近任务延后——近的先算）。
+        // P2 动态优先级：玩家 chunk 位置变化 → 地形+光照队列按当前距离重排。
+        // 快照旧/FIFO 无优先级会让玩家附近任务延后，近的先算。
         for (ServerPlayer player : players) {
             ChunkPos pc = player.chunkPosition();
             if (GenQueue.updatePlayerPosition(pc.x, pc.z)) {
@@ -289,19 +289,19 @@ public class InfFarlands {
                         fle.rebuildLightQueue();
                     }
                 }
-                break; // 单机单玩家快照（多玩家可扩展最近玩家）
+                break; // 单机单玩家快照；多玩家场景可扩展为最近玩家
             }
         }
-        // 实体 section 窗口并集更新（先于补触发，刷新用新窗口）
+        // 实体 section 窗口并集更新，先于补触发，刷新用新窗口
         EntitySectionWindow.update(players);
         if (windowChanged) {
             refreshEntitySectionStatus(server);
-            // fsa 清理：窗口变化时扫描（窗口并集外 section 持久化即删除，≤ 1024/tick）
+            // fsa 清理：窗口变化时扫描，窗口并集外 section 持久化后即删除，≤ 1024/tick
             com.inf.farlands.serialize.SectionLifecycle.cleanup(server);
         }
-        // 重试"窗口未建立时加载"的 chunk 读回（重进瞬间 loadChunkSections 空转的兜底——
-        // 磁盘数据在但重进漏读 → 窗口 section 消失）。降频每 5 tick + 内部 budget——
-        // 初次进入世界 Preparing 期 ranges 空零开销（早退），玩家生成后分批补读。
+        // 重试"窗口未建立时加载"的 chunk 读回——这是重进瞬间 loadChunkSections 空转的兜底：
+        // 磁盘数据在但重进漏读 → 窗口 section 消失。降频每 5 tick + 内部 budget——
+        // 初次进入世界 Preparing 期 ranges 空时零开销早退，玩家生成后分批补读。
         if (tickCounter % 5 == 0) {
             com.inf.farlands.serialize.SectionLifecycle.retryPendingReads(server);
         }
@@ -310,19 +310,19 @@ public class InfFarlands {
             flushPendingSections(player);
         }
 
-        // fsa：每 tick 编码消费（drain 预算，主线程现取现编码）
+        // fsa：每 tick 编码消费，drain 预算内主线程现取现编码
         com.inf.farlands.serialize.SectionLifecycle.tick();
 
-        // 地形管线：每 tick 唤醒生成消费（≤ maxGenTasksPerTick）
+        // 地形管线：每 tick 唤醒生成消费，≤ maxGenTasksPerTick
         GenQueue.tick();
         // 动态扫描：每 tick 从玩家当前位置螺旋扫描视距内未生成 chunk 补入队——
-        // 治本"空 chunk 长期不生成"（入队快照 priority 旧 + 一次性触发错过）
+        // 治本"空 chunk 长期不生成"：入队快照 priority 旧 + 一次性触发错过
         GenQueue.scanAndEnqueue(server);
     }
 
     /**
      * 窗口变化检测 + difference：新窗口 34 个 sectionY 中不在旧窗口区间内的 = 新进入，入队。返回 true =
-     * 窗口变化（含首次记录）。
+     * 窗口变化，含首次记录。
      */
     private static boolean updatePlayerWindow(ServerPlayer player) {
         ResourceKey<Level> dim = player.level().dimension();
@@ -331,7 +331,7 @@ public class InfFarlands {
         PlayerWindowState state = windowStates.get(id);
         if (state == null || state.dimension != dim) {
             windowStates.put(id, new PlayerWindowState(centerY, dim));
-            // 首次注册（含重连）——全部窗口 section 入队
+            // 首次注册或重连——全部窗口 section 入队
             int min = centerY - Config.verticalSimulationDistance;
             int max = centerY + Config.verticalSimulationDistance;
             for (int sy = min; sy <= max; sy++) {
@@ -366,25 +366,25 @@ int s = sy;
         return true;
     }
 
-    /** Y 触发：该 section 在 tracking view 内已加载 chunk 上入生成队列（主线程）。 */
+    /** Y 触发：该 section 在 tracking view 内已加载 chunk 上入生成队列，运行于主线程。 */
     private static void enqueueGenForSection(ServerPlayer player, int sectionY) {
         ServerLevel level = player.serverLevel();
         player.getChunkTrackingView().forEach(cp -> {
             ChunkAccess ca = level.getChunk(cp.x, cp.z, ChunkStatus.FULL, false);
             if (ca instanceof LevelChunk lc) {
-                // fsa 读回优先：磁盘有数据 → 读回恢复（数据+光照+stage+§5 补发，不重生成）；
-                // 无 → 入生成队列（onDone 后 enqueue 的 isOrAfter 检查自动跳过已读回的）。
+                // fsa 读回优先：磁盘有数据 → 读回恢复数据+光照+stage+§5 补发，不重生成；
+                // 无 → 入生成队列，onDone 后 enqueue 的 isOrAfter 检查自动跳过已读回的。
                 com.inf.farlands.serialize.SectionLifecycle.loadSection(lc, sectionY,
                         () -> GenQueue.enqueue(lc, sectionY));
             }
         });
     }
 
-    /** §5 发送：fill 完成后主动入队该 section（复用窗口 difference 发送链，flush 限量）。
+    /** §5 发送：fill 完成后主动入队该 section，复用窗口 difference 发送链，flush 限量。
      * fill 直接写 section 不走 Level.setBlock → 无 vanilla 广播；此处对 tracking 玩家
-     * 补入发送队列，下 tick flushPendingSections 发 §5 section 包。线程安全（CHM）。
-     * 距离判定（不依赖 tracking view——其每 tick 更新，fill 完成时新加载 chunk 可能
-     * 不在 tracking → §5 漏发 → 客户端空壳空缺/双端不同步；与 GenQueue.isNearPlayer 一致）。 */
+     * 补入发送队列，下 tick flushPendingSections 发 §5 section 包。线程安全，用 CHM。
+     * 距离判定不依赖 tracking view——其每 tick 更新，fill 完成时新加载 chunk 可能
+     * 不在 tracking → §5 漏发 → 客户端空壳空缺/双端不同步；与 GenQueue.isNearPlayer 一致。 */
     public static void enqueueSectionSend(LevelChunk chunk, int sectionY) {
         if (!(chunk.getLevel() instanceof ServerLevel level)) {
             return;
@@ -403,11 +403,11 @@ int s = sy;
         }
     }
 
-    /** 播种完成主动广播该 chunk 全部光照（含空 sec 的 15）。
-     * 增量包链（ChunkHolder.sectionLightChanged 收集 + broadcastChanges 广播）依赖 chunk
+    /** 播种完成主动广播该 chunk 全部光照，含空 sec 的 15。
+     * 增量包链由 ChunkHolder.sectionLightChanged 收集 + broadcastChanges 广播，依赖 chunk
      * 达 ENTITY_TICKING，而"空壳先发 + 光照后补"的管线里播种时往往未达 → 客户端永远收不到
-     * 播种后的光照（保持邻居传播写入的渐黑 → 空 sec 黑）。本方法绕开 ticking 依赖，
-     * 播种完成（lightChunk whenComplete）即对 tracking 玩家发全窗口 sec 光照增量包。 */
+     * 播种后的光照，保持邻居传播写入的渐黑 → 空 sec 黑。本方法绕开 ticking 依赖，
+     * 播种完成即 lightChunk whenComplete 时对 tracking 玩家发全窗口 sec 光照增量包。 */
     public static void broadcastChunkLight(ServerLevel level, LevelChunk chunk) {
         ChunkPos cp = chunk.getPos();
         List<ServerPlayer> players = new ArrayList<>();
@@ -458,7 +458,7 @@ int s = sy;
 
     /**
      * 补触发：窗口滑动/玩家 roster 变化 → 对所有 TICKING chunk 重新调
-     * updateChunkStatus（PersistentEntitySectionManagerMixin 内按新窗口过滤）——
+     * updateChunkStatus——过滤逻辑在 PersistentEntitySectionManagerMixin 内按新窗口进行，
      * 滑出 section 的实体 stopTicking、滑入的 startTicking。
      */
     @SuppressWarnings("unchecked")
@@ -513,7 +513,7 @@ int s = sy;
                 }
                 if (GenQueue.isLightInFlight(lc) && ((WindowedChunk) lc).isSectionDirty(sy)) {
                     continue; // 生成 fill 的 section 光照播种未完成：留队列等光照；
-                              // 读回的 section 光照已从磁盘恢复（未脏）→ 放行，不受同 chunk 生成牵连
+                              // 读回的 section 光照已从磁盘恢复且未脏，放行发送，不受同 chunk 生成牵连
                 }
                 FriendlyByteBuf tmp = new FriendlyByteBuf(Unpooled.buffer());
                 section.write(tmp);
@@ -561,7 +561,7 @@ int s = sy;
     @SuppressWarnings("null")
     private void registerPayloads(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar registrar = event.registrar("1");
-        // 钳制模式 toggle：F3+K（客户端）→ 服务端校验 OP → toggle per-player 状态
+        // 钳制模式 toggle：客户端按 F3+K → 服务端校验 OP → toggle per-player 状态
         registrar.playToServer(
                 FarLandsClampTogglePacket.TYPE,
                 FarLandsClampTogglePacket.STREAM_CODEC,
@@ -573,7 +573,7 @@ int s = sy;
                             clamp.farlandsSetClampEnabled(enabled);
                             player.displayClientMessage(Component.translatable(
                                     enabled ? "commands.inf_farlands.clamp.on" : "commands.inf_farlands.clamp.off"), false);
-                            // 状态同步到客户端（客户端钳制预测位置，阻止预测覆盖服务端钳制）
+                            // 状态同步到客户端：客户端据此钳制预测位置，阻止预测覆盖服务端钳制
                             player.connection.send(new ClientboundCustomPayloadPacket(new FarLandsClampStatePacket(enabled)));
                         } else {
                             player.displayClientMessage(
@@ -601,7 +601,7 @@ int s = sy;
                     }
                 });
 
-        // §5 section 包（window.md）：写入 allSections + 光照 X2 分支 + 持有边界更新 + 标记重建。
+        // §5 section 包，见 window.md：写入 allSections + 光照 X2 分支 + 持有边界更新 + 标记重建。
         // section 数据 byte[] 中转：解码需 biomeRegistry，在 handler 里 new LevelChunkSection +
         // read。
         registrar.playToClient(
@@ -618,8 +618,8 @@ int s = sy;
                         ChunkAccess chunk = level.getChunkSource()
                                 .getChunk(e.chunkX(), e.chunkZ(), ChunkStatus.FULL, false);
                         if (!(chunk instanceof LevelChunk lc)) {
-                            // §5 到达时 chunk 未加载 → 缓存（chunk 加载后 handleLevelChunkWithLight
-                            // RETURN 补应用）——不再丢弃（服务端已出队不重发 → 方块数据永久缺失）。
+                            // §5 到达时 chunk 未加载 → 缓存，等 chunk 加载后 handleLevelChunkWithLight
+                            // RETURN 补应用——不再丢弃：服务端已出队不重发，丢弃会导致方块数据永久缺失。
                             PENDING_SECTION_DATA.computeIfAbsent(
                                     ChunkPos.asLong(e.chunkX(), e.chunkZ()),
                                     k -> new PendingSections(minY)).entries.add(e);
@@ -629,7 +629,7 @@ int s = sy;
                     }
                 });
 
-        // 光照增量包（自定义，绝对 sectionY 无范围限制）：queueSectionData 写入/清空 + 标记渲染重编译。
+        // 光照增量包为自定义包，绝对 sectionY 无范围限制：queueSectionData 写入/清空 + 标记渲染重编译。
         registrar.playToClient(
                 FarLandsLightUpdatePacket.TYPE,
                 FarLandsLightUpdatePacket.STREAM_CODEC,
@@ -648,7 +648,7 @@ int s = sy;
                 });
     }
 
-    /** 光照增量应用：data=null → 清空该 section 层（getLightValue 恢复搜索）；非 null → 覆盖。 */
+    /** 光照增量应用：data=null → 清空该 section 层，getLightValue 恢复搜索；非 null → 覆盖。 */
     @SuppressWarnings("null")
     private static void applyLight(LevelLightEngine le, LightLayer layer, int cx, int cz,
             FarLandsLightUpdatePacket.SectionLight e) {

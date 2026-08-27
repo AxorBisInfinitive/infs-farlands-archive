@@ -49,7 +49,7 @@ public class ChunkHolderMixin {
      * 索引，极端 Y 越界；若改用窗口索引则与 broadcastChanges 的 vanilla 解码
      * 错位，导致 sectionY 系统性偏移 -(windowMinY+4)。
      *
-     * 批量路径发送 mod 自定义包 FarLandsSectionBlocksUpdatePacket（3int 编码），
+     * 批量路径以 3int 编码发送 mod 自定义包 FarLandsSectionBlocksUpdatePacket，
      * 因为 vanilla ClientboundSectionBlocksUpdatePacket 用 SectionPos.asLong()
      * 哈希编码，side-channel 是进程内的：客户端解码时 miss → 回退位解码 →
      * 极端 Y 截断。
@@ -57,7 +57,7 @@ public class ChunkHolderMixin {
     @Unique
     private final Map<Integer, ShortSet> changedSectionsMap = new HashMap<>();
 
-    /** 光照增量（绝对 sectionY）——sectionLightChanged @Inject 收集，broadcastChanges 消费。 */
+    /** 光照增量按绝对 sectionY 记录；sectionLightChanged @Inject 收集，broadcastChanges 消费。 */
     @Unique
     private final LongOpenHashSet affectedSkySections = new LongOpenHashSet();
 
@@ -107,9 +107,10 @@ public class ChunkHolderMixin {
     }
 
     /**
-     * 光照变化收集（绝对 sectionY，无范围限制）。vanilla 原方法用 BitSet 索引
-     * （sectionY - minLightSection，范围 [-5,21]）——极端 Y 会内存爆炸且被挡；
-     * 这里 @Inject RETURN 追加收集（原方法体完整执行：setUnsaved/ticking/范围检查）。
+     * 光照变化按绝对 sectionY 收集，无范围限制。vanilla 原方法以
+     * sectionY - minLightSection 作为 BitSet 索引，范围 [-5,21]，极端 Y 会
+     * 内存爆炸且被挡；这里 @Inject RETURN 追加收集，原方法体完整执行
+     * setUnsaved/ticking/范围检查。
      */
     @Inject(method = "sectionLightChanged", at = @At("RETURN"))
     private void collectLightSection(LightLayer type, int sectionY, CallbackInfo ci) {
@@ -134,7 +135,7 @@ public class ChunkHolderMixin {
         }
 
         Level level = chunk.getLevel();
-        // 光照增量：统一走自定义包 FarLandsLightUpdatePacket（绝对 sectionY，无范围限制）。
+        // 光照增量：统一走自定义包 FarLandsLightUpdatePacket，按绝对 sectionY 编码、无范围限制。
         // BitSet filter 仍被 vanilla sectionLightChanged 填充，这里无条件清空防残留。
         if (!this.affectedSkySections.isEmpty() || !this.affectedBlockSections.isEmpty()) {
             List<ServerPlayer> list = this.playerProvider.getPlayers(chunk.getPos(), true);

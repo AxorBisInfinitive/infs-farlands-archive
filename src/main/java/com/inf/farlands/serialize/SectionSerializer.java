@@ -28,18 +28,18 @@ import net.minecraft.world.level.chunk.PalettedContainerRO;
 import net.minecraft.world.level.chunk.storage.ChunkSerializer;
 
 /**
- * section 级编解码（fsa 条目字节 ↔ LevelChunkSection + 光照 + stage）。
+ * section 级编解码：fsa 条目字节 ↔ LevelChunkSection + 光照 + stage。
  *
- * 条目格式（与 Anvil chunk 条目同构）：
- *   长度 int（+1 语义，防御：区分"存在但空"与"不存在"——fsa 内部 offset=0 已表示不存在，保留一致性）
- *   压缩版本 byte（lz4）
+ * 条目格式与 Anvil chunk 条目同构：
+ *   长度 int 采用 +1 语义，防御性区分"存在但空"与"不存在"——fsa 内部 offset=0 已表示不存在，保留一致性
+ *   压缩版本 byte，lz4
  *   lz4 压缩 NBT
  *
  * NBT 结构：
  *   DataVersion / Y(int 绝对 sectionY，不截断) / block_states / biomes
  *   / BlockLight(byte[2048], isEmpty 跳过) / SkyLight(同上) / stage
  *
- * 不接 vanilla datafix（mod 锁定 1.21.1，不跨版本）；DataVersion 仅诊断/未来迁移。
+ * 不接 vanilla datafix，mod 锁定 1.21.1，不跨版本；DataVersion 仅诊断/未来迁移。
  */
 public final class SectionSerializer {
 
@@ -73,7 +73,7 @@ public final class SectionSerializer {
         }
     }
 
-    /** 编码：section + 光照层 + stage → fsa 条目字节（含长度头）。 */
+    /** 编码：section + 光照层 + stage → fsa 条目字节，含长度头。 */
     public static byte[] encode(LevelChunkSection section, DataLayer blockLight, DataLayer skyLight,
             int stage, Registry<Biome> biomes, int sectionY) {
         CompoundTag tag = new CompoundTag();
@@ -100,8 +100,8 @@ public final class SectionSerializer {
 
             ByteArrayOutputStream entry = new ByteArrayOutputStream(payload.length + 5);
             DataOutputStream entryOut = new DataOutputStream(entry);
-            entryOut.writeInt(payload.length + 1); // +1 语义（vanilla 惯例）
-            entryOut.writeByte(4); // lz4 版本 ID（对齐 RegionFileVersion.VERSION_LZ4）
+            entryOut.writeInt(payload.length + 1); // +1 语义，vanilla 惯例
+            entryOut.writeByte(4); // lz4 版本 ID，对齐 RegionFileVersion.VERSION_LZ4
             entryOut.write(payload);
             entryOut.flush();
             return entry.toByteArray();
@@ -114,12 +114,12 @@ public final class SectionSerializer {
     public record DecodedSection(LevelChunkSection section, DataLayer blockLight, DataLayer skyLight, int stage) {
     }
 
-    /** 解码：fsa 条目字节 → section + 光照 + stage。数据损坏抛异常（调用方按不存在/重生成处理）。 */
+    /** 解码：fsa 条目字节 → section + 光照 + stage。数据损坏抛异常，调用方按不存在/重生成处理。 */
     public static DecodedSection decode(byte[] entry, Registry<Biome> biomes, int sectionY) {
         try {
             DataInputStream in = new DataInputStream(new ByteArrayInputStream(entry));
             int len = in.readInt();
-            in.readByte(); // 版本（lz4；不校验，格式版本由文件级 magic 保证）
+            in.readByte(); // 版本，lz4；不校验，格式版本由文件级 magic 保证
             int payloadLen = len - 1;
             if (payloadLen < 0 || payloadLen > entry.length - 5) {
                 throw new IllegalStateException("fsa entry length corrupt: " + len);

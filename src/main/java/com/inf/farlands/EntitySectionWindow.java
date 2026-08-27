@@ -8,14 +8,14 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * 实体 section 窗口并集（服务端主线程，每 tick 由 InfFarlands.onServerTick 更新）。
+ * 实体 section 窗口并集，服务端主线程每 tick 由 InfFarlands.onServerTick 更新。
  *
  * 实体离开窗口冻结：PersistentEntitySectionManager.updateChunkStatus 与
  * EntitySectionStorage.createSection 用本类的 inAnyWindow 把窗口外 section 的
  * visibility 从 TICKING 降为 TRACKED——实体不 tick、保留 accessible。
- * 窗口 = 玩家 sectionY ±17/+16（与随机刻 ServerLevelMixin.tickChunk 一致）。
- * 多玩家区间合并；跨维度合并（保守：多维度同时有玩家时仅多 tick，不误杀）。
- * 缓存滞后 ≤1 tick（chunk 加载异步调用用上一 tick 窗口，无感）。
+ * 窗口 = 玩家 sectionY ±17/+16，与随机刻 ServerLevelMixin.tickChunk 一致。
+ * 多玩家区间合并；跨维度合并采取保守策略：多维度同时有玩家时仅多 tick，不误杀。
+ * 缓存滞后 ≤1 tick；chunk 加载异步调用用上一 tick 窗口，无感。
  */
 public final class EntitySectionWindow {
 
@@ -25,7 +25,7 @@ public final class EntitySectionWindow {
     /** 有序不重叠区间 [min0, max0, min1, max1, ...]。 */
     private static volatile int[] ranges = new int[0];
 
-    /** 主线程只读访问窗口并集区间（volatile 引用，读安全）。 */
+    /** 主线程只读访问窗口并集区间；volatile 引用，读安全。 */
     public static int[] ranges() {
         return ranges;
     }
@@ -71,8 +71,8 @@ public final class EntitySectionWindow {
     }
 
     /**
-     * 是否在所有窗口区间（含余量 margin）之外——fsa 清理判定用。
-     * 余量防边界抖动（玩家小幅往返不触发写/读），同时保证"滑回读到的必然是已落盘数据"。
+     * 是否在所有窗口区间及余量 margin 之外——fsa 清理判定用。
+     * 余量防边界抖动，玩家小幅往返不触发写/读，同时保证"滑回读到的必然是已落盘数据"。
      */
     public static boolean isOutsideAllWindows(int sectionY, int margin) {
         int[] r = ranges;
@@ -84,7 +84,7 @@ public final class EntitySectionWindow {
         return true;
     }
 
-    /** 遍历并集区间内全部 sectionY（地形管线触发收集用）。区间合并后数量有限。 */
+    /** 遍历并集区间内全部 sectionY，供地形管线触发收集用。区间合并后数量有限。 */
     public static void forEachSectionInAnyWindow(java.util.function.IntConsumer consumer) {
         int[] r = ranges;
         for (int i = 0; i < r.length; i += 2) {

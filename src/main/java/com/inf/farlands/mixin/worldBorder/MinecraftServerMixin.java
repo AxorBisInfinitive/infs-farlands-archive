@@ -48,7 +48,7 @@ public class MinecraftServerMixin {
         return Config.borderAbsoluteMax - 16; // chunk
     }
 
-    // ---- fsa：禁用 spawn chunk 预生成等待（A）----
+    // ---- fsa：禁用 spawn chunk 预生成等待 ----
     // 原版 prepareLevels 用 while (getTickingGenerated() < j) 阻塞等待出生点 spawn chunk
     // 预生成完成。跳过等待：地形由 GenQueue 按需驱动；forced chunks 恢复保留。
 

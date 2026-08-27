@@ -1,19 +1,19 @@
 package com.inf.farlands;
 
 /**
- * 边界统一语义（唯一边界入口）。
+ * 边界统一语义，是唯一边界入口。
  *
- * 可玩范围（正常逻辑：生成/装饰/寻路/结构/方块操作/光照）：
+ * 可玩范围供正常逻辑使用，涵盖生成/装饰/寻路/结构/方块操作/光照：
  *   block XZ: [MIN_PLAYABLE_BLOCK, MAX_PLAYABLE_BLOCK] = [-MAX_BLOCK, MAX_BLOCK-1]
  *   chunk:    [MIN_PLAYABLE_CHUNK, MAX_PLAYABLE_CHUNK] = [-MAX_CHUNK, MAX_CHUNK-1]
- *   Y:        [worldGenMinY, worldGenMaxY)（半开——worldGenMaxY 是缓冲带起始）
+ *   Y:        [worldGenMinY, worldGenMaxY)，半开区间——worldGenMaxY 是缓冲带起始
  *
- * 缓冲带（不可用于正常逻辑，各 16 格 = 恰好一个整 chunk）：
- *   正侧 [MAX_BLOCK, MAX_BLOCK+15]（= chunk MAX_CHUNK）
- *   负侧 [Integer.MIN_VALUE, ~MAX_BLOCK]（= chunk ~MAX_CHUNK）
+ * 缓冲带不可用于正常逻辑，各 16 格 = 恰好一个整 chunk：
+ *   正侧 [MAX_BLOCK, MAX_BLOCK+15] = chunk MAX_CHUNK
+ *   负侧 [Integer.MIN_VALUE, ~MAX_BLOCK] = chunk ~MAX_CHUNK
  *
  * 整型本身正负不对称 → 位对称配对 +X ↔ ~X=-X-1；可玩范围数值对称 [-MAX, MAX-1]
- * （等价位对称定义 [~P, P]，P = Integer.MAX_VALUE - 16 = MAX_BLOCK - 1）。
+ * 等价位对称定义为 [~P, P]，其中 P = Integer.MAX_VALUE - 16 = MAX_BLOCK - 1。
  * 判断一律"包含式"命名，拦截点用 !in... 取反——避免散落的 >=/<= 各自偏差。
  */
 public final class WorldBounds {
@@ -38,7 +38,7 @@ public final class WorldBounds {
         return v >= MIN_PLAYABLE_BLOCK && v <= MAX_PLAYABLE_BLOCK;
     }
 
-    /** 中间值可能已溢出 int（结构 boundingBox 等），long 版承接。 */
+    /** 中间值可能已溢出 int，如结构 boundingBox 等，long 版承接。 */
     public static boolean inBlock(long v) {
         return v >= MIN_PLAYABLE_BLOCK && v <= MAX_PLAYABLE_BLOCK;
     }
@@ -61,18 +61,18 @@ public final class WorldBounds {
         return inChunk(cx) && inChunk(cz);
     }
 
-    // ---- Y（Config 化；worldGenMaxY 是缓冲带起始 → 半开 [min, max)）----
+    // ---- Y：Config 化；worldGenMaxY 是缓冲带起始 → 半开 [min, max) ----
 
     public static boolean inBuildHeight(int y) {
         return y >= Config.worldGenMinY && y < Config.worldGenMaxY;
     }
 
-    /** 范围 [minY, maxY) 是否完全在可玩高度内（hasChunksAt 语义）。 */
+    /** 范围 [minY, maxY) 是否完全在可玩高度内，沿用 hasChunksAt 语义。 */
     public static boolean inBuildHeightRange(int minY, int maxY) {
         return minY >= Config.worldGenMinY && maxY < Config.worldGenMaxY;
     }
 
-    // ---- clamp（含边界，永不落缓冲带）----
+    // ---- clamp 含边界，永不落缓冲带 ----
 
     public static int clampBlockCoord(int v) {
         return v > MAX_PLAYABLE_BLOCK ? MAX_PLAYABLE_BLOCK

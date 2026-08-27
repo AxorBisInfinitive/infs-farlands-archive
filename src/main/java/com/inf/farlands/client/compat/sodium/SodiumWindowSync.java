@@ -183,7 +183,7 @@ public final class SodiumWindowSync {
             throws Exception {
         int oldMax = oldMin + Config.verticalSimulationDistance * 2;
         int newMax = newMin + Config.verticalSimulationDistance * 2;
-        // 下边界滑出（玩家上移）
+        // 玩家上移时下边界滑出
         for (int sy = oldMin; sy < newMin && sy <= oldMax; sy++) {
             mOnSectionRemoved.invoke(rsm, cx, sy, cz);
         }

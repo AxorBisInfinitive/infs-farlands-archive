@@ -6,7 +6,7 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.levelgen.NoiseRouter;
 
-/** vanilla 噪声系统：finalDensity 原样放行（worldgen settings 派生的完整密度链）。 */
+/** vanilla 噪声系统：finalDensity 原样放行，即 worldgen settings 派生的完整密度链。 */
 public final class VanillaNoiseSystem implements NoiseSystem {
 
     @Override

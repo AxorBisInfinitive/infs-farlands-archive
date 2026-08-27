@@ -19,16 +19,16 @@ import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Unique;
 
 /**
- * 地面实体寻路位置目标（createPath(BlockPos)）的目标规范化扫描。
+ * 地面实体寻路位置目标 createPath(BlockPos) 的目标规范化扫描。
  *
- * vanilla 用维度高度范围（overworld -64/320）作为空气目标的向下/向上扫描
+ * vanilla 用 overworld 维度高度范围 -64/320 作为空气目标的向下/向上扫描
  * 边界——本 mod 允许方块存在于 ±2.14B 任意 Y，极端 Y 空气目标向下扫 2.14B
  * 格到 -64 找不到支撑方块 → 目标被改写为 -63 → 寻路到地底/失败。
  *
  * 修复：扫描边界 = Config.worldGenMinY/MaxY 与目标 Y ±maxCapIter 的交集。
  *
  * priority = 100：@Overwrite 先应用，PathNavigationMixin 默认 1000 的
- * @Inject HEAD（XZ 超界返回 null）后注入到新方法体。
+ * @Inject HEAD 后注入到新方法体，XZ 超界时返回 null。
  */
 @Mixin(value = GroundPathNavigation.class, priority = 100)
 public abstract class GroundPathNavigationMixin {

@@ -25,13 +25,13 @@ public class BetaDensityFunction implements DensityFunction.SimpleFunction {
     private double cachedTemp, cachedHum;
 
     /**
-     * 网格点密度缓存（key = hashPos(cx,cy,cz)）：每 cell 8 角中相邻 cell 的公共角只算
-     * 一次——每 section 网格点 5×3×5=75（vs 32 cell × 8 角 = 256 次 density）。density
-     * 依赖 temp/hum——biome 变化（cachedTemp/Hum 更新）时 clear（不跨 biome）。
+     * 网格点密度缓存，key = hashPos(cx,cy,cz)：每 cell 8 角中相邻 cell 的公共角只算
+     * 一次，每 section 网格点 5×3×5=75，对比 32 cell × 8 角 = 256 次 density。density
+     * 依赖 temp/hum，biome 变化即 cachedTemp/Hum 更新时 clear，不跨 biome。
      */
     private final Long2DoubleOpenHashMap pointCache = new Long2DoubleOpenHashMap();
 
-    /** 通道 3/4 的 2D 缓存（y=10.0 切片）：按 (cx,cz) 网格点——每 section 5×5=25（vs 256 次 sample）。 */
+    /** 通道 3/4 的 2D 缓存，y=10.0 切片：按 (cx,cz) 网格点缓存，每 section 5×5=25，对比 256 次 sample。 */
     private final Long2DoubleOpenHashMap sample3Cache = new Long2DoubleOpenHashMap();
     private final Long2DoubleOpenHashMap sample4Cache = new Long2DoubleOpenHashMap();
 
@@ -73,7 +73,7 @@ public class BetaDensityFunction implements DensityFunction.SimpleFunction {
                     if (t != cachedTemp || h != cachedHum) {
                         cachedTemp = t;
                         cachedHum = h;
-                        pointCache.clear(); // biome 变化 → density 依赖 temp/hum 失效（sample 缓存保留）
+                        pointCache.clear(); // biome 变化 → density 依赖 temp/hum 失效；sample 缓存保留
                     }
                 }
             }
@@ -104,7 +104,7 @@ public class BetaDensityFunction implements DensityFunction.SimpleFunction {
                 fx, fy, fz);
     }
 
-    /** 网格点密度（缓存）：同 (cx,cy,cz) + 同 temp/hum 共享——相邻 cell 公共角只算一次。 */
+    /** 网格点密度缓存：同 (cx,cy,cz) 且同 temp/hum 时共享，相邻 cell 公共角只算一次。 */
     private double pointDensity(BetaTerrainNoise noise, int cx, int cy, int cz) {
         long key = HashUtil.hashPos(cx, cy, cz);
         double v = pointCache.get(key);
@@ -116,8 +116,8 @@ public class BetaDensityFunction implements DensityFunction.SimpleFunction {
         return v;
     }
 
-    /** 通道 3/4 的 2D 采样（y=10.0 固定——beta func_4109_a 的 y 起点，配合 sample fy=1.0，
-     * 各 octave 切片 = 10·2⁻ᵒ）：按 (cx,cz) 缓存——同 XZ 网格点共享。 */
+    /** 通道 3/4 的 2D 采样，y=10.0 固定，是 beta func_4109_a 的 y 起点，配合 sample fy=1.0，
+     * 各 octave 切片 = 10·2⁻ᵒ；按 (cx,cz) 缓存，同 XZ 网格点共享。 */
     private double sample2D(BetaTerrainNoise noise, int channel, int cx, int cz) {
         long key = ((long) cx << 32) | (cz & 0xFFFFFFFFL);
         Long2DoubleOpenHashMap cache = channel == 3 ? sample3Cache : sample4Cache;

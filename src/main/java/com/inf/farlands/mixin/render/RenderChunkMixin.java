@@ -20,9 +20,9 @@ import org.spongepowered.asm.mixin.Shadow;
 /**
  * 渲染编译取数直查 allSections，绕开窗口数组快照。
  *
- * 取数 = allSections.get(blockY >> 4)（绝对 sectionY），与窗口解耦：
- * 数据在 allSections 即渲染，不受窗口拉正时序影响。debug 分支（j==60/70）
- * 与 CrashReport 包装保留原语义。
+ * 取数 = allSections.get(blockY >> 4)，即绝对 sectionY 索引，与窗口解耦：
+ * 数据在 allSections 即渲染，不受窗口拉正时序影响。j==60/70 的
+ * debug 分支与 CrashReport 包装保留原语义。
  */
 @Mixin(targets = "net.minecraft.client.renderer.chunk.RenderChunk")
 public abstract class RenderChunkMixin {

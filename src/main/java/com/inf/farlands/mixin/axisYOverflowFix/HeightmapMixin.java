@@ -73,8 +73,8 @@ public class HeightmapMixin {
 
     /**
      * 修复：服务端 ensureCapacity 为极端 Y 高度图值扩容 BitStorage 后，序列化的
-     * long[] 大于客户端默认 9 位分配。不落入 primeHeightmaps（其因
-     * getHighestSectionPosition 返回极端值而冻结），而是重建 BitStorage 匹配
+     * long[] 大于客户端默认 9 位分配。不落入 primeHeightmaps，它因
+     * getHighestSectionPosition 返回极端值而冻结；而是重建 BitStorage 匹配
      * 服务端数据大小并直接复制。
      */
     @Overwrite

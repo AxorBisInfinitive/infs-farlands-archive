@@ -63,13 +63,13 @@ public abstract class ChunkAccessMixin implements WindowedChunk {
 
     @Redirect(method = "<init>(Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/world/level/chunk/UpgradeData;Lnet/minecraft/world/level/LevelHeightAccessor;Lnet/minecraft/core/Registry;J[Lnet/minecraft/world/level/chunk/LevelChunkSection;Lnet/minecraft/world/level/levelgen/blending/BlendingData;)V", at = @At(value = "INVOKE", target = "Lorg/slf4j/Logger;warn(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V"), require = 0)
     private void suppressSectionMismatchWarn(Logger logger, String msg, Object a, Object b) {
-        // 抑制 section 数组长度不匹配的警告（"Could not set level chunk sections"）
+        // 抑制 section 数组长度不匹配的警告："Could not set level chunk sections"
     }
 
     @Unique
     private int windowMinY = 4;
 
-    // 客户端持有边界（window.md §7.2）：服务端承诺发送的 Y 范围，
+    // 客户端持有边界见 window.md §7.2：服务端承诺发送的 Y 范围，
     // 由 §5 section 包 handler 更新；MIN_VALUE = 未收到包。
     @Unique
     private int lastPacketMinY = Integer.MIN_VALUE;
@@ -77,13 +77,13 @@ public abstract class ChunkAccessMixin implements WindowedChunk {
     @Unique
     private int lastPacketMaxY = Integer.MIN_VALUE;
 
-    // per-section 脏标记（fsa 序列化引擎）：记录磁盘持久化后内容是否修改过。
+    // per-section 脏标记，由 fsa 序列化引擎维护：记录磁盘持久化后内容是否修改过。
     // 线程安全：setBlock 主线程标脏、GenTask fill genPool 线程标脏、清理主线程读写。
     @Unique
     private final Map<Integer, Boolean> dirtySections = new ConcurrentHashMap<>();
 
-    // 增量扫描（架构 3）：allSections key 的有序镜像。synchronized——懒创建 add 在
-    // genPool 线程、清理扫描在主线程，并发需同步。只维护服务端相关（客户端无清理）。
+    // 增量扫描架构 3——allSections key 的有序镜像。synchronized：懒创建 add 在
+    // genPool 线程、清理扫描在主线程，并发需同步。只维护服务端相关：客户端无清理。
     @Unique
     private final IntRBTreeSet activeSectionYs = new IntRBTreeSet();
 
@@ -208,7 +208,7 @@ public abstract class ChunkAccessMixin implements WindowedChunk {
             return;
         }
         if (sectionYMin == this.windowMinY && sectionYMax == this.getWindowMaxY()) {
-            return; // 窗口未变 → 零开销（每帧调用的前提）
+            return; // 窗口未变 → 零开销，这是每帧调用的前提
         }
         int count = sectionYMax - sectionYMin + 1;
         this.windowMinY = sectionYMin;
@@ -269,7 +269,7 @@ public abstract class ChunkAccessMixin implements WindowedChunk {
         this.dirtySections.remove(sectionY);
     }
 
-    // ---- 增量扫描（架构 3）----
+    // ---- 增量扫描架构 3 ----
 
     @Override
     public void addActiveSection(int sectionY) {
@@ -286,8 +286,8 @@ public abstract class ChunkAccessMixin implements WindowedChunk {
     }
 
     /**
-     * 遍历窗口并集（±margin）外的 section（清理候选）。锁内快照到 IntSet 去重
-     * （多窗口区间边界外可能重叠），锁外遍历——避免遍历时修改（removeFromMemory）。
+     * 遍历窗口并集 ±margin 外的 section，即清理候选。锁内快照到 IntSet 去重，
+     * 因为多窗口区间边界外可能重叠；锁外遍历，避免遍历时调用 removeFromMemory 修改。
      */
     @Override
     public void forEachOutsideWindows(int margin, IntConsumer consumer) {
@@ -330,15 +330,15 @@ public abstract class ChunkAccessMixin implements WindowedChunk {
         if (s == null) {
             s = new LevelChunkSection(this.biomeRegistry);
             this.allSections.put(sy, s);
-            addActiveSection(sy); // 增量扫描镜像（genPool fill 也在本路径，synchronized 保护）
+            addActiveSection(sy); // 增量扫描镜像：genPool fill 也在本路径，synchronized 保护
         }
         try {
             LevelChunkSection[] arr = (LevelChunkSection[]) F_SECTIONS.get(this);
             if (index >= 0 && index < arr.length) {
                 arr[index] = s;
             }
-            // 同步 windowSections（窗口数组）：数据到达时只写 allSections + vanilla sections
-            // 数组（F_SECTIONS），windowSections 仅在 buildWindow 重建——若 buildWindow 先于
+            // 同步 windowSections 窗口数组：数据到达时只写 allSections + vanilla sections
+            // 数组 F_SECTIONS，windowSections 仅在 buildWindow 重建——若 buildWindow 先于
             // 数据跑，窗口数组留懒创建空 → sodium 编译读到空 → section 消失。这里补同步。
             if (index >= 0 && index < this.windowSections.length) {
                 this.windowSections[index] = s;

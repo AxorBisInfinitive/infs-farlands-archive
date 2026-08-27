@@ -11,7 +11,7 @@ public final class Beta173NoiseSystem implements NoiseSystem {
 
     @Override
     public DensityFunction createFinalDensity(NoiseRouter router) {
-        // per-NoiseChunk 新实例：BetaDensityFunction 有缓存字段（8 角/网格点），禁止共享
+        // per-NoiseChunk 新实例：BetaDensityFunction 有 8 角/网格点缓存字段，禁止共享
         return new BetaDensityFunction();
     }
 
@@ -22,6 +22,6 @@ public final class Beta173NoiseSystem implements NoiseSystem {
 
     @Override
     public void onChunkFillStart(ChunkAccess chunk) {
-        // 预留：biome temp/hum 断链未修（CURRENT_CHUNK 无接线方，保持现状恒 0，地形不变）
+        // 预留：biome temp/hum 断链未修，CURRENT_CHUNK 无接线方，保持现状恒 0，地形不变
     }
 }

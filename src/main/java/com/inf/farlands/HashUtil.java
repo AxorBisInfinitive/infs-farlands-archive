@@ -27,10 +27,10 @@ public class HashUtil {
         ha *= 0xC4CEB9FE1A85EC53L;
         ha ^= ha >>> 33;
         long h = xb ^ ha;
-        // 外层 finalizer（fmix 双射包层）：保持 P(y,z)^fmix(x) 无仿射恒等碰撞
-        // 证明（碰撞方程不变），完整 key 高位充分混合 → CHM 桶分布均匀——
-        // 消除塔顶坐标的桶树化（JFR 193G comparableClassFor 反射；树化桶
-        // section 800→0、block 24576→38）。
+        // 外层 finalizer 即 fmix 双射包层，保持 P(y,z)^fmix(x) 无仿射恒等碰撞；
+        // 证明的关键是碰撞方程不变，完整 key 高位充分混合 → CHM 桶分布均匀——
+        // 消除塔顶坐标的桶树化：JFR 193G comparableClassFor 反射，树化桶
+        // section 800→0、block 24576→38。
         h ^= h >>> 33;
         h *= 0xFF51AFD7ED558CCDL;
         h ^= h >>> 33;
@@ -39,9 +39,9 @@ public class HashUtil {
         return h;
     }
 
-    // 双 Map（Long2ObjectStripedMap：无装箱分段 map——消 CHM Long key 装箱 0.67G/s）
+    // 双 Map：Long2ObjectStripedMap 无装箱分段 map，消 CHM Long key 装箱 0.67G/s
 
-    private static final int INITIAL_BLOCK_CAP = 1 << 23; // 8M 初始（峰值 ~29M 锁内扩容——4M 时每段多 1 次 rehash，JFR 31.5G）
+    private static final int INITIAL_BLOCK_CAP = 1 << 23; // 8M 初始容量；峰值 ~29M 时锁内扩容，4M 时每段多 1 次 rehash，JFR 31.5G
 
     private static volatile Long2ObjectStripedMap<IntBlockPos> blockLookup = new Long2ObjectStripedMap<>(INITIAL_BLOCK_CAP);
     private static volatile Long2ObjectStripedMap<IntBlockPos> oldBlockLookup;
@@ -57,7 +57,7 @@ public class HashUtil {
         IntBlockPos np = new IntBlockPos(x, y, z);
         prev = blockLookup.putIfAbsent(key, np);
         if (prev != null) {
-            // 竞态：并发注册，np 成垃圾（量小）
+            // 竞态：并发注册，np 成垃圾，量小
             if (prev.x != x || prev.y != y || prev.z != z) {
                 logConflict("block", key, prev.x, prev.y, prev.z, x, y, z);
             }
@@ -78,10 +78,10 @@ public class HashUtil {
 
     // ------------------------------------------------------------
     // Aquifer 专用持久表：aquiferLocationCache 跨 tick 长期反查 block 哈希 key，
-    // 通用 blockLookup（swap 瞬态，400 tick 无条件丢弃）会 miss → fallback 位解码
-    // 垃圾坐标污染。专用表用 lastAccess 保活（生成期活跃不清理），反查不 miss。
-    // 值类型 AquiferPos（含 lastAccess）——与 IntBlockPos（block 空间无 lastAccess
-    // 原设计）分离，恢复误加字段前的设计。
+    // 通用 blockLookup 是 swap 瞬态，400 tick 无条件丢弃，会 miss → fallback 位解码
+    // 垃圾坐标污染。专用表用 lastAccess 保活，生成期活跃不清理，反查不 miss。
+    // 值类型 AquiferPos 含 lastAccess，与 IntBlockPos 分离；block 空间无 lastAccess
+    // 原设计，恢复误加字段前的设计。
 
     private static final Long2ObjectStripedMap<AquiferPos> aquiferLookup = new Long2ObjectStripedMap<>(1 << 20);
 
@@ -96,7 +96,7 @@ public class HashUtil {
     public static void putAquiferBlock(long key, int x, int y, int z) {
         AquiferPos prev = aquiferLookup.get(key);
         if (prev != null) {
-            // 保活（TTL 600 trim）：与现状每次 put 更新 lastAccess 语义一致
+            // 保活配合 TTL 600 trim：与现状每次 put 更新 lastAccess 语义一致
             prev.lastAccess = InfFarlands.getServerTickCount();
             return;
         }
@@ -217,7 +217,7 @@ public class HashUtil {
         }
     }
 
-    /**直写 queuedSections（绕过 ThreadedLevelLightEngine 异步任务队列） */
+    /**直写 queuedSections，绕过 ThreadedLevelLightEngine 异步任务队列 */
     private static final Method M_QUEUE_SECTION_DATA;
 
     static {
@@ -238,7 +238,7 @@ public class HashUtil {
         }
     }
 
-    /**直调 createDataLayer（server thread 建层入 queued） */
+    /**直调 createDataLayer，由 server thread 建层入 queued */
     public static DataLayer callCreateDataLayer(Object storage, long sectionPos) {
         try {
             return (DataLayer) M_CREATE_DATA_LAYER.invoke(storage, sectionPos);
@@ -247,7 +247,7 @@ public class HashUtil {
         }
     }
 
-    // ============ Light Engine helpers（Light Engine windowing）============
+    // ============ Light Engine windowing helpers ============
     private static final Field F_STORAGE;
     private static final Method M_ENQUEUE_INC;
     private static final Method M_ENQUEUE_DEC;
@@ -270,7 +270,7 @@ public class HashUtil {
             M_ENQUEUE_DEC = LightEngine.class.getDeclaredMethod("enqueueDecrease", Long.TYPE, Long.TYPE);
             M_ENQUEUE_DEC.setAccessible(true);
 
-            // setStoredLevel —— 定义在 LayerLightSectionStorage（sky/block 共用）
+            // setStoredLevel —— 定义在 LayerLightSectionStorage，sky/block 共用
             M_SET_STORED_LEVEL = LayerLightSectionStorage.class
                     .getDeclaredMethod("setStoredLevel", Long.TYPE, Integer.TYPE);
             M_SET_STORED_LEVEL.setAccessible(true);
@@ -371,7 +371,7 @@ public class HashUtil {
 
     // ---- ThreadedLevelLightEngine ----
 
-    /**入队 PRE_UPDATE 任务（直写 lightTasks + tryScheduleUpdate 触发调度） */
+    /**入队 PRE_UPDATE 任务：直写 lightTasks + tryScheduleUpdate 触发调度 */
     public static void enqueuePreUpdateTask(ThreadedLevelLightEngine engine, int cx, int cz, Runnable task) {
         try {
             ObjectList lightTasks =

@@ -28,15 +28,15 @@ import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.blending.Blender;
 
 /**
- * beta 地形填充（独立类，不依赖 vanilla generator mixin）。
+ * beta 地形填充，独立类，不依赖 vanilla generator mixin。
  *
- * 1 section = 1 NoiseChunk（原子模型）：fill(sectionY) 构造覆盖该 section 的
- * 自定义 NoiseSettings + NoiseChunk，密度函数（NoiseChunkMixin 替换 finalDensity
- * 为 BetaDensityFunction）填方块。beta 噪声（LegacyPerlinNoise 的 (int) 强转）在
+ * 1 section = 1 NoiseChunk，原子模型：fill(sectionY) 构造覆盖该 section 的
+ * 自定义 NoiseSettings + NoiseChunk，密度函数由 NoiseChunkMixin 把 finalDensity
+ * 替换为 BetaDensityFunction 来填方块。beta 噪声的 LegacyPerlinNoise (int) 强转在
  * 极端 Y 溢出 → 天空/虚空边境之地。
  *
- * 并发约束：fillCellColumn 更新 chunk 共享 heightmap（BitStorage 非线程安全）——
- * 同 chunk 的 fill 必须串行（调用方 synchronized(chunk)）；不同 chunk 并行。
+ * 并发约束：fillCellColumn 更新 chunk 共享 heightmap，BitStorage 非线程安全，
+ * 同 chunk 的 fill 必须串行，由调用方 synchronized(chunk) 保证；不同 chunk 并行。
  */
 public final class NoiseFiller {
 
@@ -48,7 +48,7 @@ public final class NoiseFiller {
         this.fluidPicker = createFluidPicker(settings);
     }
 
-    /** 从 generator 构造（GenQueue 惰性缓存持有）。 */
+    /** 从 generator 构造，由 GenQueue 惰性缓存持有。 */
     public static NoiseFiller of(ServerLevel level) {
         NoiseBasedChunkGenerator gen = (NoiseBasedChunkGenerator) level.getChunkSource().getGenerator();
         return new NoiseFiller(gen.generatorSettings().value());
@@ -61,7 +61,7 @@ public final class NoiseFiller {
         return (x, y, z) -> y < Math.min(-54, seaLevel) ? lava : water;
     }
 
-    // ---- 反射句柄（构造器保留；方法调用改 NoiseChunkInvoker 直调）----
+    // ---- 反射句柄：构造器保留，方法调用改 NoiseChunkInvoker 直调 ----
 
     private static final Constructor<NoiseChunk> CTOR_NOISE_CHUNK;
     private static final Constructor<NoiseSettings> CTOR_NOISE_SETTINGS;
@@ -80,7 +80,7 @@ public final class NoiseFiller {
         }
     }
 
-    /** 填一段 section 的 beta 地形（1 段 = 1 NoiseChunk）。调用方保证同 chunk 串行。 */
+    /** 填一段 section 的 beta 地形，1 段 = 1 NoiseChunk。调用方保证同 chunk 串行。 */
     public void fill(ServerLevel level, ChunkAccess chunk, int minSectionY, int maxSectionY) {
         try {
             NoiseSettings orig = settings.noiseSettings();
@@ -89,7 +89,7 @@ public final class NoiseFiller {
             int cellW = QuartPos.toBlock(noiseH);
             int cellH = QuartPos.toBlock(noiseV);
 
-            // 构建恰好覆盖该段 section 的 NoiseSettings（避免 NoiseSettings.create 的 MAX_Y 校验）
+            // 构建恰好覆盖该段 section 的 NoiseSettings，避免 NoiseSettings.create 的 MAX_Y 校验
             NoiseSettings customNS = CTOR_NOISE_SETTINGS.newInstance(
                     minSectionY * 16, (maxSectionY - minSectionY + 1) * 16, noiseH, noiseV);
 
@@ -97,7 +97,7 @@ public final class NoiseFiller {
             Beardifier beardifier = Beardifier.forStructuresInChunk(level.structureManager(), chunk.getPos());
 
             int cellCountXZ = 16 / cellW;
-            // fluidPicker 按噪声系统取（VOID 空气 picker；null = 本类默认）
+            // fluidPicker 按噪声系统取：VOID 用空气 picker，null 用本类默认
             Aquifer.FluidPicker picker = NoiseSystemRegistry.get().createFluidPicker(settings);
             if (picker == null) {
                 picker = this.fluidPicker;
@@ -118,7 +118,7 @@ public final class NoiseFiller {
         }
     }
 
-    // ---- 填充循环（从 axisY/NoiseBasedChunkGeneratorMixin 移入，settings.value() 改 settings）----
+    // ---- 填充循环：从 axisY/NoiseBasedChunkGeneratorMixin 移入，settings.value() 改 settings ----
 
     private void doFillRangeWithNoiseChunk(NoiseChunkInvoker inv, ChunkAccess chunk,
             int minSection, int maxSection, int minCellY, int cellCountY) {
@@ -194,7 +194,7 @@ public final class NoiseFiller {
                         int blockZ = baseZ + cz * cw + kz;
                         int rz = blockZ & 15;
                         inv.farlands$updateForZ(blockZ, (double) kz / (double) cw);
-                        // 块级填充优先（分形等逐格几何）；null = 走密度链
+                        // 块级填充优先，分形等逐格几何用；null 时走密度链
                         BlockState bs = NoiseSystemRegistry.get().fillBlock(blockX, blockY, blockZ);
                         if (bs == null) {
                             bs = inv.farlands$getInterpolatedState();

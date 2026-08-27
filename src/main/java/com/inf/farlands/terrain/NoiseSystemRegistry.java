@@ -12,9 +12,9 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 /**
  * 噪声系统注册表：按 {@link Config#noiseSystem} 懒建单例并转发生命周期回调。
  *
- * 线程安全：volatile + 双重检查锁（仿 GenQueue.filler）——onLevelLoad 主线程首建，
- * createFinalDensity/onChunkFillStart 在 genPool 线程读。运行中改配置不重建
- * （provider 在首次 get 时定型，切配置需重启/重进世界）。
+ * 线程安全：volatile + 双重检查锁，仿 GenQueue.filler——onLevelLoad 主线程首建，
+ * createFinalDensity/onChunkFillStart 在 genPool 线程读。provider 在首次 get 时定型，
+ * 运行中改配置不重建，切配置需重启/重进世界。
  */
 public final class NoiseSystemRegistry {
 

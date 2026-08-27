@@ -22,7 +22,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /**
  * 防御编译取数时的溢出/越界 chunk 坐标。
  *
- * 世界边界允许方块铺到 z = Integer.MAX_VALUE = 2147483647。AO（环境光遮蔽）
+ * 世界边界允许方块铺到 z = Integer.MAX_VALUE = 2147483647。环境光遮蔽 AO
  * 编译时取该方块邻居 z+1 → int 溢出为 -2147483648 → chunk 坐标 -134217728
  * 之外的垃圾值 → RenderChunkRegion.index 越界 → CTD。
  *

@@ -89,7 +89,7 @@ public record FarLandsChunkDataPacket(
         return buffer.readByteArray();
     }
 
-    // ---- 服务端编码（发送端用）----
+    // ---- 服务端发送编码 ----
 
     /** null → null；均匀 → [v]；非均匀 → [0xFF, 2048 bytes] */
     public static byte[] encodeLight(DataLayer layer) {
@@ -106,7 +106,7 @@ public record FarLandsChunkDataPacket(
         return out;
     }
 
-    // ---- 客户端解码（handler 用）----
+    // ---- 客户端 handler 解码 ----
 
     public static DataLayer decodeLight(byte[] enc) {
         if (enc == null) {

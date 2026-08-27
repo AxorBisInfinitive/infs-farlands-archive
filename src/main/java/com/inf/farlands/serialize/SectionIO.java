@@ -30,17 +30,17 @@ import net.minecraft.world.level.storage.LevelStorageSource;
 /**
  * fsa 异步 IO 层。
  *
- * 线程模型（架构：主线程权威 + 无状态 IO）：
- *   文件缓存/状态在主线程（SectionStorage 主线程独占）；IO 线程只做纯 file 读写
- *   （doWrite/readData/writePages/close），不碰文件状态。
- *   提交 API 由主线程调用：主线程 getOrOpen 拿 storage → 提交 IO 任务（闭包引用 storage）。
+ * 线程模型架构为主线程权威 + 无状态 IO：
+ *   文件缓存/状态在主线程，SectionStorage 主线程独占；IO 线程只做纯 file 读写
+ *   doWrite/readData/writePages/close，不碰文件状态。
+ *   提交 API 由主线程调用：主线程 getOrOpen 拿 storage → 提交 IO 任务，闭包引用 storage。
  *
- * 两段式写：主线程 prepareWrite（alloc）→ 提交 IO doWrite → 成功回调主线程 commitWrite
- *   （offsets+脏页+释放旧）。写失败不回调 → 不 commit → 内存保留（dirty 重试）。
+ * 两段式写：主线程 prepareWrite 做 alloc → 提交 IO doWrite → 成功回调主线程 commitWrite
+ *   offsets+脏页+释放旧。写失败不回调 → 不 commit → 内存保留，dirty 重试。
  *
  * LRU 淘汰：缓存移除 + IO 队列 close 任务——队列顺序保证该文件 pending 写先完成再 close。
  *
- * 读回判定：主线程 getSlot（offsets 即时）——不依赖 IO 队列。
+ * 读回判定：主线程 getSlot，offsets 即时——不依赖 IO 队列。
  */
 public final class SectionIO {
 
@@ -50,7 +50,7 @@ public final class SectionIO {
         return t;
     });
 
-    /** 主线程独占：打开的 fsa 文件缓存（LinkedHashMap 插入序 ≈ LRU，getOrOpen 提升）。 */
+    /** 主线程独占：打开的 fsa 文件缓存，LinkedHashMap 插入序 ≈ LRU，getOrOpen 提升。 */
     private static final Map<Path, SectionStorage> cache = new LinkedHashMap<>(Config.fsaCacheLimit, 0.75f, true);
 
     /** 主线程访问：chunkKey → 读回在途 sectionY 集合。 */
@@ -96,14 +96,14 @@ public final class SectionIO {
         }
     }
 
-    /** fsa 文件路径：s.{regionX}.{yBlock}.{regionZ}.fsa（yb = 绝对 sectionY >> 5）。 */
+    /** fsa 文件路径：s.{regionX}.{yBlock}.{regionZ}.fsa，yb = 绝对 sectionY >> 5。 */
     public static Path filePath(ServerLevel level, int cx, int cz, int sy) {
         return dimensionDir(level).resolve("s." + (cx >> 5) + "." + (sy >> 5) + "." + (cz >> 5) + ".fsa");
     }
 
     // ---- 主线程：文件缓存 ----
 
-    /** 主线程：获取（懒打开）storage。 */
+    /** 主线程：懒打开并获取 storage。 */
     public static SectionStorage getOrOpen(Path path) {
         SectionStorage storage = cache.get(path);
         if (storage != null) {
@@ -114,8 +114,8 @@ public final class SectionIO {
             storage = SectionStorage.open(path, false);
             cache.put(path, storage);
             if (cache.size() > Config.fsaCacheLimit) {
-                // 淘汰最旧：缓存移除 + 先刷偏移表脏页（否则被淘汰文件的偏移表永不落盘 → 重进
-                // getSlot 读陈旧 offset → 丢 section）+ IO 队列 close（pending 写先执行，队列顺序保证）
+                // 淘汰最旧：缓存移除 + 先刷偏移表脏页，否则被淘汰文件的偏移表永不落盘 → 重进
+                // getSlot 读陈旧 offset → 丢 section；IO 队列 close，pending 写先执行，队列顺序保证
                 Path oldest = cache.keySet().iterator().next();
                 SectionStorage old = cache.remove(oldest);
                 if (old != null) {
@@ -137,20 +137,20 @@ public final class SectionIO {
         }
     }
 
-    // ---- 提交（主线程调用，IO 线程执行） ----
+    // ---- 提交：主线程调用，IO 线程执行 ----
 
-    /** 提交任务到 IO 队列（串行执行）。 */
+    /** 提交任务到 IO 队列，串行执行。 */
     public static void submit(Runnable task) {
         try {
             IO.submit(task);
         } catch (RejectedExecutionException e) {
-            // 池关闭（关服）：丢弃
+            // 池关闭即关服：丢弃
         }
     }
 
     /**
-     * 两段式写：提交 doWrite → 成功回调主线程（调用方 commitWrite + 删内存）。
-     * 失败不回调（pending 丢弃，内存保留，dirty 重试）。
+     * 两段式写：提交 doWrite → 成功回调主线程，调用方 commitWrite + 删内存。
+     * 失败不回调，pending 丢弃，内存保留，dirty 重试。
      */
     public static void submitWrite(ServerLevel level, Path path, List<SectionStorage.PendingWrite> batch,
             Runnable onAllDone) {
@@ -163,7 +163,7 @@ public final class SectionIO {
                 storage.doWrite(batch);
             } catch (Exception e) {
                 com.inf.farlands.InfFarlands.LOGGER.error("fsa doWrite failed {}", path, e);
-                return; // 失败：不回调（不 commit）
+                return; // 失败：不回调，不 commit
             }
             runOnMainThread(() -> {
                 if (onAllDone != null) {
@@ -174,8 +174,8 @@ public final class SectionIO {
     }
 
     /**
-     * 批量读回：IO 线程读全部条目 + decode → 主线程回调（仅成功解码的，带 sectionY）。
-     * 损坏/读失败的条目跳过（调用方对其走生成管线）。
+     * 批量读回：IO 线程读全部条目 + decode → 主线程回调，仅成功解码的，带 sectionY。
+     * 损坏/读失败的条目跳过，调用方对其走生成管线。
      */
     public static void submitRead(ServerLevel level, Path path, List<SectionStorage.SlotRef> refs,
             Consumer<List<DecodedWithSy>> onFound) {
@@ -196,14 +196,14 @@ public final class SectionIO {
                         decoded.add(new DecodedWithSy(ref.sectionY(), d));
                     }
                 } catch (Exception e) {
-                    // 损坏视为不存在：跳过（生成管线接管）
+                    // 损坏视为不存在：跳过，生成管线接管
                 }
             }
             runOnMainThread(() -> onFound.accept(decoded), level);
         });
     }
 
-    /** IO 线程：刷该文件的脏页（主线程 flushAggregate 产出的页）。 */
+    /** IO 线程：刷该文件的脏页，即主线程 flushAggregate 产出的页。 */
     public static void submitWritePages(Path path, List<SectionStorage.PageWrite> pages) {
         if (pages.isEmpty()) {
             return;
@@ -218,8 +218,8 @@ public final class SectionIO {
         });
     }
 
-    /** 主线程：全部缓存文件偏移表脏页刷盘（定期持久化配套——运行中磁盘偏移表陈旧会致重进
-     * getSlot 错位丢 section；崩溃/强退兜底。LRU 淘汰路径另有单独刷盘）。 */
+    /** 主线程：全部缓存文件偏移表脏页刷盘，定期持久化配套——运行中磁盘偏移表陈旧会致重进
+     * getSlot 错位丢 section；崩溃/强退兜底。LRU 淘汰路径另有单独刷盘。 */
     public static void flushAllOffsetTables() {
         for (Path p : new ArrayList<>(cache.keySet())) {
             SectionStorage st = cache.get(p);
@@ -235,7 +235,7 @@ public final class SectionIO {
 
     // ---- 刷盘/关闭 ----
 
-    /** 关服：等 IO 队列 drain（屏障任务，无超时——IO 单线程必然执行）。 */
+    /** 关服：等 IO 队列 drain，屏障任务无超时，IO 单线程必然执行。 */
     public static void awaitIODrain() {
         CountDownLatch latch = new CountDownLatch(1);
         submit(() -> latch.countDown());
@@ -246,7 +246,7 @@ public final class SectionIO {
         }
     }
 
-    /** 关服：主线程排空 pending 任务（commit 回调等）。单任务异常跳过不中断。 */
+    /** 关服：主线程排空 pending 任务，commit 回调等。单任务异常跳过不中断。 */
     public static void drainMainThreadTasks(MinecraftServer server) {
         try {
             for (ServerLevel level : server.getAllLevels()) {
@@ -263,17 +263,17 @@ public final class SectionIO {
                                 break;
                             }
                         } catch (Exception e) {
-                            // 单个任务异常：跳过继续排空（防御 vanilla 残留任务）
+                            // 单个任务异常：跳过继续排空，防御 vanilla 残留任务
                         }
                     }
                 }
             }
         } catch (Exception e) {
-            // 反射失败：跳过（防御）
+            // 反射失败：跳过，防御
         }
     }
 
-    /** 关服：主线程同步刷盘全部缓存文件（flushAggregate + writePages）。 */
+    /** 关服：主线程同步刷盘全部缓存文件，flushAggregate + writePages。 */
     public static void flushAllSync() {
         for (Path p : new ArrayList<>(cache.keySet())) {
             SectionStorage st = cache.get(p);
@@ -292,9 +292,9 @@ public final class SectionIO {
         }
     }
 
-    // ---- 读回在途（主线程） ----
+    // ---- 读回在途：主线程 ----
 
-    /** 该 chunk 的读回在途 section 集合（无则空集）。 */
+    /** 该 chunk 的读回在途 section 集合，无则空集。 */
     public static IntSet readingSet(long chunkKey) {
         return readingInFlight.get(chunkKey);
     }
@@ -343,8 +343,8 @@ public final class SectionIO {
 
     // ---- 调度 ----
 
-    /** 调度任务到主线程（ChunkMap.mainThreadExecutor，经 ServerLevel 的 chunkMap 实例——
-     *  mainThreadExecutor 是实例字段，get(null) 会 NPE 导致回调在 IO 线程执行）。 */
+    /** 调度任务到主线程，经 ServerLevel 的 chunkMap 实例的 ChunkMap.mainThreadExecutor——
+     *  mainThreadExecutor 是实例字段，get(null) 会 NPE 导致回调在 IO 线程执行。 */
     @SuppressWarnings("unchecked")
     public static void runOnMainThread(Runnable task, ServerLevel level) {
         try {
@@ -356,7 +356,7 @@ public final class SectionIO {
                 task.run();
             }
         } catch (Exception e) {
-            task.run(); // 反射失败：当前线程执行（防御）
+            task.run(); // 反射失败：当前线程执行，防御
         }
     }
 }

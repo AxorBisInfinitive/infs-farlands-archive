@@ -46,7 +46,7 @@ public final class SierpinskiPyramidNoiseSystem implements NoiseSystem {
 
     @Override
     public DensityFunction createFinalDensity(NoiseRouter router) {
-        // fillBlock 短路密度链，不计算；返回 vanilla 链（保守，不参与计算）
+        // fillBlock 短路密度链，不计算；返回 vanilla 链，保守，不参与计算
         return router.finalDensity();
     }
 

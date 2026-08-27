@@ -31,15 +31,15 @@ public abstract class NoiseChunkMixin {
         }
     }
 
-    /** finalDensity 由当前噪声系统提供（Config.noiseSystem 选择；vanilla 原样放行）。 */
+    /** finalDensity 由当前噪声系统提供，具体由 Config.noiseSystem 选择；vanilla 原样放行。 */
     @Redirect(method = "<init>", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/levelgen/NoiseRouter;finalDensity()Lnet/minecraft/world/level/levelgen/DensityFunction;"))
     private DensityFunction replaceFinalDensity(NoiseRouter router) {
         return NoiseSystemRegistry.get().createFinalDensity(router);
     }
 
     /**
-     * aquifer 由当前噪声系统提供（null = 默认 NoiseBasedAquifer）。
-     * VOID 返回空气 aquifer：computeSubstance 恒 AIR（非 null）→ MaterialRuleList 短路
+     * aquifer 由当前噪声系统提供，null 表示默认 NoiseBasedAquifer。
+     * VOID 返回空气 aquifer：computeSubstance 恒为 AIR 且非 null，MaterialRuleList 短路
      * → 矿脉规则不执行 → 全空气且 O(1)。
      */
     @Redirect(method = "<init>", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/levelgen/Aquifer;create(Lnet/minecraft/world/level/levelgen/NoiseChunk;Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/world/level/levelgen/NoiseRouter;Lnet/minecraft/world/level/levelgen/PositionalRandomFactory;IILnet/minecraft/world/level/levelgen/Aquifer$FluidPicker;)Lnet/minecraft/world/level/levelgen/Aquifer;"))

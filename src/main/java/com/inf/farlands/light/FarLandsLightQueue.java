@@ -24,18 +24,18 @@ import net.minecraft.util.Unit;
 import net.minecraft.world.level.ChunkPos;
 
 /**
- * 服务端光照传播任务队列（per-chunk 并行）。
+ * 服务端光照传播任务队列，per-chunk 并行。
  *
  * 方块变化/section 变化/chunk 点亮按 chunk 合并为 {@link ChunkWork}，主线程只入队，
  * 后台传播线程池按 chunk 取任务执行。{@code onComplete} 供生成管线/发送前等待。
  *
- * 线程安全：{@code workMap} 用 ConcurrentHashMap（computeIfAbsent 原子创建），
- * 每个 ChunkWork 的状态（isQueued/isExecuting）用该任务对象自身同步；
+ * 线程安全：{@code workMap} 用 ConcurrentHashMap，computeIfAbsent 原子创建，
+ * 每个 ChunkWork 的 isQueued/isExecuting 状态用该任务对象自身同步；
  * {@code pendingWork} 用 fastutil synchronized 队列。入队/取可在任意线程。
  */
 public final class FarLandsLightQueue {
 
-    /** 任务期间保持 chunk 加载的 ticket（半径 0，只保加载不卸载，不强制生成）。 */
+    /** 任务期间保持 chunk 加载的 ticket，半径 0，只保加载不卸载，不强制生成。 */
     public static final TicketType<Unit> CHUNK_WORK_TICKET =
             TicketType.create("inf_farlands_light", (a, b) -> 0, 0);
 
@@ -43,7 +43,7 @@ public final class FarLandsLightQueue {
     private final com.inf.farlands.Long2ObjectStripedMap<ChunkWork> workMap =
             new com.inf.farlands.Long2ObjectStripedMap<>(1 << 12);
     private final LongPriorityQueue pendingWork = LongPriorityQueues.synchronize(new LongArrayFIFOQueue());
-    /** chunk key → 未完成 light 任务引用计数（决定 ticket 生命周期，见 addWorkRef/removeWorkRef）。 */
+    /** chunk key → 未完成 light 任务引用计数，决定 ticket 生命周期，见 addWorkRef/removeWorkRef。 */
     private final com.inf.farlands.Long2ObjectStripedMap<AtomicInteger> workRefs =
             new com.inf.farlands.Long2ObjectStripedMap<>(1 << 10);
 
@@ -55,7 +55,7 @@ public final class FarLandsLightQueue {
         return !pendingWork.isEmpty();
     }
 
-    // ==================== enqueue（任意线程，线程安全） ====================
+    // ==================== enqueue：任意线程，线程安全 ====================
 
     public ChunkWork queueBlockChange(BlockPos pos) {
         return mergeWork(ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4),
@@ -86,7 +86,7 @@ public final class FarLandsLightQueue {
 
     /**
      * 合并入队：同 chunk 已存在任务则并入。正在执行的任务已被 takeTask 移除，
-     * computeIfAbsent 会新建——retry 循环不冲突（旧任务 isExecuting 时重试取到新任务）。
+     * computeIfAbsent 会新建——retry 循环不冲突，因为旧任务 isExecuting 时重试取到新任务。
      */
     @SuppressWarnings("null")
     private ChunkWork mergeWork(long key, Consumer<ChunkWork> action) {
@@ -106,7 +106,7 @@ public final class FarLandsLightQueue {
         }
     }
 
-    // ==================== consume（调度，主线程串行） ====================
+    // ==================== consume：调度，主线程串行 ====================
 
     /** 取下一个有任务的 chunk key；无则 Long.MIN_VALUE。 */
     public long nextDirty() {
@@ -115,10 +115,10 @@ public final class FarLandsLightQueue {
         }
     }
 
-    /** P2：玩家位置变化 → 队列按距玩家距离重排（近的先处理——原 FIFO 远处先入队先处理，
-     * 玩家附近光照延后）。无分配 comparator（ChunkPos.getX/Z 静态）。与 nextDirty 同锁互斥。
-     * 动态收集（LongArrayList）——不用 size() 预分配数组（并发入队时 size 竞态 → 越界/
-     * 少放回 → 任务丢 → inFlight 永久 true → §5 滞留 → 空缺）。 */
+    /** P2：玩家位置变化 → 队列按距玩家距离重排，近的先处理；原 FIFO 远处先入队先处理，
+     * 玩家附近光照延后。无分配 comparator，ChunkPos.getX/Z 为静态。与 nextDirty 同锁互斥。
+     * 动态收集用 LongArrayList——不用 size() 预分配数组，并发入队时 size 竞态 → 越界/
+     * 少放回 → 任务丢 → inFlight 永久 true → §5 滞留 → 空缺。 */
     public void rebuildQueue() {
         synchronized (pendingWork) {
             if (pendingWork.isEmpty()) {
@@ -150,7 +150,7 @@ public final class FarLandsLightQueue {
         return tasks;
     }
 
-    /** 锁冲突时放回队列（下轮重试）。若执行期间已有同 chunk 新任务，合并内容，不覆盖。 */
+    /** 锁冲突时放回队列，下轮重试。若执行期间已有同 chunk 新任务，合并内容，不覆盖。 */
     public void requeue(ChunkWork tasks) {
         synchronized (tasks) {
             tasks.isExecuting = false;
@@ -177,9 +177,10 @@ public final class FarLandsLightQueue {
                     existing.isQueued = true;
                     pendingWork.enqueue(existing.chunkKey);
                 }
-                // 修复 requeue 合并丢 onComplete：tasks（本任务）被合并进 existing 后丢弃——
-                // 但等 tasks.onComplete 的 lightChunk future（fillFrom→lightChunk→whenComplete→
-                // LIGHTDONE→inFlight 释放→§5 放行）没人 complete → 永久卡 → §5 滞留 → 空缺
+                // 修复 requeue 合并丢 onComplete：tasks 即本任务被合并进 existing 后丢弃——
+                // 但等 tasks.onComplete 的 lightChunk future 经 fillFrom→lightChunk→
+                // whenComplete→LIGHTDONE→inFlight 释放→§5 放行链，没人 complete → 永久卡
+                // → §5 滞留 → 空缺
                 // "最后只剩几个"。existing 执行完成时链式 complete tasks.onComplete。
                 existing.onComplete.whenComplete((v, t) -> tasks.onComplete.complete(null));
             }
@@ -188,7 +189,7 @@ public final class FarLandsLightQueue {
         }
     }
 
-    /** 按 chunk 查询未完成任务（发送前等待光照完成用）。 */
+    /** 按 chunk 查询未完成任务，发送前等待光照完成用。 */
     public CompletableFuture<Void> getChunkSyncFuture(int chunkX, int chunkZ) {
         ChunkWork tasks = workMap.get(ChunkPos.asLong(chunkX, chunkZ));
         return tasks == null ? CompletableFuture.completedFuture(null) : tasks.onComplete;
@@ -196,12 +197,12 @@ public final class FarLandsLightQueue {
 
     // ==================== ticket 引用计数 ====================
 
-    /** 任务入队后 +1，返回新计数（==1 表示首个任务，应加 ticket）。 */
+    /** 任务入队后 +1，返回新计数，==1 表示首个任务，应加 ticket。 */
     public int addWorkRef(long key) {
         return workRefs.computeIfAbsent(key, k -> new AtomicInteger()).incrementAndGet();
     }
 
-    /** 任务完成后 -1，返回新计数（<=0 表示无剩余任务，应移除 ticket）。 */
+    /** 任务完成后 -1，返回新计数，<=0 表示无剩余任务，应移除 ticket。 */
     public int removeWorkRef(long key) {
         AtomicInteger refs = workRefs.get(key);
         if (refs == null) {

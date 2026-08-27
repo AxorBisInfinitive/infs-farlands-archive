@@ -15,13 +15,13 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 /**
  * /fill 的体积检查同 XSpan int 溢出问题。
  *
- * fillBlocks 的 @Inject HEAD 不可行（参数含 package-private 内部类 Mode）——
- * 改 @Redirect GameRules.getInt 调用点；source/area 是 fillBlocks 第 1/2 参数
- * （连续，跳过 Mode/BlockInput）。
+ * fillBlocks 的 @Inject HEAD 不可行，参数含 package-private 内部类 Mode——
+ * 改 @Redirect GameRules.getInt 调用点；source/area 是 fillBlocks 第 1/2 参数，
+ * 连续且跳过 Mode/BlockInput。
  *
  * 注意：不能 return 0 让 "i > 0" 拒绝——getXSpan() 对跨度 ≥ 2^31 溢出成负值，
- * "i > 0" 恒 false 反而放行。超限直接抛 ERROR_AREA_TOO_LARGE
- * （传播到 fillBlocks 的 throws CommandSyntaxException），与 ExecuteCommand/
+ * "i > 0" 恒 false 反而放行。超限直接抛 ERROR_AREA_TOO_LARGE，传播到
+ * fillBlocks 的 throws CommandSyntaxException，与 ExecuteCommand/
  * CloneCommands 一致。单轴跨度检查：轴跨度 > limit 则 体积 > limit，与原版
  * 体积检查语义等价；正常路径返回真实 limit 走原检查。
  */

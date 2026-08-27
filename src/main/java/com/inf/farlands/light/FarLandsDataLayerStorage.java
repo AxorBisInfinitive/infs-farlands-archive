@@ -8,18 +8,18 @@ import net.minecraft.world.level.chunk.DataLayer;
 
 /**
  * 单层光照存储，替代 vanilla 的 queued/updating/visible 三层缓冲 + swap + COW。
- * 每引擎一个 {@code Long2ObjectStripedMap<DataLayer>}（无装箱分段 map——
- * 传播热路径 CHM Long key 装箱是 young GC 主源之一，JFR 134.5G）。
+ * 每引擎一个 {@code Long2ObjectStripedMap<DataLayer>}，即无装箱分段 map——
+ * 传播热路径 CHM Long key 装箱是 young GC 主源之一，JFR 134.5G。
  *
- * <p>分段锁：所有操作锁内（每段互斥）；与旧 CHM 的弱一致语义不同——读写严格
- * 串行于段内，无瞬时快照（更强的一致）。
+ * <p>分段锁：所有操作锁内，每段互斥；与旧 CHM 的弱一致语义不同——读写严格
+ * 串行于段内，无瞬时快照，一致更强。
  */
 public class FarLandsDataLayerStorage {
     private final Long2ObjectStripedMap<DataLayer> map = new Long2ObjectStripedMap<>(1 << 16);
 
-    /** chunkKey → 该 chunk 的 section key 集合（removeChunk O(k) 用，替代全遍历）。
-     * O2：StripedMap 替代 CHM&lt;Long,...&gt;——建层热路径 computeIfAbsent 的 Long 装箱
-     * （JFR 3.2G）。返回 set 引用后锁外 synchronized(set) 操作（与 CHM 语义一致）。 */
+    /** chunkKey → 该 chunk 的 section key 集合，removeChunk 用 O(k) 替代全遍历。
+     * O2：StripedMap 替代 CHM&lt;Long,...&gt;，消除建层热路径 computeIfAbsent 的 Long
+     * 装箱，JFR 3.2G。返回 set 引用后锁外 synchronized(set) 操作，与 CHM 语义一致。 */
     private final Long2ObjectStripedMap<LongOpenHashSet> chunkSections =
             new Long2ObjectStripedMap<>(1 << 14);
 
@@ -56,7 +56,7 @@ public class FarLandsDataLayerStorage {
         return map.containsKey(key);
     }
 
-    /** 移除一个 chunk 的全部光照层（O(sections/chunk)，替代全遍历）。 */
+    /** 移除一个 chunk 的全部光照层，O(sections/chunk)，替代全遍历。 */
     public void removeChunk(long chunkKey) {
         LongOpenHashSet set = chunkSections.remove(chunkKey);
         if (set != null) {

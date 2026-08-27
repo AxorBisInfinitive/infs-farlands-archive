@@ -17,10 +17,10 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  * 替换为 {@link FarLandsLightEngine}。ClientChunkCache 仅客户端使用，
  * 本 mixin 在专用服务器上静默跳过。
  *
- * <p>{@code onLightUpdate}（LightChunkGetter default）：客户端本地传播
- * （LevelRenderer 每帧 runLightUpdates）后的 affected-section 通知 →
- * 标记渲染重编译——修复"光照数据已更新但视觉不刷新"（跨 section/chunk
- * 人工光视觉暗）。服务端走 ServerChunkCache.onLightUpdate（vanilla）。
+ * <p>{@code onLightUpdate} 是 LightChunkGetter 的 default 方法：客户端本地传播
+ * LevelRenderer 每帧 runLightUpdates 后的 affected-section 通知 → 标记渲染
+ * 重编译——修复"光照数据已更新但视觉不刷新"的跨 section/chunk 人工光视觉暗
+ * 问题。服务端走 ServerChunkCache.onLightUpdate，即 vanilla 路径。
  */
 @Mixin(ClientChunkCache.class)
 public class ClientChunkCacheLightEngineMixin {
