@@ -105,6 +105,9 @@ public abstract class ClientPacketListenerMixin {
         }
         final int[] ys = sectionYs;
 
+        // §5 缓存清理：chunk 卸载 → 丢弃未应用的 §5 数据（防残留堆积）
+        InfFarlands.discardPendingSectionData(cpos);
+
         this.level.getChunkSource().drop(cpos);
 
         this.level.queueLightUpdate(() -> {
@@ -174,5 +177,8 @@ public abstract class ClientPacketListenerMixin {
             // 不静默吞错（历史教训：catch ignored 掩盖 farlandsLightData 应用失败）
             InfFarlands.LOGGER.error("FLPKT apply EXCEPTION chunk={},{}", packet.getX(), packet.getZ(), e);
         }
+        // §5 补应用：chunk 加载完成（replaceWithPacketData 后）→ 应用此前因 chunk 未加载
+        // 而缓存的 §5 section 数据（防方块数据永久缺失——空缺/双端不同步）。
+        InfFarlands.applyPendingSectionData(packet.getX(), packet.getZ());
     }
 }

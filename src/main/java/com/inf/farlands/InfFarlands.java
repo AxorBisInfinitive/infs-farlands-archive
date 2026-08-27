@@ -105,6 +105,74 @@ public class InfFarlands {
     /** §4.2 队列：UUID → (chunkPos asLong → 新进入 sectionY 集合)。已发送即出队（队列语义，无历史状态机）。 */
     private static final Map<UUID, Map<Long, IntSet>> pendingQueues = new ConcurrentHashMap<>();
 
+    // ---- §5 包缓存（客户端）----
+    // §5 section 包到达时 chunk 未加载 → 缓存，chunk 加载后（handleLevelChunkWithLight
+    // RETURN）补应用——防丢弃后服务端已出队不重发 → 方块数据永久缺失（空缺/双端不同步：
+    // 客户端空预测下坠 vs 服务端实心判定不动）。
+
+    private static final class PendingSections {
+        final int minY;
+        final List<FarLandsChunkDataPacket.SectionEntry> entries = new ArrayList<>();
+
+        PendingSections(int minY) {
+            this.minY = minY;
+        }
+    }
+
+    private static final ConcurrentHashMap<Long, PendingSections> PENDING_SECTION_DATA = new ConcurrentHashMap<>();
+
+    /** §5 数据应用（handler + 补应用共用）。 */
+    @SuppressWarnings("null")
+    private static void applySectionData(ClientLevel level, LevelLightEngine le, LevelChunk lc,
+            FarLandsChunkDataPacket.SectionEntry e, int minY) {
+        ((WindowedChunk) lc).setLastPacketWindow(minY,
+                minY + ((WindowedChunk) lc).windowHalfBelow() + ((WindowedChunk) lc).windowHalfAbove());
+        // 不可变切换：新建 section 整体替换（PalettedContainer.read 的 createOrReuseData
+        // 会复用现有 Data 原地改 palette——与渲染编译线程并发读时读到 palette 中间状态
+        // → MissingPaletteEntryException CTD（重生窗口跳变场景）。新建对象无并发读者。
+        LevelChunkSection ns = new LevelChunkSection(
+                level.registryAccess().registryOrThrow(Registries.BIOME));
+        ns.read(new FriendlyByteBuf(Unpooled.wrappedBuffer(e.sectionData())));
+        ((WindowedChunk) lc).windowedAllSections().put(e.sectionY(), ns);
+        lc.getSection(lc.getSectionIndexFromSectionY(e.sectionY())); // 数组同步（get 内部 arr[idx]=s）
+        DataLayer bl = FarLandsChunkDataPacket.decodeLight(e.blockLight());
+        if (bl != null) {
+            le.queueSectionData(LightLayer.BLOCK, SectionPos.of(lc.getPos(), e.sectionY()), bl);
+        }
+        DataLayer sl = FarLandsChunkDataPacket.decodeLight(e.skyLight());
+        if (sl != null) {
+            le.queueSectionData(LightLayer.SKY, SectionPos.of(lc.getPos(), e.sectionY()), sl);
+        }
+        level.setSectionDirtyWithNeighbors(e.chunkX(), e.sectionY(), e.chunkZ());
+    }
+
+    /** chunk 加载完成后补应用缓存的 §5 数据（handleLevelChunkWithLight RETURN 调）。 */
+    @SuppressWarnings("null")
+    public static void applyPendingSectionData(int cx, int cz) {
+        Minecraft mc = Minecraft.getInstance();
+        ClientLevel level = mc.level;
+        if (level == null) {
+            return;
+        }
+        PendingSections pending = PENDING_SECTION_DATA.remove(ChunkPos.asLong(cx, cz));
+        if (pending == null) {
+            return;
+        }
+        ChunkAccess chunk = level.getChunkSource().getChunk(cx, cz, ChunkStatus.FULL, false);
+        if (!(chunk instanceof LevelChunk lc)) {
+            return; // 仍未加载（补应用在 handleLevelChunkWithLight 后——理论不触发）
+        }
+        LevelLightEngine le = level.getLightEngine();
+        for (FarLandsChunkDataPacket.SectionEntry e : pending.entries) {
+            applySectionData(level, le, lc, e, pending.minY);
+        }
+    }
+
+    /** chunk 卸载时丢弃缓存（handleForgetLevelChunk 调——防残留堆积）。 */
+    public static void discardPendingSectionData(ChunkPos pos) {
+        PENDING_SECTION_DATA.remove(pos.toLong());
+    }
+
     // --------------------------------
 
     public InfFarlands(IEventBus modBus, ModContainer container) {
@@ -532,27 +600,14 @@ int s = sy;
                         ChunkAccess chunk = level.getChunkSource()
                                 .getChunk(e.chunkX(), e.chunkZ(), ChunkStatus.FULL, false);
                         if (!(chunk instanceof LevelChunk lc)) {
-                            // §5 到达时 chunk 未加载 → 丢弃（服务端已出队不重发）
+                            // §5 到达时 chunk 未加载 → 缓存（chunk 加载后 handleLevelChunkWithLight
+                            // RETURN 补应用）——不再丢弃（服务端已出队不重发 → 方块数据永久缺失）。
+                            PENDING_SECTION_DATA.computeIfAbsent(
+                                    ChunkPos.asLong(e.chunkX(), e.chunkZ()),
+                                    k -> new PendingSections(minY)).entries.add(e);
                             continue;
                         }
-                        ((WindowedChunk) lc).setLastPacketWindow(minY, minY + ((WindowedChunk) lc).windowHalfBelow() + ((WindowedChunk) lc).windowHalfAbove());
-                        // 不可变切换：新建 section 整体替换（PalettedContainer.read 的 createOrReuseData
-                        // 会复用现有 Data 原地改 palette——与渲染编译线程并发读时读到 palette 中间状态
-                        // → MissingPaletteEntryException CTD（重生窗口跳变场景）。新建对象无并发读者。
-                        LevelChunkSection ns = new LevelChunkSection(
-                                level.registryAccess().registryOrThrow(Registries.BIOME));
-                        ns.read(new FriendlyByteBuf(Unpooled.wrappedBuffer(e.sectionData())));
-                        ((WindowedChunk) lc).windowedAllSections().put(e.sectionY(), ns);
-                        lc.getSection(lc.getSectionIndexFromSectionY(e.sectionY())); // 数组同步（get 内部 arr[idx]=s）
-                        DataLayer bl = FarLandsChunkDataPacket.decodeLight(e.blockLight());
-                        if (bl != null) {
-                            le.queueSectionData(LightLayer.BLOCK, SectionPos.of(lc.getPos(), e.sectionY()), bl);
-                        }
-                        DataLayer sl = FarLandsChunkDataPacket.decodeLight(e.skyLight());
-                        if (sl != null) {
-                            le.queueSectionData(LightLayer.SKY, SectionPos.of(lc.getPos(), e.sectionY()), sl);
-                        }
-                        level.setSectionDirtyWithNeighbors(e.chunkX(), e.sectionY(), e.chunkZ());
+                        applySectionData(level, le, lc, e, minY);
                     }
                 });
 
