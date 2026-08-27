@@ -36,6 +36,7 @@ import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ChunkHolder;
+import net.minecraft.server.level.ChunkTrackingView;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
@@ -369,7 +370,9 @@ int s = sy;
 
     /** §5 发送：fill 完成后主动入队该 section（复用窗口 difference 发送链，flush 限量）。
      * fill 直接写 section 不走 Level.setBlock → 无 vanilla 广播；此处对 tracking 玩家
-     * 补入发送队列，下 tick flushPendingSections 发 §5 section 包。线程安全（CHM）。 */
+     * 补入发送队列，下 tick flushPendingSections 发 §5 section 包。线程安全（CHM）。
+     * 距离判定（不依赖 tracking view——其每 tick 更新，fill 完成时新加载 chunk 可能
+     * 不在 tracking → §5 漏发 → 客户端空壳空缺/双端不同步；与 GenQueue.isNearPlayer 一致）。 */
     public static void enqueueSectionSend(LevelChunk chunk, int sectionY) {
         if (!(chunk.getLevel() instanceof ServerLevel level)) {
             return;
@@ -377,7 +380,10 @@ int s = sy;
         ChunkPos cp = chunk.getPos();
         long chunkKey = cp.toLong();
         for (ServerPlayer player : level.players()) {
-            if (player.getChunkTrackingView().contains(cp)) {
+            ChunkTrackingView view = player.getChunkTrackingView();
+            int viewDistance = view instanceof ChunkTrackingView.Positioned pos ? pos.viewDistance() : 8;
+            if (ChunkTrackingView.isWithinDistance(
+                    player.chunkPosition().x, player.chunkPosition().z, viewDistance, cp.x, cp.z, true)) {
                 pendingQueues.computeIfAbsent(player.getUUID(), k -> new ConcurrentHashMap<>())
                         .computeIfAbsent(chunkKey, k -> new IntArraySet())
                         .add(sectionY);
