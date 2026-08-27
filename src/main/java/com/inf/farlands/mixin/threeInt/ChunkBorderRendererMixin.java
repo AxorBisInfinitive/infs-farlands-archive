@@ -31,7 +31,12 @@ import org.spongepowered.asm.mixin.Unique;
  * 极端 Y 下 secY*16+32 会溢出 int，double 全程规避）；每条线 4 顶点
  * （首尾重合 = GL_LINE_STRIP 退化线段断线，必须）。
  */
-@Mixin(ChunkBorderRenderer.class)
+// priority = 100（后应用）：与 Iris 的 MixinChunkBorderRenderer（priority 1000）冲突——
+// Iris 想在 vanilla render 内 @Redirect isCameraChunk/isSubChunkBorder（丢弃特定线段），
+// 我们的 @Overwrite 整个 render（三层区块线 #29）若先应用，方法带 merged 标记 →
+// Iris 注入被拒 → MixinTransformerError CTD（2026-08-27 实测）。后应用：Iris 先注入
+// 原版成功 → 我们 @Overwrite 覆盖（Iris 的抑制丢失无感——其锚定 vanilla 结构，与我们无关）。
+@Mixin(value = ChunkBorderRenderer.class, priority = 100)
 public class ChunkBorderRendererMixin implements WorldBoxRenderer {
 
     @Shadow
