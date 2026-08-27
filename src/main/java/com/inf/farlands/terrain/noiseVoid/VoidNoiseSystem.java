@@ -15,6 +15,7 @@ import net.minecraft.world.level.levelgen.NoiseRouter;
 import net.minecraft.world.level.levelgen.PositionalRandomFactory;
 
 /** VOID 噪声系统：纯空气，什么都不生成。 */
+@SuppressWarnings("null")
 public final class VoidNoiseSystem implements NoiseSystem {
 
     @Override

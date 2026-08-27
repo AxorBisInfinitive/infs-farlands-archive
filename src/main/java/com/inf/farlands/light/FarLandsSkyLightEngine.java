@@ -6,7 +6,6 @@ import com.inf.farlands.IntSectionPos;
 import com.inf.farlands.WindowedChunk;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
-import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.Arrays;
 import java.util.Map;
@@ -764,13 +763,13 @@ clearSectionCache(); // M3 任务入口
         }
     }
 
-    private boolean isSkyReady(int cx, int cz) {
-        LightChunk lc = getChunk(cx, cz);
-        if (lc == null) return false; // 未加载 = 未就绪 → 登记 waiter，加载后 fillFrom 触发重播做边界修正
-        ChunkSkyLightSources src = lc.getSkyLightSources();
-        if (src == null) return false; // 已加载未 initialize = fill 中
-        return src instanceof ISkyLightSourcesAccessor acc && acc.farlands$isFillFromDone();
-    }
+    // private boolean isSkyReady(int cx, int cz) {
+    //     LightChunk lc = getChunk(cx, cz);
+    //     if (lc == null) return false; // 未加载 = 未就绪 → 登记 waiter，加载后 fillFrom 触发重播做边界修正
+    //     ChunkSkyLightSources src = lc.getSkyLightSources();
+    //     if (src == null) return false; // 已加载未 initialize = fill 中
+    //     return src instanceof ISkyLightSourcesAccessor acc && acc.farlands$isFillFromDone();
+    // }
 
     /**
      * 邻居边界列光源高度分三态：未加载/空气即 fillFrom 完成无源 → MAX_VALUE，穿透，

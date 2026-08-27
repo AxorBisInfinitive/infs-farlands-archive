@@ -221,6 +221,7 @@ public final class SectionStorage implements AutoCloseable {
      *  条目对齐：每条目 pad 到自身扇区组起始，sectorCount*4096 边界——读端 readData
      *  按 sectorOffset*4096 随机读、decode 从头解析长度头，紧凑拼接会让后续条目错位
      * 否则 offset 指向的扇区无数据 → 重进 decode 失败 → section 丢失，93% 条目损坏。 */
+    @SuppressWarnings("null")
     public void doWrite(List<PendingWrite> batch) throws IOException {
         List<PendingWrite> sorted = new ArrayList<>(batch);
         sorted.sort(Comparator.comparingInt(PendingWrite::sectorOffset));

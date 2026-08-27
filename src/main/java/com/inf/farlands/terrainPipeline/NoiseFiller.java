@@ -1,6 +1,5 @@
 package com.inf.farlands.terrainPipeline;
 
-import com.inf.farlands.InfFarlands;
 import com.inf.farlands.mixin.noise.NoiseChunkInvoker;
 import com.inf.farlands.terrain.NoiseSystemRegistry;
 
@@ -38,6 +37,7 @@ import net.minecraft.world.level.levelgen.blending.Blender;
  * 并发约束：fillCellColumn 更新 chunk 共享 heightmap，BitStorage 非线程安全，
  * 同 chunk 的 fill 必须串行，由调用方 synchronized(chunk) 保证；不同 chunk 并行。
  */
+@SuppressWarnings("null")
 public final class NoiseFiller {
 
     private final NoiseGeneratorSettings settings;
@@ -148,7 +148,6 @@ public final class NoiseFiller {
         }
     }
 
-    @SuppressWarnings("null")
     private void fillCellColumn(
             NoiseChunkInvoker inv,
             ChunkAccess chunk,

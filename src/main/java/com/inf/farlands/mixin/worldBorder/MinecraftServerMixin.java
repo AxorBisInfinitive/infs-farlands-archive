@@ -35,6 +35,7 @@ import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 
+@SuppressWarnings("null")
 @Mixin(MinecraftServer.class)
 public class MinecraftServerMixin {
 
@@ -151,7 +152,6 @@ public class MinecraftServerMixin {
         LOGGER.info("Preparing start region for dimension {}", serverlevel.dimension().location());
         BlockPos blockpos = serverlevel.getSharedSpawnPos();
         listener.updateSpawnPos(new ChunkPos(blockpos));
-        ServerChunkCache serverchunkcache = serverlevel.getChunkSource();
         this.nextTickTimeNanos = Util.getNanos();
         serverlevel.setDefaultSpawnPos(blockpos, serverlevel.getSharedSpawnAngle());
         for (ServerLevel serverlevel1 : this.levels.values()) {

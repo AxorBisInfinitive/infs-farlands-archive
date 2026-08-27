@@ -14,12 +14,10 @@ import net.jpountz.lz4.LZ4BlockOutputStream;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.chunk.LevelChunkSection;
@@ -41,6 +39,7 @@ import net.minecraft.world.level.chunk.storage.ChunkSerializer;
  *
  * 不接 vanilla datafix，mod 锁定 1.21.1，不跨版本；DataVersion 仅诊断/未来迁移。
  */
+@SuppressWarnings("null")
 public final class SectionSerializer {
 
     private static final Codec<PalettedContainer<BlockState>> BLOCK_EC;

@@ -74,6 +74,7 @@ import net.minecraft.server.level.FullChunkStatus;
 import net.minecraft.server.level.ChunkMap;
 
 @Mod("inf_farlands")
+@SuppressWarnings({"null"})
 public class InfFarlands {
     public static final String MODID = "inf_farlands";
 
@@ -123,7 +124,6 @@ public class InfFarlands {
     private static final ConcurrentHashMap<Long, PendingSections> PENDING_SECTION_DATA = new ConcurrentHashMap<>();
 
     /** §5 数据应用，handler 与补应用共用。 */
-    @SuppressWarnings("null")
     private static void applySectionData(ClientLevel level, LevelLightEngine le, LevelChunk lc,
             FarLandsChunkDataPacket.SectionEntry e, int minY) {
         ((WindowedChunk) lc).setLastPacketWindow(minY,
@@ -148,7 +148,6 @@ public class InfFarlands {
     }
 
     /** chunk 加载完成后补应用缓存的 §5 数据，由 handleLevelChunkWithLight RETURN 调用。 */
-    @SuppressWarnings("null")
     public static void applyPendingSectionData(int cx, int cz) {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
@@ -480,7 +479,6 @@ int s = sy;
     }
 
     /** 限量发送：按距离排序出队，累计 ≤ Config.sectionSendBytesPerTick，打包为一个 §5 section 包。 */
-    @SuppressWarnings("null")
     private static void flushPendingSections(ServerPlayer player) {
         Map<Long, IntSet> queue = pendingQueues.get(player.getUUID());
         if (queue == null || queue.isEmpty()) {
@@ -558,7 +556,6 @@ int s = sy;
         }
     }
 
-    @SuppressWarnings("null")
     private void registerPayloads(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar registrar = event.registrar("1");
         // 钳制模式 toggle：客户端按 F3+K → 服务端校验 OP → toggle per-player 状态
@@ -649,7 +646,6 @@ int s = sy;
     }
 
     /** 光照增量应用：data=null → 清空该 section 层，getLightValue 恢复搜索；非 null → 覆盖。 */
-    @SuppressWarnings("null")
     private static void applyLight(LevelLightEngine le, LightLayer layer, int cx, int cz,
             FarLandsLightUpdatePacket.SectionLight e) {
         le.queueSectionData(layer, SectionPos.of(cx, e.sectionY(), cz), FarLandsLightUpdatePacket.decodeSectionLight(e.data()));

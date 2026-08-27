@@ -96,7 +96,6 @@ public abstract class GenerationChunkHolderMixin {
     @Unique
     private final AtomicBoolean farlandsExistenceStarted = new AtomicBoolean();
 
-    @SuppressWarnings("unchecked")
     @Overwrite
     public CompletableFuture<ChunkResult<ChunkAccess>> scheduleChunkGenerationTask(ChunkStatus targetStatus, ChunkMap chunkMap) {
         if (farlandsIsStatusDisallowed(targetStatus)) {
@@ -120,6 +119,7 @@ public abstract class GenerationChunkHolderMixin {
 
     /** 主线程：ProtoChunk → LevelChunk 容器构造 + 生命周期 + 逐状态 completeFuture。 */
     @Unique
+    @SuppressWarnings("null")
     private void farlandsCompleteEmpty(ChunkMap chunkMap, ChunkAccess proto) {
         try {
             ServerLevel level = (ServerLevel) F_LEVEL.get(chunkMap);

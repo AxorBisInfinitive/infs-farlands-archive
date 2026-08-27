@@ -4,8 +4,6 @@ public final class BetaTerrainFormula {
 
     private static final double CELL_H = 4.0;
     private static final double CELL_V = 8.0;
-    private static final double MID_Y = 68.0;
-    private static final double MID_Y_CELL = MID_Y / CELL_V;
     /** beta func_4061_a 的 Y cell 网格数，var6 = 17，覆盖 128 格世界。 */
     private static final double Y_CELLS = 17.0;
 

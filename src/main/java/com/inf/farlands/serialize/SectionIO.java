@@ -42,6 +42,8 @@ import net.minecraft.world.level.storage.LevelStorageSource;
  *
  * 读回判定：主线程 getSlot，offsets 即时——不依赖 IO 队列。
  */
+
+@SuppressWarnings({ "resource", "null" })
 public final class SectionIO {
 
     private static final ExecutorService IO = Executors.newSingleThreadExecutor(r -> {

@@ -32,6 +32,7 @@ import net.neoforged.neoforge.registries.NeoForgeRegistries;
  * getData 首次调用会 put 默认值进该容器——因此【首次初始化只允许在主线程】：
  * 短路完成在主线程调 initialize()；genPool 线程此后 getData 只读容器 + 操作 CHM 值。
  */
+@SuppressWarnings("null")
 public final class FarLandsGenState {
 
     // ---- per-section 状态：顺序单值 ----

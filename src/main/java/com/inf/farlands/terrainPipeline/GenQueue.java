@@ -41,6 +41,7 @@ import net.minecraft.world.level.chunk.status.ChunkStatus;
  * 重复播种。光照完成回调：promoteAllGenToLighted 全 GEN→LIGHTED，播种覆盖
  * 全 chunk，然后释放在途，hasAnyGen 再检查驱动下一批。
  */
+@SuppressWarnings("null")
 public final class GenQueue {
 
     /** 生成任务队列：按距最近玩家距离优先级，近先生成；synchronized 保护，PriorityQueue 非线程安全。 */

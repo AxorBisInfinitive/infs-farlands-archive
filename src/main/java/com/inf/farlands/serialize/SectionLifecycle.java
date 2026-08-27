@@ -53,6 +53,7 @@ import net.minecraft.world.level.lighting.LevelLightEngine;
  * 触发：cleanup 窗口变化时边界外脏入队 CLEANUP / flushChunk 卸载时脏入队 PERSIST /
  *   flushAllDirty 每 6000 tick 全部脏入队 PERSIST / shutdownSyncFlush 关服同步兜底。
  */
+@SuppressWarnings("null")
 public final class SectionLifecycle {
 
     /** 每 tick 清理入队上限。 */
@@ -300,7 +301,6 @@ public final class SectionLifecycle {
     }
 
     /** 诊断：encodeNow 失败计数，写盘静默失败盲区，重进消失 H1a 证据。 */
-    private static final AtomicInteger ENCODE_FAIL_COUNT = new AtomicInteger();
     private static final AtomicInteger ENCODE_FAIL_LOGGED = new AtomicInteger();
 
     /** 主线程现取并编码，等待期间的变化被捕捉；编码时刻与主线程写串行 → 无竞态。 */
@@ -321,7 +321,6 @@ public final class SectionLifecycle {
             return SectionSerializer.encode(section, bl, sl, stage, biomes, sy);
         } catch (Exception e) {
             // encode 失败静默 → 数据不写盘 → 丢，dirty 保留重试
-            int n = ENCODE_FAIL_COUNT.incrementAndGet();
             if (ENCODE_FAIL_LOGGED.getAndIncrement() < 20) {
                 InfFarlands.LOGGER.info("ENCODE-FAIL chunk={},{} sy={} err={}",
                         u.chunk().getPos().x, u.chunk().getPos().z, u.sectionY(), e.toString());

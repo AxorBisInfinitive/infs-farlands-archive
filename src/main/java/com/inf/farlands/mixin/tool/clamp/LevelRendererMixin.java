@@ -29,6 +29,7 @@ public class LevelRendererMixin {
         return state.isAir();
     }
 
+    @SuppressWarnings("null")
     @Redirect(method = "renderHitOutline", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/state/BlockState;getShape(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/phys/shapes/CollisionContext;)Lnet/minecraft/world/phys/shapes/VoxelShape;"))
     private VoxelShape virtualHitShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext ctx) {
         if (FarLandsVirtualHit.isPos(pos)) {

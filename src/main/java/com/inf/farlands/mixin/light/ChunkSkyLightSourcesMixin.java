@@ -9,7 +9,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.util.BitStorage;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.LevelHeightAccessor;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunkSection;
@@ -168,7 +167,6 @@ public class ChunkSkyLightSourcesMixin implements ISkyLightSourcesAccessor {
 
     /** 复刻 vanilla findLowestSourceY，但用 allSections 的绝对 section Y 找遮挡；非空 section 倒序 + 掩码位跳。 */
     @Unique
-    @SuppressWarnings("null")
     private int findLowestSourceYAll(ChunkAccess chunk,
             Map<Integer, LevelChunkSection> all, int[] nonEmpty, int x, int z) {
         this.mutablePos1.set(x, nonEmpty[nonEmpty.length - 1] * 16 + 16, z);
