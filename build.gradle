@@ -71,6 +71,12 @@ dependencies {
     implementation 'org.ow2.asm:asm:9.5'
     // NeoForge 已内置 MixinExtras 0.5.3（jarjar）——compileOnly 仅编译期可见，运行期用 neoforge 自带
     compileOnly 'io.github.llamalad7:mixinextras-neoforge:0.5.3'
+    // Create 6.0.10 兼容适配（mixin compat/create/*）——compileOnly 仅编译期可见，
+    // 不打包；运行期 Create 装着才有注入目标（@Pseudo 缺失时跳过）。版本绑定，升级即碎。
+    compileOnly files('libs/create-1.21.1-6.0.10.jar')
+    // Create 类签名的传递依赖（javac 解析 DisplayLinkContext/AllBlocks 需要）
+    compileOnly files('libs/ponder-neoforge-1.0.82-mc1.21.1.jar')
+    compileOnly files('libs/Registrate-MC1.21-1.3.0-67.jar')
 
 }
 
