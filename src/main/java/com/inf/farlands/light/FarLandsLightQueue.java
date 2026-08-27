@@ -177,6 +177,11 @@ public final class FarLandsLightQueue {
                     existing.isQueued = true;
                     pendingWork.enqueue(existing.chunkKey);
                 }
+                // 修复 requeue 合并丢 onComplete：tasks（本任务）被合并进 existing 后丢弃——
+                // 但等 tasks.onComplete 的 lightChunk future（fillFrom→lightChunk→whenComplete→
+                // LIGHTDONE→inFlight 释放→§5 放行）没人 complete → 永久卡 → §5 滞留 → 空缺
+                // "最后只剩几个"。existing 执行完成时链式 complete tasks.onComplete。
+                existing.onComplete.whenComplete((v, t) -> tasks.onComplete.complete(null));
             }
         } else {
             pendingWork.enqueue(tasks.chunkKey);
