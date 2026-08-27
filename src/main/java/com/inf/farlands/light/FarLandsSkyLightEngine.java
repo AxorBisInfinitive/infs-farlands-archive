@@ -742,17 +742,11 @@ clearSectionCache(); // M3 任务入口
 
     /** 该 chunk 所有已建 section 是否全空（纯空气 = 全露天）。 */
     private static boolean isAllAir(WindowedChunk wc) {
-        // 诊断：isAllAir 扫描计数（含 section 数）
-        com.inf.farlands.diag.SeedDiag.isAllAirScans.increment();
-        int scanned = 0;
         for (LevelChunkSection s : wc.windowedAllSections().values()) {
-            scanned++;
             if (s != null && !s.hasOnlyAir()) {
-                com.inf.farlands.diag.SeedDiag.isAllAirSections.add(scanned);
                 return false;
             }
         }
-        com.inf.farlands.diag.SeedDiag.isAllAirSections.add(scanned);
         return true;
     }
 
@@ -810,8 +804,6 @@ clearSectionCache(); // M3 任务入口
 
     private void propagateLightSourcesLocked(ChunkPos pos, boolean boundaryOnly) {
         int cx = pos.x, cz = pos.z;
-        // 诊断：本批播种 putBlock 格数（局部累加，方法末尾一次性 add）
-        long cellsLocal = 0;
 
         var lc = getChunk(cx, cz);
         if (lc instanceof WindowedChunk wc) {
@@ -906,7 +898,6 @@ clearSectionCache(); // M3 任务入口
                                     // P1：不 putBlock——enqueue 直接带坐标（播种格不入 blockLookup）
                                     enqueueIncrease(bx + rx, by, bz + rz, LightEngine.QueueEntry.increaseSkySourceInDirections(
                                             down, north, south, west, east));
-                                    cellsLocal++;
                                 }
                             }
                             continue;
@@ -936,14 +927,12 @@ clearSectionCache(); // M3 任务入口
                                 // P1：不 putBlock——enqueue 直接带坐标
                                 enqueueIncrease(bx + rx, by, bz + rz, LightEngine.QueueEntry.increaseSkySourceInDirections(
                                         atLowest, north, south, west, east));
-                                cellsLocal++;
                             }
                         }
                     }
                 }
             }
         }
-        com.inf.farlands.diag.SeedDiag.seedCells.add(cellsLocal);
     }
 
     // ==================== chunk 缓存 ====================

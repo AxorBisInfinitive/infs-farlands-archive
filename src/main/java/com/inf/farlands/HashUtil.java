@@ -49,8 +49,6 @@ public class HashUtil {
     public static void putBlock(long key, int x, int y, int z) {
         IntBlockPos prev = blockLookup.get(key);
         if (prev != null) {
-            // 诊断：已存在（调用点 new 的对象成垃圾，分配浪费量）
-            com.inf.farlands.diag.SeedDiag.blockHit.increment();
             if (prev.x != x || prev.y != y || prev.z != z) {
                 logConflict("block", key, prev.x, prev.y, prev.z, x, y, z);
             }
@@ -60,12 +58,9 @@ public class HashUtil {
         prev = blockLookup.putIfAbsent(key, np);
         if (prev != null) {
             // 竞态：并发注册，np 成垃圾（量小）
-            com.inf.farlands.diag.SeedDiag.blockHit.increment();
             if (prev.x != x || prev.y != y || prev.z != z) {
                 logConflict("block", key, prev.x, prev.y, prev.z, x, y, z);
             }
-        } else {
-            com.inf.farlands.diag.SeedDiag.blockNew.increment();
         }
     }
 
@@ -103,7 +98,6 @@ public class HashUtil {
         if (prev != null) {
             // 保活（TTL 600 trim）：与现状每次 put 更新 lastAccess 语义一致
             prev.lastAccess = InfFarlands.getServerTickCount();
-            com.inf.farlands.diag.SeedDiag.aquiferHit.increment();
             return;
         }
         AquiferPos np = new AquiferPos(x, y, z);
@@ -112,9 +106,6 @@ public class HashUtil {
         if (race != null) {
             // 竞态：并发注册，np 成垃圾；现有条目保活
             race.lastAccess = InfFarlands.getServerTickCount();
-            com.inf.farlands.diag.SeedDiag.aquiferHit.increment();
-        } else {
-            com.inf.farlands.diag.SeedDiag.aquiferNew.increment();
         }
     }
 
@@ -135,7 +126,6 @@ public class HashUtil {
     public static void putSection(long key, int x, int y, int z) {
         IntSectionPos prev = sectionLookup.get(key);
         if (prev != null) {
-            com.inf.farlands.diag.SeedDiag.sectionHit.increment();
             if (prev.x != x || prev.y != y || prev.z != z) {
                 logConflict("section", key, prev.x, prev.y, prev.z, x, y, z);
             }
@@ -144,12 +134,9 @@ public class HashUtil {
         IntSectionPos np = new IntSectionPos(x, y, z);
         prev = sectionLookup.putIfAbsent(key, np);
         if (prev != null) {
-            com.inf.farlands.diag.SeedDiag.sectionHit.increment();
             if (prev.x != x || prev.y != y || prev.z != z) {
                 logConflict("section", key, prev.x, prev.y, prev.z, x, y, z);
             }
-        } else {
-            com.inf.farlands.diag.SeedDiag.sectionNew.increment();
         }
     }
 

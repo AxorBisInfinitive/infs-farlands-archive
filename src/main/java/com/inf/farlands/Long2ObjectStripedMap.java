@@ -87,7 +87,7 @@ public final class Long2ObjectStripedMap<V> {
         }
     }
 
-    /** 返回旧值（null = 首次）——语义与 CHM.putIfAbsent 一致（SeedDiag/logConflict 依赖）。 */
+    /** 返回旧值（null = 首次）——语义与 CHM.putIfAbsent 一致（logConflict 依赖）。 */
     public V putIfAbsent(long key, V val) {
         StampedLock l = locks[seg(key)];
         long stamp = l.writeLock();

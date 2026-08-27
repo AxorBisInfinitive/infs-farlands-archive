@@ -67,8 +67,6 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
     public void onChunkSkySourcesReady(ChunkPos pos) {
         java.util.Set<Long> waiters = SKY_WAITERS.remove(pos.toLong());
         if (waiters == null) return;
-        // 诊断：重播触发数（= 本次 fillFrom 后需重播的 waiter 总数）
-        com.inf.farlands.diag.SeedDiag.replayTriggers.add(waiters.size());
         for (long wk : waiters) {
             // R1-B：pos 面向 waiter 的 16 边界列全露天（getLowestSourceY 全 MIN_VALUE）→
             // waiter 往 pos 的方向位与 fill 中（MIN）相同（L2 剪枝）→ 重播无效果，跳过。
@@ -122,8 +120,6 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
     /** 播种任务（lightChunk + 邻居 fillFrom 触发的边界修正重播共用）。 */
     private void enqueueLightSeeding(ChunkPos pos) {
         FarLandsLightQueue.ChunkWork tasks = queue.queueChunkLighting(pos, () -> {
-            // 诊断：重播播种执行次数
-            com.inf.farlands.diag.SeedDiag.replayRuns.increment();
             // R1-A：重播只播 sky 边界列增量（邻居 fillFrom 后方向位修正）——block 光来自
             // 方块发光、不受邻居 fillFrom 影响，跳过 block 播种/传播；边界列传播自然扩散内部。
             FarLandsSkyLightEngine sky = getSkyForTask();
@@ -227,8 +223,6 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
             }
             CompletableFuture<ChunkAccess> result = new CompletableFuture<>();
             FarLandsLightQueue.ChunkWork tasks = queue.queueChunkLighting(pos, () -> {
-                // 诊断：首次播种执行次数
-                com.inf.farlands.diag.SeedDiag.firstSeedRuns.increment();
                 // 播种（后台传播线程）
                 FarLandsSkyLightEngine sky = getSkyForTask();
                 FarLandsBlockLightEngine blk = getBlockForTask();
