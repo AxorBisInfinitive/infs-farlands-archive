@@ -354,15 +354,45 @@ public final class MazeNoiseSystem implements NoiseSystem {
         if (code == 2 && ((fx & 1) != 0 || (fy & 1) != 0)) {
             return false; // Z 门：ux 或 uy 奇 → 不开（死路）
         }
-        // 门位置：faceSeed hash 选中面内格对（同 C1 规则内每个开门面的门位）
+        // 门位置：faceSeed hash 选起点，行优先探测面内第一个"门格对两格都完全在界"的格对。
+        // 角落单元（XZ/Y 上界 + Y 边界组合）部分格超界，hash 可能选中无效格对 → 门名义开、
+        // 实际格不生成 → 出口/入口区域孤岛（几十格死路）。探测保证每个有效单元对面
+        // 必有 1 个有效门 → C1 连通性在角落成立。探测 ≤64 次纯算术，低频路径。
         long faceSeed = HashUtil.hashPos(fx, fy, fz) ^ worldSeed ^ DIR_SALT[code];
         int s1 = (int) (faceSeed >>> 32) & UNIT_MASK;
         int s2 = (int) faceSeed & UNIT_MASK;
-        // 面内坐标按方向：X 面（code 0）= (ly,lz)；Y 面（code 1）= (lx,lz)；Z 面（code 2）= (lx,ly)。
-        // 隔断两格的公共坐标即面内坐标，用 gA 的坐标即可（与 gB 相同）。
-        if (code == 0) return (gy & UNIT_MASK) == s1 && (gz & UNIT_MASK) == s2;
-        if (code == 1) return (gx & UNIT_MASK) == s1 && (gz & UNIT_MASK) == s2;
-        return (gx & UNIT_MASK) == s1 && (gy & UNIT_MASK) == s2;
+        int sel1 = -1, sel2 = -1;
+        for (int i = 0; i < 64; i++) {
+            int c1 = (s1 + (i >> 3)) & UNIT_MASK; // 行优先：c1 慢变（行），c2 快变（列）
+            int c2 = (s2 + (i & 7)) & UNIT_MASK;
+            if (doorPairValid(fx, fy, fz, code, c1, c2)) {
+                sel1 = c1;
+                sel2 = c2;
+                break;
+            }
+        }
+        if (sel1 < 0) {
+            return false; // 理论不发生：有效单元对的接触面必有公共有效格对
+        }
+        // 当前隔断是否门：面内坐标按方向（X 面 = (ly,lz)、Y 面 = (lx,lz)、Z 面 = (lx,ly)）。
+        if (code == 0) return (gy & UNIT_MASK) == sel1 && (gz & UNIT_MASK) == sel2;
+        if (code == 1) return (gx & UNIT_MASK) == sel1 && (gz & UNIT_MASK) == sel2;
+        return (gx & UNIT_MASK) == sel1 && (gy & UNIT_MASK) == sel2;
+    }
+
+    /** 门格对（较小单元侧边界层格 + 邻居侧对应格）两格都完全在界才可作为门。 */
+    private static boolean doorPairValid(int fx, int fy, int fz, int code, int c1, int c2) {
+        if (code == 0) { // X 面：门格 = (fx*8+7, fy*8+c1, fz*8+c2) 与 (fx*8+8, 同)
+            return fullyInWorld(fx * UNIT + UNIT - 1, fy * UNIT + c1, fz * UNIT + c2)
+                    && fullyInWorld(fx * UNIT + UNIT, fy * UNIT + c1, fz * UNIT + c2);
+        }
+        if (code == 1) { // Y 面：门格 = (fx*8+c1, fy*8+7, fz*8+c2) 与 (fx*8+c1, fy*8+8, 同)
+            return fullyInWorld(fx * UNIT + c1, fy * UNIT + UNIT - 1, fz * UNIT + c2)
+                    && fullyInWorld(fx * UNIT + c1, fy * UNIT + UNIT, fz * UNIT + c2);
+        }
+        // Z 面：门格 = (fx*8+c1, fy*8+c2, fz*8+7) 与 (fx*8+c1, fy*8+c2, fz*8+8)
+        return fullyInWorld(fx * UNIT + c1, fy * UNIT + c2, fz * UNIT + UNIT - 1)
+                && fullyInWorld(fx * UNIT + c1, fy * UNIT + c2, fz * UNIT + UNIT);
     }
 
     // ---- 单元生成 ----
