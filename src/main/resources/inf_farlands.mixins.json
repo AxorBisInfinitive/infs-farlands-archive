@@ -49,6 +49,7 @@
     "axisYOverflowFix.ServerGamePacketListenerImplMixin",
     "axisYOverflowFix.TheEndGatewayBlockEntityMixin",
 
+    "compat.create.ContraptionMixin",
     "compat.sodium.ClonedChunkSectionCacheMixin",
     "compat.sodium.LevelSliceMixin",
     "compat.sodium.OcclusionCullerMixin",
