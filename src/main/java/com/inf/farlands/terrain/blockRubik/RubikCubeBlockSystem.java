@@ -226,21 +226,52 @@ public final class RubikCubeBlockSystem implements BlockSystem {
         if (depth > 1) {
             return AIR; // 内部空心
         }
+
+        // 每轴到 ± 表面的深度：0 = 最外层（段0/6），1 = 色板层/黑线框层（段1/5 表面）
+        // 色板在最外层（depth 0，段0/6 的色段位置）；黑线框收 1 格（depth 1，段1/5 的黑段位置）——
+        // 用户规格："黑色线框往里面收一格"。
         if (depth == 0) {
-            // 黑线框最外层（段0/6）：只在黑段位置（网格线）有黑色块；
-            // 其他两轴都在色段 → 空气凹坑（露出凹 1 格的色板）——不能整层黑壳包住魔方
-            boolean frame;
-            if (lx == MAX_LOCAL || lx == 0) {
-                frame = !isColorSeg(ly) || !isColorSeg(lz);
-            } else if (ly == MAX_LOCAL || ly == 0) {
-                frame = !isColorSeg(lx) || !isColorSeg(lz);
-            } else {
-                frame = !isColorSeg(lx) || !isColorSeg(ly);
+            // 最外层：色板（其他两轴都色段）→ 贴纸色；黑段位置 → 空气凹坑（露出收 1 格的黑线框）；多面（棱/角）→ 空气
+            int faces = 0;
+            int face = -1;
+            if (dXp == 0) { faces++; face = 0; }
+            if (dXn == 0) { faces++; face = 1; }
+            if (dYp == 0) { faces++; face = 2; }
+            if (dYn == 0) { faces++; face = 3; }
+            if (dZp == 0) { faces++; face = 4; }
+            if (dZn == 0) { faces++; face = 5; }
+            if (faces != 1) {
+                return AIR; // 棱/角
             }
-            return frame ? BLACK : AIR;
+            switch (face) {
+                case 0:
+                    return isColorSeg(ly) && isColorSeg(lz)
+                            ? FACE_COLORS[STICKERS[0][segIndex(ly) * 3 + segIndex(lz)]]
+                            : AIR;
+                case 1:
+                    return isColorSeg(ly) && isColorSeg(lz)
+                            ? FACE_COLORS[STICKERS[1][segIndex(ly) * 3 + segIndex(lz)]]
+                            : AIR;
+                case 2:
+                    return isColorSeg(lx) && isColorSeg(lz)
+                            ? FACE_COLORS[STICKERS[2][segIndex(lx) * 3 + segIndex(lz)]]
+                            : AIR;
+                case 3:
+                    return isColorSeg(lx) && isColorSeg(lz)
+                            ? FACE_COLORS[STICKERS[3][segIndex(lx) * 3 + segIndex(lz)]]
+                            : AIR;
+                case 4:
+                    return isColorSeg(lx) && isColorSeg(ly)
+                            ? FACE_COLORS[STICKERS[4][segIndex(lx) * 3 + segIndex(ly)]]
+                            : AIR;
+                default:
+                    return isColorSeg(lx) && isColorSeg(ly)
+                            ? FACE_COLORS[STICKERS[5][segIndex(lx) * 3 + segIndex(ly)]]
+                            : AIR;
+            }
         }
 
-        // depth == 1：色板层或沟槽底
+        // depth == 1：黑线框层（收 1 格）——黑段位置黑色；色段位置空气（色板 1 块厚下面是空心）；多面 → 空气
         int faces = 0;
         int face = -1;
         if (dXp == 1) { faces++; face = 0; }
@@ -250,35 +281,21 @@ public final class RubikCubeBlockSystem implements BlockSystem {
         if (dZp == 1) { faces++; face = 4; }
         if (dZn == 1) { faces++; face = 5; }
         if (faces != 1) {
-            return AIR; // 棱/角（色板交叠）或纯沟槽内部 → 空气（用户规格）
+            return AIR; // 棱/角
         }
-
-        // 唯一面：其他两轴色段 → 贴纸色；否则黑段（沟槽底）→ 黑色
         switch (face) {
             case 0: // +X
-                return isColorSeg(ly) && isColorSeg(lz)
-                        ? FACE_COLORS[STICKERS[0][segIndex(ly) * 3 + segIndex(lz)]]
-                        : BLACK;
+                return isColorSeg(ly) && isColorSeg(lz) ? AIR : BLACK;
             case 1: // -X
-                return isColorSeg(ly) && isColorSeg(lz)
-                        ? FACE_COLORS[STICKERS[1][segIndex(ly) * 3 + segIndex(lz)]]
-                        : BLACK;
+                return isColorSeg(ly) && isColorSeg(lz) ? AIR : BLACK;
             case 2: // +Y
-                return isColorSeg(lx) && isColorSeg(lz)
-                        ? FACE_COLORS[STICKERS[2][segIndex(lx) * 3 + segIndex(lz)]]
-                        : BLACK;
+                return isColorSeg(lx) && isColorSeg(lz) ? AIR : BLACK;
             case 3: // -Y
-                return isColorSeg(lx) && isColorSeg(lz)
-                        ? FACE_COLORS[STICKERS[3][segIndex(lx) * 3 + segIndex(lz)]]
-                        : BLACK;
+                return isColorSeg(lx) && isColorSeg(lz) ? AIR : BLACK;
             case 4: // +Z
-                return isColorSeg(lx) && isColorSeg(ly)
-                        ? FACE_COLORS[STICKERS[4][segIndex(lx) * 3 + segIndex(ly)]]
-                        : BLACK;
+                return isColorSeg(lx) && isColorSeg(ly) ? AIR : BLACK;
             default: // -Z
-                return isColorSeg(lx) && isColorSeg(ly)
-                        ? FACE_COLORS[STICKERS[5][segIndex(lx) * 3 + segIndex(ly)]]
-                        : BLACK;
+                return isColorSeg(lx) && isColorSeg(ly) ? AIR : BLACK;
         }
     }
 
