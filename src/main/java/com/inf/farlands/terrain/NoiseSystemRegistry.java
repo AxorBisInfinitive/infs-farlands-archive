@@ -1,6 +1,7 @@
 package com.inf.farlands.terrain;
 
 import com.inf.farlands.Config;
+import com.inf.farlands.terrain.blockInfdev_20100226.Infdev20100226BlockSystem;
 import com.inf.farlands.terrain.blockMandelbulb.MandelbulbBlockSystem;
 import com.inf.farlands.terrain.blockMaze.MazeBlockSystem;
 import com.inf.farlands.terrain.blockMenger.MengerSpongeBlockSystem;
@@ -41,6 +42,7 @@ public final class NoiseSystemRegistry {
                         case SIERPINSKI_PYRAMID -> new SierpinskiPyramidBlockSystem();
                         case MAZE_3D -> new MazeBlockSystem();
                         case MANDELBULB -> new MandelbulbBlockSystem();
+                        case INFDEV_20100226 -> new Infdev20100226BlockSystem();
                     };
                     current = s;
                 }

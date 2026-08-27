@@ -16,5 +16,7 @@ public enum TerrainSystemType {
     /** 3D 确定性单元迷宫：单一连通、壳上仅两口（入口 x=y=z=-2.14B / 出口 x=y=z=2.14B）。 */
     MAZE_3D,
     /** Mandelbulb（n=8）：整个 ±2.14B 世界 = 一个巨型分形花朵，纯多项式判定、与种子无关。 */
-    MANDELBULB
+    MANDELBULB,
+    /** Infdev 20100226：第一个无限世界版本（2010-02-26）的原样地形——4×4 周期微丘草面（64±4）+ y<0 基岩，无洞穴/水/树。 */
+    INFDEV_20100226
 }
