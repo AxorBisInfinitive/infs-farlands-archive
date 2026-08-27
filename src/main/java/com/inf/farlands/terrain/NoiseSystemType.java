@@ -13,5 +13,7 @@ public enum NoiseSystemType {
     /** 谢尔宾斯基棱锥：巨型黑曜石镂空棱锥分形，底 y=-2^30 → 顶 y=2^30-1，居中。 */
     SIERPINSKI_PYRAMID,
     /** 3D 确定性单元迷宫：单一连通、壳上仅两口（入口 x=y=z=-2.14B / 出口 x=y=z=2.14B）。 */
-    MAZE_3D
+    MAZE_3D,
+    /** Mandelbulb（n=8）：整个 ±2.14B 世界 = 一个巨型分形花朵，纯多项式判定、与种子无关。 */
+    MANDELBULB
 }

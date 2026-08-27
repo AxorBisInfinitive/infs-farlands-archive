@@ -2,6 +2,7 @@ package com.inf.farlands.terrain;
 
 import com.inf.farlands.Config;
 import com.inf.farlands.terrain.noiseBeta1_7_3.Beta173NoiseSystem;
+import com.inf.farlands.terrain.noiseMandelbulb.MandelbulbNoiseSystem;
 import com.inf.farlands.terrain.noiseMaze.MazeNoiseSystem;
 import com.inf.farlands.terrain.noiseMenger.MengerSpongeNoiseSystem;
 import com.inf.farlands.terrain.noiseSierpinski.SierpinskiPyramidNoiseSystem;
@@ -37,6 +38,7 @@ public final class NoiseSystemRegistry {
                         case MENGER_SPONGE -> new MengerSpongeNoiseSystem();
                         case SIERPINSKI_PYRAMID -> new SierpinskiPyramidNoiseSystem();
                         case MAZE_3D -> new MazeNoiseSystem();
+                        case MANDELBULB -> new MandelbulbNoiseSystem();
                     };
                     current = s;
                 }
