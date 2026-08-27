@@ -1,4 +1,4 @@
-package com.inf.farlands;
+package com.inf.farlands.util;
 
 /**
  * Aquifer 专用位置载体，含 lastAccess TTL 保活。

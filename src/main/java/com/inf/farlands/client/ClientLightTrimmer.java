@@ -1,6 +1,6 @@
 package com.inf.farlands.client;
 
-import com.inf.farlands.HashUtil;
+import com.inf.farlands.util.HashUtil;
 import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;

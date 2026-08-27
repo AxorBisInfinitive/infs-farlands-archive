@@ -22,7 +22,7 @@ import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.lighting.LevelLightEngine;
 
 import com.inf.farlands.Config;
-import com.inf.farlands.WindowedChunk;
+import com.inf.farlands.window.WindowedChunk;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;

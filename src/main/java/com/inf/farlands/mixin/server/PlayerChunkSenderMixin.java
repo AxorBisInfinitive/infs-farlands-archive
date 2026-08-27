@@ -1,7 +1,7 @@
 package com.inf.farlands.mixin.server;
 
-import com.inf.farlands.WindowSendState;
-import com.inf.farlands.WindowedChunk;
+import com.inf.farlands.window.WindowSendState;
+import com.inf.farlands.window.WindowedChunk;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;

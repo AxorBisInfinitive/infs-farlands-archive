@@ -1,4 +1,4 @@
-package com.inf.farlands;
+package com.inf.farlands.util;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;

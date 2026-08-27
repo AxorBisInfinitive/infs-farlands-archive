@@ -2,7 +2,7 @@ package com.inf.farlands.terrainPipeline;
 
 import com.inf.farlands.Config;
 import com.inf.farlands.Constants;
-import com.inf.farlands.EntitySectionWindow;
+import com.inf.farlands.window.EntitySectionWindow;
 import com.inf.farlands.InfFarlands;
 import com.inf.farlands.light.FarLandsLightEngine;
 

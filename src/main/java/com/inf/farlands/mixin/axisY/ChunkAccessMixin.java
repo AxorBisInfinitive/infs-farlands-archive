@@ -1,7 +1,7 @@
 package com.inf.farlands.mixin.axisY;
 
-import com.inf.farlands.EntitySectionWindow;
-import com.inf.farlands.WindowedChunk;
+import com.inf.farlands.window.EntitySectionWindow;
+import com.inf.farlands.window.WindowedChunk;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;

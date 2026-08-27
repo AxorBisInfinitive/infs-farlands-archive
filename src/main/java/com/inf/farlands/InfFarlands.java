@@ -1,5 +1,8 @@
 package com.inf.farlands;
 
+import com.inf.farlands.util.HashUtil;
+import com.inf.farlands.window.EntitySectionWindow;
+import com.inf.farlands.window.WindowedChunk;
 import com.inf.farlands.network.FarLandsChunkDataPacket;
 import com.inf.farlands.network.FarLandsLightUpdatePacket;
 import com.inf.farlands.network.FarLandsSectionBlocksUpdatePacket;

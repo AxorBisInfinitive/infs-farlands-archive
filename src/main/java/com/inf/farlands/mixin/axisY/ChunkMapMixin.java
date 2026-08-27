@@ -1,7 +1,7 @@
 package com.inf.farlands.mixin.axisY;
 
 import com.inf.farlands.Config;
-import com.inf.farlands.WindowSendState;
+import com.inf.farlands.window.WindowSendState;
 
 import it.unimi.dsi.fastutil.longs.Long2ByteMap;
 import it.unimi.dsi.fastutil.longs.Long2LongMap;

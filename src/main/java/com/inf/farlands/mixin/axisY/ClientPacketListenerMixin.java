@@ -1,7 +1,7 @@
 package com.inf.farlands.mixin.axisY;
 
 import com.inf.farlands.InfFarlands;
-import com.inf.farlands.WindowedChunk;
+import com.inf.farlands.window.WindowedChunk;
 import com.inf.farlands.light.FarLandsLightEngine;
 import com.inf.farlands.light.FarLandsLightPacketData;
 

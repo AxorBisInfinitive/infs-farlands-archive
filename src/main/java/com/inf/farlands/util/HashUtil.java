@@ -1,5 +1,6 @@
-package com.inf.farlands;
+package com.inf.farlands.util;
 
+import com.inf.farlands.InfFarlands;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 

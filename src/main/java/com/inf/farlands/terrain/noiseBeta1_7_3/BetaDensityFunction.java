@@ -2,7 +2,7 @@ package com.inf.farlands.terrain.noiseBeta1_7_3;
 
 // import com.inf.farlands.Config;
 
-import com.inf.farlands.HashUtil;
+import com.inf.farlands.util.HashUtil;
 
 import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
 

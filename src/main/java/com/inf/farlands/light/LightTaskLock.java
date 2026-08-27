@@ -1,6 +1,6 @@
 package com.inf.farlands.light;
 
-import com.inf.farlands.Long2ObjectStripedMap;
+import com.inf.farlands.util.Long2ObjectStripedMap;
 
 import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicBoolean;

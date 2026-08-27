@@ -1,7 +1,7 @@
 package com.inf.farlands.mixin.axisY;
 
 import com.inf.farlands.Config;
-import com.inf.farlands.EntitySectionWindow;
+import com.inf.farlands.window.EntitySectionWindow;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;

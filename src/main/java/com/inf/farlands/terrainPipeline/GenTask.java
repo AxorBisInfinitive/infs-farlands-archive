@@ -1,7 +1,7 @@
 package com.inf.farlands.terrainPipeline;
 
 import com.inf.farlands.Constants;
-import com.inf.farlands.EntitySectionWindow;
+import com.inf.farlands.window.EntitySectionWindow;
 import com.inf.farlands.InfFarlands;
 
 import java.util.ArrayList;
@@ -94,7 +94,7 @@ public final class GenTask {
                     for (int sy = seg[0]; sy <= seg[1]; sy++) {
                         FarLandsGenState.setStage(chunk, sy, FarLandsGenState.GEN);
                         // fsa 脏标记：fill 在 genPool 线程写 section 内容，CHM 安全
-                        ((com.inf.farlands.WindowedChunk) chunk).markSectionDirty(sy);
+                        ((com.inf.farlands.window.WindowedChunk) chunk).markSectionDirty(sy);
                     }
                 }
                 GenQueue.notifyGenerated(chunk); // 光照触发：chunk 级去重，LIGHT_IN_FLIGHT 置位，见 GenQueue

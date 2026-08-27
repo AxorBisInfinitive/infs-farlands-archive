@@ -2,7 +2,7 @@ package com.inf.farlands.client.compat.sodium;
 
 import com.inf.farlands.Config;
 import com.inf.farlands.InfFarlands;
-import com.inf.farlands.WindowedChunk;
+import com.inf.farlands.window.WindowedChunk;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;

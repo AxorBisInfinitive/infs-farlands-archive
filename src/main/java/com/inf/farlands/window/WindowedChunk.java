@@ -1,5 +1,6 @@
-package com.inf.farlands;
+package com.inf.farlands.window;
 
+import com.inf.farlands.Config;
 import java.util.Map;
 
 import net.minecraft.world.level.LevelHeightAccessor;

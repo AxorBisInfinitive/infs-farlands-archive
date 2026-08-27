@@ -1,9 +1,9 @@
 package com.inf.farlands.light;
 
-import com.inf.farlands.HashUtil;
-import com.inf.farlands.IntBlockPos;
-import com.inf.farlands.IntSectionPos;
-import com.inf.farlands.WindowedChunk;
+import com.inf.farlands.util.HashUtil;
+import com.inf.farlands.util.IntBlockPos;
+import com.inf.farlands.util.IntSectionPos;
+import com.inf.farlands.window.WindowedChunk;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;

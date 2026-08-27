@@ -1,7 +1,7 @@
 package com.inf.farlands.terrain.noiseMaze;
 
-import com.inf.farlands.HashUtil;
-import com.inf.farlands.WorldBounds;
+import com.inf.farlands.util.HashUtil;
+import com.inf.farlands.util.WorldBounds;
 import com.inf.farlands.terrain.NoiseSystem;
 import com.inf.farlands.terrain.noiseBeta1_7_3.LegacyPerlinNoise;
 

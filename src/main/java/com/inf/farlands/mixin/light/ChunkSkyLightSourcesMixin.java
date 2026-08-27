@@ -1,7 +1,7 @@
 package com.inf.farlands.mixin.light;
 
 import com.inf.farlands.Config;
-import com.inf.farlands.WindowedChunk;
+import com.inf.farlands.window.WindowedChunk;
 import com.inf.farlands.light.ISkyLightSourcesAccessor;
 import java.util.Map;
 import net.minecraft.core.BlockPos;

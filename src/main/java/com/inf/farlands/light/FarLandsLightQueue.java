@@ -39,12 +39,12 @@ public final class FarLandsLightQueue {
             TicketType.create("inf_farlands_light", (a, b) -> 0, 0);
 
     /** chunk key → 未完成任务。任务执行时被 takeTask 移除；重新入队经 requeue 放回。 */
-    private final com.inf.farlands.Long2ObjectStripedMap<ChunkWork> workMap =
-            new com.inf.farlands.Long2ObjectStripedMap<>(1 << 12);
+    private final com.inf.farlands.util.Long2ObjectStripedMap<ChunkWork> workMap =
+            new com.inf.farlands.util.Long2ObjectStripedMap<>(1 << 12);
     private final LongPriorityQueue pendingWork = LongPriorityQueues.synchronize(new LongArrayFIFOQueue());
     /** chunk key → 未完成 light 任务引用计数，决定 ticket 生命周期，见 addWorkRef/removeWorkRef。 */
-    private final com.inf.farlands.Long2ObjectStripedMap<AtomicInteger> workRefs =
-            new com.inf.farlands.Long2ObjectStripedMap<>(1 << 10);
+    private final com.inf.farlands.util.Long2ObjectStripedMap<AtomicInteger> workRefs =
+            new com.inf.farlands.util.Long2ObjectStripedMap<>(1 << 10);
 
     public boolean isEmpty() {
         return workMap.isEmpty();

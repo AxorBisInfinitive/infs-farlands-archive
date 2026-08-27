@@ -1,6 +1,6 @@
 package com.inf.farlands.mixin.serialize;
 
-import com.inf.farlands.WindowedChunk;
+import com.inf.farlands.window.WindowedChunk;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;

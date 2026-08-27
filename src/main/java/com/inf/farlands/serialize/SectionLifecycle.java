@@ -17,9 +17,9 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import com.inf.farlands.Config;
-import com.inf.farlands.EntitySectionWindow;
+import com.inf.farlands.window.EntitySectionWindow;
 import com.inf.farlands.InfFarlands;
-import com.inf.farlands.WindowedChunk;
+import com.inf.farlands.window.WindowedChunk;
 import com.inf.farlands.light.FarLandsLightEngine;
 import com.inf.farlands.terrainPipeline.FarLandsGenState;
 import com.inf.farlands.terrainPipeline.GenQueue;

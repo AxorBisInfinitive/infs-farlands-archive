@@ -1,6 +1,6 @@
 package com.inf.farlands.mixin.render;
 
-import com.inf.farlands.WindowedChunk;
+import com.inf.farlands.window.WindowedChunk;
 
 import net.minecraft.CrashReport;
 import net.minecraft.CrashReportCategory;

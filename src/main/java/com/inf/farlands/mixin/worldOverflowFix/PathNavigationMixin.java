@@ -1,6 +1,6 @@
 package com.inf.farlands.mixin.worldOverflowFix;
 
-import com.inf.farlands.WorldBounds;
+import com.inf.farlands.util.WorldBounds;
 import com.inf.farlands.Config;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;

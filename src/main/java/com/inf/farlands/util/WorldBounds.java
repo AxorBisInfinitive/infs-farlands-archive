@@ -1,4 +1,7 @@
-package com.inf.farlands;
+package com.inf.farlands.util;
+
+import com.inf.farlands.Config;
+import com.inf.farlands.Constants;
 
 /**
  * 边界统一语义，是唯一边界入口。

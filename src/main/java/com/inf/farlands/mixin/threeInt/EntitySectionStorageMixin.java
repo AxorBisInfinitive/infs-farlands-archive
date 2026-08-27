@@ -9,9 +9,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.spongepowered.asm.mixin.Unique;
 
-import com.inf.farlands.EntitySectionWindow;
-import com.inf.farlands.IntSectionPos;
-import com.inf.farlands.ServerEntitySectionStorage;
+import com.inf.farlands.window.EntitySectionWindow;
+import com.inf.farlands.util.IntSectionPos;
+import com.inf.farlands.window.ServerEntitySectionStorage;
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;

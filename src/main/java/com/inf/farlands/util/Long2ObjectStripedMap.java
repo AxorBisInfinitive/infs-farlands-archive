@@ -1,4 +1,4 @@
-package com.inf.farlands;
+package com.inf.farlands.util;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 

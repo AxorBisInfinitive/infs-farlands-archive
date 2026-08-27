@@ -1,7 +1,7 @@
 package com.inf.farlands.mixin.worldOverflowFix;
 
-import com.inf.farlands.WindowedChunk;
-import com.inf.farlands.WorldBounds;
+import com.inf.farlands.window.WindowedChunk;
+import com.inf.farlands.util.WorldBounds;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;

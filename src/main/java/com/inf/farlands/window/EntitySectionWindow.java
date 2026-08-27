@@ -1,5 +1,6 @@
-package com.inf.farlands;
+package com.inf.farlands.window;
 
+import com.inf.farlands.Config;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 

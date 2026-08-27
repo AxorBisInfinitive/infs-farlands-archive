@@ -1,8 +1,8 @@
 package com.inf.farlands.mixin.threeInt;
 
-import com.inf.farlands.EntitySectionWindow;
-import com.inf.farlands.IntSectionPos;
-import com.inf.farlands.ServerEntitySectionStorage;
+import com.inf.farlands.window.EntitySectionWindow;
+import com.inf.farlands.util.IntSectionPos;
+import com.inf.farlands.window.ServerEntitySectionStorage;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.LongSet;

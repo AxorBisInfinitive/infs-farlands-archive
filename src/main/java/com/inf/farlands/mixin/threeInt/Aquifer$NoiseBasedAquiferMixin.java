@@ -5,9 +5,9 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 
-import com.inf.farlands.AquiferPos;
-import com.inf.farlands.HashUtil;
-import com.inf.farlands.IntBlockPos;
+import com.inf.farlands.util.AquiferPos;
+import com.inf.farlands.util.HashUtil;
+import com.inf.farlands.util.IntBlockPos;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;

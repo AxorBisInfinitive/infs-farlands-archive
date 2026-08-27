@@ -1,9 +1,9 @@
 package com.inf.farlands.mixin.threeInt;
 
-import com.inf.farlands.HashUtil;
+import com.inf.farlands.util.HashUtil;
 import com.inf.farlands.InfFarlands;
-import com.inf.farlands.IntBlockPos;
-import com.inf.farlands.IntSectionPos;
+import com.inf.farlands.util.IntBlockPos;
+import com.inf.farlands.util.IntSectionPos;
 import it.unimi.dsi.fastutil.longs.LongConsumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;

@@ -2,8 +2,8 @@ package com.inf.farlands.light;
 
 import com.inf.farlands.Config;
 import com.inf.farlands.InfFarlands;
-import com.inf.farlands.IntSectionPos;
-import com.inf.farlands.WindowedChunk;
+import com.inf.farlands.util.IntSectionPos;
+import com.inf.farlands.window.WindowedChunk;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.lang.reflect.Field;
 import java.util.ArrayDeque;
