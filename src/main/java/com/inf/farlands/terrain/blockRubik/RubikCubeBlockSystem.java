@@ -227,7 +227,17 @@ public final class RubikCubeBlockSystem implements BlockSystem {
             return AIR; // 内部空心
         }
         if (depth == 0) {
-            return BLACK; // 黑线框最外层（段0/6）
+            // 黑线框最外层（段0/6）：只在黑段位置（网格线）有黑色块；
+            // 其他两轴都在色段 → 空气凹坑（露出凹 1 格的色板）——不能整层黑壳包住魔方
+            boolean frame;
+            if (lx == MAX_LOCAL || lx == 0) {
+                frame = !isColorSeg(ly) || !isColorSeg(lz);
+            } else if (ly == MAX_LOCAL || ly == 0) {
+                frame = !isColorSeg(lx) || !isColorSeg(lz);
+            } else {
+                frame = !isColorSeg(lx) || !isColorSeg(ly);
+            }
+            return frame ? BLACK : AIR;
         }
 
         // depth == 1：色板层或沟槽底
