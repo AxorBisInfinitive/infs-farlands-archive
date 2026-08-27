@@ -825,13 +825,25 @@ taskLocal.clear(); // 批次入口
                             int lowestS = rz == 15 ? neighborLowest(cx, cz + 1, rx, 0) : s0.getLowestSourceY(rx, rz + 1);
                             int lowestW = rx == 0 ? neighborLowest(cx - 1, cz, 15, rz) : s0.getLowestSourceY(rx - 1, rz);
                             int lowestE = rx == 15 ? neighborLowest(cx + 1, cz, 0, rz) : s0.getLowestSourceY(rx + 1, rz);
-                            int neighborMin = Math.max(Math.max(lowestN, lowestS), Math.max(lowestW, lowestE));
+                            // L2：露天/未加载邻居（MIN=本 chunk 无源，MAX=跨 chunk 未加载/空气/露天）
+                            // 自己播种填 15（或加载后播种）——本格水平传播冗余 → 方向位 false +
+                            // 不参与 neighborMin（塔顶全露天 seedCells ÷16）。down（by==baseY）
+                            // 保留：下方空 section 穿行（propagateFromEmptySections）到遮挡处。
+                            boolean nOpen = lowestN == Integer.MIN_VALUE || lowestN == Integer.MAX_VALUE;
+                            boolean sOpen = lowestS == Integer.MIN_VALUE || lowestS == Integer.MAX_VALUE;
+                            boolean wOpen = lowestW == Integer.MIN_VALUE || lowestW == Integer.MAX_VALUE;
+                            boolean eOpen = lowestE == Integer.MIN_VALUE || lowestE == Integer.MAX_VALUE;
                             for (int by = maxY; by >= baseY; by--) {
                                 dl.set(rx, by - baseY, rz, 15);
-                                if (by == baseY || by < neighborMin) {
+                                boolean down = by == baseY;
+                                boolean north = !nOpen && by < lowestN;
+                                boolean south = !sOpen && by < lowestS;
+                                boolean west = !wOpen && by < lowestW;
+                                boolean east = !eOpen && by < lowestE;
+                                if (down || north || south || west || east) {
                                     // P1：不 putBlock——enqueue 直接带坐标（播种格不入 blockLookup）
                                     enqueueIncrease(bx + rx, by, bz + rz, LightEngine.QueueEntry.increaseSkySourceInDirections(
-                                            by == baseY, by < lowestN, by < lowestS, by < lowestW, by < lowestE));
+                                            down, north, south, west, east));
                                     cellsLocal++;
                                 }
                             }
@@ -844,14 +856,24 @@ taskLocal.clear(); // 批次入口
                         int lowestS = rz == 15 ? neighborLowest(cx, cz + 1, rx, 0) : s0.getLowestSourceY(rx, rz + 1);
                         int lowestW = rx == 0 ? neighborLowest(cx - 1, cz, 15, rz) : s0.getLowestSourceY(rx - 1, rz);
                         int lowestE = rx == 15 ? neighborLowest(cx + 1, cz, 0, rz) : s0.getLowestSourceY(rx + 1, rz);
-                        int neighborMin = Math.max(Math.max(lowestN, lowestS), Math.max(lowestW, lowestE));
+                        // L2：同露天列分支——露天/未加载邻居水平位 false + 不参与 neighborMin；
+                        // atLowest（by==lowest0，地表向下进地下）保留。
+                        boolean nOpen = lowestN == Integer.MIN_VALUE || lowestN == Integer.MAX_VALUE;
+                        boolean sOpen = lowestS == Integer.MIN_VALUE || lowestS == Integer.MAX_VALUE;
+                        boolean wOpen = lowestW == Integer.MIN_VALUE || lowestW == Integer.MAX_VALUE;
+                        boolean eOpen = lowestE == Integer.MIN_VALUE || lowestE == Integer.MAX_VALUE;
 
                         for (int by = maxY; by >= Math.max(baseY, lowest0); by--) {
                             dl.set(rx, by - baseY, rz, 15);
-                            if (by == lowest0 || by < neighborMin) {
+                            boolean atLowest = by == lowest0;
+                            boolean north = !nOpen && by < lowestN;
+                            boolean south = !sOpen && by < lowestS;
+                            boolean west = !wOpen && by < lowestW;
+                            boolean east = !eOpen && by < lowestE;
+                            if (atLowest || north || south || west || east) {
                                 // P1：不 putBlock——enqueue 直接带坐标
                                 enqueueIncrease(bx + rx, by, bz + rz, LightEngine.QueueEntry.increaseSkySourceInDirections(
-                                        by == lowest0, by < lowestN, by < lowestS, by < lowestW, by < lowestE));
+                                        atLowest, north, south, west, east));
                                 cellsLocal++;
                             }
                         }
