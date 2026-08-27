@@ -46,7 +46,7 @@ public class FarLandsCommands {
                                 .then(Commands.literal("biome")
                                         .then(Commands.literal("dump")
                                                 .executes(ctx -> dumpBiomeCmd(ctx.getSource()))))
-                                .then(Commands.literal("blocks")
+                                .then(Commands.literal("block")
                                         .then(Commands.literal("dump")
                                                 .executes(ctx -> dumpBlocksCmd(ctx.getSource()))))
                                 .then(Commands.literal("pipeline")
@@ -102,7 +102,7 @@ public class FarLandsCommands {
             InfFarlands.LOGGER.info("BLOCKDUMP server pos={},{},{} sec={},{},{}",
                     pos.getX(), pos.getY(), pos.getZ(), sec.x(), sec.y(), sec.z());
             dumpBlocks(level, sec);
-            source.sendSuccess(() -> Component.translatable("commands.inf_farlands.section.blocks.dump"), false);
+            source.sendSuccess(() -> Component.translatable("commands.inf_farlands.section.block.dump"), false);
         } catch (Exception e) {
             InfFarlands.LOGGER.error("BLOCKDUMP server err", e);
         }

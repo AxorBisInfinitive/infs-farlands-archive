@@ -34,7 +34,7 @@ public class ClientFarLandsCommands {
                                         .then(Commands.literal("biome")
                                                 .then(Commands.literal("dump")
                                                         .executes(ctx -> dumpBiomeClient(ctx.getSource()))))
-                                        .then(Commands.literal("blocks")
+                                        .then(Commands.literal("block")
                                                 .then(Commands.literal("dump")
                                                         .executes(ctx -> dumpBlocksClient(ctx.getSource())))))));
     }
@@ -93,7 +93,7 @@ public class ClientFarLandsCommands {
             InfFarlands.LOGGER.info("BLOCKDUMP client pos={},{},{} sec={},{},{}",
                     pos.getX(), pos.getY(), pos.getZ(), sec.x(), sec.y(), sec.z());
             FarLandsCommands.dumpBlocks(mc.level, sec);
-            source.sendSuccess(() -> Component.translatable("commands.inf_farlands.client.section.blocks.dump"), false);
+            source.sendSuccess(() -> Component.translatable("commands.inf_farlands.client.section.block.dump"), false);
         } catch (Exception e) {
             InfFarlands.LOGGER.error("BLOCKDUMP client err", e);
         }
