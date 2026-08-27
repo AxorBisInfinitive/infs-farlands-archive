@@ -24,5 +24,7 @@ public enum TerrainSystemType {
     /** 闪长岩填充：整个世界所有坐标全部填满闪长岩（与 VOID 纯空气相反），普通测试用基底。 */
     DIORITE,
     /** WaterWorld：整个世界所有坐标全部是水，无一例外。 */
-    WATER_WORLD
+    WATER_WORLD,
+    /** Rubik 魔方：整个世界 = 一个巨型魔方（3×3×3 色板 + 黑色线框，棱/角空气，内部空心），seed 决定合法打乱状态。 */
+    RUBIK_CUBE
 }
