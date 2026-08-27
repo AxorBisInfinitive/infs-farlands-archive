@@ -230,8 +230,9 @@ public final class MazeNoiseSystem implements NoiseSystem {
                     BlockState vine = vineAt(gx, gy, gz, rx, rz);
                     return vine != null ? vine : AIR;
                 }
-                // 天花板灯：嵌在未打通的 Y 隔断层中央（通道净高保持 5），每 4 格 1 盏
-                if (rx == 1 && rz == 1 && (gx & 3) == 0 && (gz & 3) == 0) {
+                // 天花板灯：嵌在未打通的 Y 隔断层中央（通道净高保持 5），每 2 格 1 盏。
+                // 垂直井口（约 1/3 树边为 Y 向）处该层开口 → 灯被吞，实际间距 ~12 块仍无暗区。
+                if (rx == 1 && rz == 1 && (gx & 1) == 0 && (gz & 1) == 0) {
                     return SEA_LANTERN;
                 }
                 return wall(x, y, z);
