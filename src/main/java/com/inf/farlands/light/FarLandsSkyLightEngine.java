@@ -99,6 +99,28 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
     private final Long2ObjectOpenHashMap<LevelChunkSection> taskSections =
             new Long2ObjectOpenHashMap<>(128);
 
+    // N2：任务内 secKey 缓存（getStoredLevel/setStoredLevel 的 section key——传播链格子
+    // 连续同 section，命中率高——省 hashSection 纯计算）。nSec/checkNode 不缓存（邻居
+    // 横跨/不连续，miss 时多一次比较负收益）。
+    private int lastKx = Integer.MIN_VALUE;
+    private int lastKy = Integer.MIN_VALUE;
+    private int lastKz = Integer.MIN_VALUE;
+    private long lastKeyVal;
+
+    /** N2：section key 计算 + 1-slot 缓存（同 section 连续命中省 hashSection）。 */
+    private long secKeyOf(int x, int y, int z) {
+        int sx = x >> 4, sy = y >> 4, sz = z >> 4;
+        if (sx == this.lastKx && sy == this.lastKy && sz == this.lastKz) {
+            return this.lastKeyVal;
+        }
+        long k = HashUtil.hashSection((long) sx, (long) sy, (long) sz);
+        this.lastKx = sx;
+        this.lastKy = sy;
+        this.lastKz = sz;
+        this.lastKeyVal = k;
+        return k;
+    }
+
     private DataLayer localGet(long sec) {
         DataLayer dl = taskLocal.get(sec);
         if (dl == null) {
@@ -378,13 +400,13 @@ clearSectionCache(); // M3 任务入口
     // 反查（side-channel StripedMap.get，JFR mapget ~37%）。
 
     private int getStoredLevel(int x, int y, int z) {
-        long sec = HashUtil.hashSection((long) (x >> 4), (long) (y >> 4), (long) (z >> 4));
+        long sec = secKeyOf(x, y, z);
         DataLayer dl = localGet(sec);
         return dl == null ? 0 : dl.get(x & 15, y & 15, z & 15);
     }
 
     private void setStoredLevel(int x, int y, int z, int level) {
-        long sec = HashUtil.hashSection((long) (x >> 4), (long) (y >> 4), (long) (z >> 4));
+        long sec = secKeyOf(x, y, z);
         DataLayer dl = localGetOrCreate(sec, ChunkPos.asLong(x >> 4, z >> 4));
         dl.set(x & 15, y & 15, z & 15, level);
         markAffected(x, y, z);
@@ -957,6 +979,7 @@ clearSectionCache(); // M3 任务入口
         this.lastSecZ2 = Integer.MIN_VALUE;
         this.lastSec2 = null;
         this.taskSections.clear();
+        this.lastKx = Integer.MIN_VALUE; // N2：secKey 缓存哨兵重置
     }
 
     /** M3/O1：坐标版 getState + 2-slot section 缓存——传播调用点坐标已知（省 mutablePos +
