@@ -256,13 +256,11 @@ public final class GenQueue {
     }
 
     /** execute 完成回调：清在途 + 再检查窗口并集内未 GEN，覆盖 execute 期间新入队 section。
-     * 连续任务 → ticket 保持，下一批 fill 仍在途；无未处理 → genPool 线程释放 fill ticket。 */
+     * 连续任务 → ticket 保持，下一批 fill 仍在途；无未处理 → genPool 线程释放 fill ticket。
+     * 在途条目 remove 而非 set(false)：任务结束后条目不永存，防随探索单调增长。 */
     static void completeTask(LevelChunk chunk) {
         long key = chunk.getPos().toLong();
-        AtomicBoolean inFlight = CHUNK_IN_FLIGHT.get(key);
-        if (inFlight != null) {
-            inFlight.set(false);
-        }
+        CHUNK_IN_FLIGHT.remove(key);
         if (hasUnprocessed(chunk)) {
             if (CHUNK_IN_FLIGHT.computeIfAbsent(key, k -> new AtomicBoolean()).compareAndSet(false, true)) {
                 synchronized (QUEUE) {
@@ -424,20 +422,14 @@ public final class GenQueue {
                 } else {
                     InfFarlands.LOGGER.error("farlands: light failed chunk={}", chunk.getPos(), t);
                 }
-                AtomicBoolean inFlight = LIGHT_IN_FLIGHT.get(key);
-                if (inFlight != null) {
-                    inFlight.set(false);
-                }
+                AtomicBoolean inFlight = LIGHT_IN_FLIGHT.remove(key);
                 if (FarLandsGenState.hasAnyGen(chunk)) {
                     notifyGenerated(chunk); // 光照期间新 GEN 未被播种覆盖 → 下一批
                 }
             });
         } else {
             // 防御：非服务端/非我们的光引擎——释放标志防卡死，理论上不走
-            AtomicBoolean inFlight = LIGHT_IN_FLIGHT.get(key);
-            if (inFlight != null) {
-                inFlight.set(false);
-            }
+            LIGHT_IN_FLIGHT.remove(key);
         }
     }
 
