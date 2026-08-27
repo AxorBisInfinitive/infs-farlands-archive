@@ -57,9 +57,10 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
     private final ConcurrentHashMap<Long, Integer> topSections;
 
     // ---- propagation queues ----
-    // 初始 65536：播种/传播每批 enqueue 巨量（16384 仍扩容，JFR resize 9.3G）
-    private final LongArrayFIFOQueue increaseQueue = new LongArrayFIFOQueue(65536);
-    private final LongArrayFIFOQueue decreaseQueue = new LongArrayFIFOQueue(65536);
+    // 初始 131072（4-long/条目后容量翻倍）：播种/传播每批 enqueue 巨量（65536 仍扩容，
+    // JFR resize 9.3G）——预分配消 resize；播种峰值超 128K 条目再 resize 少数几次。
+    private final LongArrayFIFOQueue increaseQueue = new LongArrayFIFOQueue(131072);
+    private final LongArrayFIFOQueue decreaseQueue = new LongArrayFIFOQueue(131072);
     final LongOpenHashSet blockNodesToCheck = new LongOpenHashSet(512, 0.5F);
     private final Object queueLock = new Object();
 
@@ -73,8 +74,10 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
     private final LightChunk[] lastChunks = new LightChunk[2];
 
     // ---- 传播批次局部缓存：引用共享（传播 set DataLayer 数组 = 改 CHM），
-    // 纯读加速（省 CHM.get 的 Long 装箱 + volatile）。任务内单线程，批次入口 clear。----
-    private final Long2ObjectOpenHashMap<DataLayer> taskLocal = new Long2ObjectOpenHashMap<>();
+    // 纯读加速（省 CHM.get 的 Long 装箱 + volatile）。任务内单线程，批次入口 clear。
+    // 预分配 1024（传播批次访问 section 数可达几百——消 rehash 12.7G；fastutil clear
+    // 保留数组，一次预分配复用）。----
+    private final Long2ObjectOpenHashMap<DataLayer> taskLocal = new Long2ObjectOpenHashMap<>(1024);
 
     private DataLayer localGet(long sec) {
         DataLayer dl = taskLocal.get(sec);
@@ -149,6 +152,11 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
 
     public void checkBlock(BlockPos pos) {
         synchronized (queueLock) {
+            // P1：补注册 side-channel——checkNode 反查依赖（播种不再 putBlock 注册；
+            // 客户端 runLightUpdates 路径的 levelPos 无 asLong 注册，miss → 位解码垃圾坐标）
+            HashUtil.putBlock(HashUtil.hashPos(
+                    (long) pos.getX(), (long) pos.getY(), (long) pos.getZ()),
+                    pos.getX(), pos.getY(), pos.getZ());
             blockNodesToCheck.add(HashUtil.hashPos(
                     (long) pos.getX(), (long) pos.getY(), (long) pos.getZ()));
         }
@@ -296,17 +304,20 @@ taskLocal.clear(); // 批次入口
     // 移植自 LightEngine L164-181
     private int propagateIncreases() {
         int i;
-        for (i = 0; increaseQueue.size() >= 2; i++) {
-            long pos = increaseQueue.dequeueLong();
+        // 队列条目 4-long（x,y,z,entry）——坐标随条目走，传播免 side-channel 反查（P1）
+        for (i = 0; increaseQueue.size() >= 4; i++) {
+            int x = (int) increaseQueue.dequeueLong();
+            int y = (int) increaseQueue.dequeueLong();
+            int z = (int) increaseQueue.dequeueLong();
             long entry = increaseQueue.dequeueLong();
-            int cur = getStoredLevel(pos);
+            int cur = getStoredLevel(x, y, z);
             int fromEntry = LightEngine.QueueEntry.getFromLevel(entry);
             if (LightEngine.QueueEntry.isIncreaseFromEmission(entry) && cur < fromEntry) {
-                setStoredLevel(pos, fromEntry);
+                setStoredLevel(x, y, z, fromEntry);
                 cur = fromEntry;
             }
             if (cur == fromEntry) {
-                propagateIncrease(pos, entry, cur);
+                propagateIncrease(x, y, z, entry, cur);
             }
         }
         return i;
@@ -315,56 +326,60 @@ taskLocal.clear(); // 批次入口
     // 移植自 LightEngine L184-193
     private int propagateDecreases() {
         int i;
-        for (i = 0; decreaseQueue.size() >= 2; i++) {
-            long pos = decreaseQueue.dequeueLong();
+        for (i = 0; decreaseQueue.size() >= 4; i++) {
+            int x = (int) decreaseQueue.dequeueLong();
+            int y = (int) decreaseQueue.dequeueLong();
+            int z = (int) decreaseQueue.dequeueLong();
             long entry = decreaseQueue.dequeueLong();
-            propagateDecrease(pos, entry);
+            propagateDecrease(x, y, z, entry);
         }
         return i;
     }
 
-    void enqueueIncrease(long pos, long entry) {
-        increaseQueue.enqueue(pos);
+    void enqueueIncrease(int x, int y, int z, long entry) {
+        increaseQueue.enqueue(x);
+        increaseQueue.enqueue(y);
+        increaseQueue.enqueue(z);
         increaseQueue.enqueue(entry);
     }
 
-    void enqueueDecrease(long pos, long entry) {
-        decreaseQueue.enqueue(pos);
+    void enqueueDecrease(int x, int y, int z, long entry) {
+        decreaseQueue.enqueue(x);
+        decreaseQueue.enqueue(y);
+        decreaseQueue.enqueue(z);
         decreaseQueue.enqueue(entry);
     }
 
     // ---- storage read/write (vanilla: getStoredLevel / setStoredLevel) ----
+    // 改传坐标（P1）：调用点（传播队列/checkNode）坐标已知——免 IntBlockPos.getBlockPos
+    // 反查（side-channel StripedMap.get，JFR mapget ~37%）。
 
-    private int getStoredLevel(long packedPos) {
-        IntBlockPos bp = IntBlockPos.getBlockPos(packedPos);
-        long sec = HashUtil.hashSection((long) (bp.x >> 4), (long) (bp.y >> 4), (long) (bp.z >> 4));
+    private int getStoredLevel(int x, int y, int z) {
+        long sec = HashUtil.hashSection((long) (x >> 4), (long) (y >> 4), (long) (z >> 4));
         DataLayer dl = localGet(sec);
-        return dl == null ? 0 : dl.get(bp.x & 15, bp.y & 15, bp.z & 15);
+        return dl == null ? 0 : dl.get(x & 15, y & 15, z & 15);
     }
 
-    private void setStoredLevel(long packedPos, int level) {
-        IntBlockPos bp = IntBlockPos.getBlockPos(packedPos);
-        long sec = HashUtil.hashSection((long) (bp.x >> 4), (long) (bp.y >> 4), (long) (bp.z >> 4));
-        DataLayer dl = localGetOrCreate(sec, ChunkPos.asLong(bp.x >> 4, bp.z >> 4));
-        dl.set(bp.x & 15, bp.y & 15, bp.z & 15, level);
-        markAffected(bp.x, bp.y, bp.z);
+    private void setStoredLevel(int x, int y, int z, int level) {
+        long sec = HashUtil.hashSection((long) (x >> 4), (long) (y >> 4), (long) (z >> 4));
+        DataLayer dl = localGetOrCreate(sec, ChunkPos.asLong(x >> 4, z >> 4));
+        dl.set(x & 15, y & 15, z & 15, level);
+        markAffected(x, y, z);
     }
 
     // ---- propagateIncrease (ported from SkyLightEngine L139-175) ----
 
-    private void propagateIncrease(long packedPos, long queueEntry, int lightLevel) {
+    private void propagateIncrease(int srcX, int srcY, int srcZ, long queueEntry, int lightLevel) {
         BlockState blockstate = null;
-        IntBlockPos src = IntBlockPos.getBlockPos(packedPos);
-        int emptyBelow = countEmptySectionsBelowIfAtBorder(src.x, src.y, src.z);
+        int emptyBelow = countEmptySectionsBelowIfAtBorder(srcX, srcY, srcZ);
 
         for (Direction dir : PROPAGATION_DIRECTIONS) {
             if (!LightEngine.QueueEntry.shouldPropagateInDirection(queueEntry, dir)) continue;
 
-            // C2：内联 BlockPos.offset——复用 src（省 offset 内部反查 + 反查 nPos 两次 CHM.get）
-            int nbpX = src.x + dir.getStepX();
-            int nbpY = src.y + dir.getStepY();
-            int nbpZ = src.z + dir.getStepZ();
-            long nPos = HashUtil.hashPos((long) nbpX, (long) nbpY, (long) nbpZ);
+            // C2：内联 BlockPos.offset——src 坐标直接来自队列（免反查）
+            int nbpX = srcX + dir.getStepX();
+            int nbpY = srcY + dir.getStepY();
+            int nbpZ = srcZ + dir.getStepZ();
             long nSec = HashUtil.hashSection((long) (nbpX >> 4), (long) (nbpY >> 4), (long) (nbpZ >> 4));
             DataLayer ndl = localGet(nSec); // 按需建层：先 get，需要写时才 getOrCreate（消除传播白建空层积累）
             int nVal = ndl == null ? 0 : ndl.get(nbpX & 15, nbpY & 15, nbpZ & 15);
@@ -377,15 +392,13 @@ taskLocal.clear(); // 批次入口
             int afterOpacity = lightLevel - getOpacity(bs1, mutablePos);
             if (afterOpacity <= nVal) continue;
 
-            // A'：putBlock 后移到写光前——白检查（reduced<=nVal / afterOpacity<=nVal）
-            // 的格子不注册（它们不写光不入队不被反查）；nPos 的 shapeOccludes/
-            // markAffected/setStoredLevel/enqueue/propagateFromEmptySections 反查全在其后。
-            HashUtil.putBlock(nPos, nbpX, nbpY, nbpZ);
+            // P1：不再 putBlock 注册——传播队列存坐标，后续无 side-channel 反查
+            // （白检查的格子本就不注册——现状 A' 已后移）。
 
             if (blockstate == null) {
                 blockstate = LightEngine.QueueEntry.isFromEmptyShape(queueEntry)
                         ? Blocks.AIR.defaultBlockState()
-                        : getState(mutablePos.set(src.x, src.y, src.z));
+                        : getState(mutablePos.set(srcX, srcY, srcZ));
             }
 
             // 形状检查跳过：仅当两方块都 isEmptyShape（getOcclusionShape 都返回
@@ -393,7 +406,7 @@ taskLocal.clear(); // 批次入口
             // 的真实面（台阶/条件方块 getFaceOcclusionShape 非空）会让 faceShapeOccludes
             // 返回 true（遮挡），来源空形状跳过会错误放行（光穿过台阶）。
             if (!(isEmptyShape(blockstate) && isEmptyShape(bs1))) {
-                if (shapeOccludes(packedPos, blockstate, nPos, bs1, dir)) continue;
+                if (shapeOccludes(srcX, srcY, srcZ, blockstate, nbpX, nbpY, nbpZ, bs1, dir)) continue;
             }
 
             if (ndl == null) {
@@ -402,28 +415,26 @@ taskLocal.clear(); // 批次入口
             ndl.set(nbpX & 15, nbpY & 15, nbpZ & 15, afterOpacity);
             markAffected(nbpX, nbpY, nbpZ);
             if (afterOpacity > 1) {
-                enqueueIncrease(nPos, LightEngine.QueueEntry.increaseSkipOneDirection(
+                enqueueIncrease(nbpX, nbpY, nbpZ, LightEngine.QueueEntry.increaseSkipOneDirection(
                         afterOpacity, isEmptyShape(bs1), dir.getOpposite()));
             }
-            propagateFromEmptySections(nPos, dir, afterOpacity, true, emptyBelow);
+            propagateFromEmptySections(nbpX, nbpY, nbpZ, dir, afterOpacity, true, emptyBelow);
         }
     }
 
     // ---- propagateDecrease (ported from SkyLightEngine L178-199) ----
 
-    private void propagateDecrease(long packedPos, long lightLevel) {
-        IntBlockPos src = IntBlockPos.getBlockPos(packedPos);
-        int emptyBelow = countEmptySectionsBelowIfAtBorder(src.x, src.y, src.z);
+    private void propagateDecrease(int srcX, int srcY, int srcZ, long lightLevel) {
+        int emptyBelow = countEmptySectionsBelowIfAtBorder(srcX, srcY, srcZ);
         int fromLevel = LightEngine.QueueEntry.getFromLevel(lightLevel);
 
         for (Direction dir : PROPAGATION_DIRECTIONS) {
             if (!LightEngine.QueueEntry.shouldPropagateInDirection(lightLevel, dir)) continue;
 
-            // C2：内联 BlockPos.offset——复用 src（省 offset 内部反查 + 反查 nPos 两次 CHM.get）
-            int nbpX = src.x + dir.getStepX();
-            int nbpY = src.y + dir.getStepY();
-            int nbpZ = src.z + dir.getStepZ();
-            long nPos = HashUtil.hashPos((long) nbpX, (long) nbpY, (long) nbpZ);
+            // C2：内联 BlockPos.offset——src 坐标直接来自队列（免反查）
+            int nbpX = srcX + dir.getStepX();
+            int nbpY = srcY + dir.getStepY();
+            int nbpZ = srcZ + dir.getStepZ();
             long nSec = HashUtil.hashSection((long) (nbpX >> 4), (long) (nbpY >> 4), (long) (nbpZ >> 4));
             if (!localContains(nSec)) continue;
 
@@ -432,17 +443,15 @@ taskLocal.clear(); // 批次入口
             int nVal = ndl.get(nbpX & 15, nbpY & 15, nbpZ & 15);
             if (nVal == 0) continue;
 
-            // A'：putBlock 后移——白检查（无层/空值）不注册；两分支的
-            // markAffected/enqueueDecrease/enqueueIncrease/propagateFromEmptySections 反查在其后。
-            HashUtil.putBlock(nPos, nbpX, nbpY, nbpZ);
+            // P1：不再 putBlock 注册——队列存坐标，无 side-channel 反查
 
             if (nVal <= fromLevel - 1) {
                 ndl.set(nbpX & 15, nbpY & 15, nbpZ & 15, 0);
                 markAffected(nbpX, nbpY, nbpZ);
-                enqueueDecrease(nPos, LightEngine.QueueEntry.decreaseSkipOneDirection(nVal, dir.getOpposite()));
-                propagateFromEmptySections(nPos, dir, nVal, false, emptyBelow);
+                enqueueDecrease(nbpX, nbpY, nbpZ, LightEngine.QueueEntry.decreaseSkipOneDirection(nVal, dir.getOpposite()));
+                propagateFromEmptySections(nbpX, nbpY, nbpZ, dir, nVal, false, emptyBelow);
             } else {
-                enqueueIncrease(nPos, LightEngine.QueueEntry.increaseOnlyOneDirection(
+                enqueueIncrease(nbpX, nbpY, nbpZ, LightEngine.QueueEntry.increaseOnlyOneDirection(
                         nVal, false, dir.getOpposite()));
             }
         }
@@ -467,15 +476,15 @@ taskLocal.clear(); // 批次入口
 
         if (localContains(secKey)) {
             if (hasSource && y >= lowestY) {
-                enqueueDecrease(levelPos, REMOVE_SKY_SOURCE_ENTRY);
-                enqueueIncrease(levelPos, ADD_SKY_SOURCE_ENTRY);
+                enqueueDecrease(x, y, z, REMOVE_SKY_SOURCE_ENTRY);
+                enqueueIncrease(x, y, z, ADD_SKY_SOURCE_ENTRY);
             } else {
-                int cur = getStoredLevel(levelPos);
+                int cur = getStoredLevel(x, y, z);
                 if (cur > 0) {
-                    setStoredLevel(levelPos, 0);
-                    enqueueDecrease(levelPos, LightEngine.QueueEntry.decreaseAllDirections(cur));
+                    setStoredLevel(x, y, z, 0);
+                    enqueueDecrease(x, y, z, LightEngine.QueueEntry.decreaseAllDirections(cur));
                 } else {
-                    enqueueDecrease(levelPos, PULL_LIGHT_IN_ENTRY);
+                    enqueueDecrease(x, y, z, PULL_LIGHT_IN_ENTRY);
                 }
             }
         }
@@ -504,16 +513,14 @@ taskLocal.clear(); // 批次入口
 
     // ---- propagateFromEmptySections (ported from SkyLightEngine L228-263) ----
 
-    private void propagateFromEmptySections(long packedPos, Direction dir, int level,
+    private void propagateFromEmptySections(int x, int y, int z, Direction dir, int level,
                                             boolean increase, int emptySections) {
         if (emptySections == 0) return;
 
-        IntBlockPos bp = IntBlockPos.getBlockPos(packedPos);
-        int x = bp.x, z = bp.z;
-        if (!crossedSectionEdge(dir, bp.x & 15, bp.z & 15)) return;
+        if (!crossedSectionEdge(dir, x & 15, z & 15)) return;
 
         int cx = x >> 4, cz = z >> 4;
-        int startSY = (bp.y >> 4) - 1;
+        int startSY = (y >> 4) - 1;
         int endSY = startSY - emptySections + 1;
 
         for (int sy = startSY; sy >= endSY; sy--) {
@@ -521,19 +528,18 @@ taskLocal.clear(); // 批次入口
             DataLayer dl = localGetOrCreate(secKey, ChunkPos.asLong(x >> 4, z >> 4));
             int blockY = sy << 4;
             for (int ry = 15; ry >= 0; ry--) {
-                long bPos = HashUtil.hashPos((long) x, (long) (blockY + ry), (long) z);
-                HashUtil.putBlock(bPos, x, blockY + ry, z);
+                // P1：不 putBlock——队列存坐标，enqueue 直接带 (x, blockY+ry, z)
                 if (increase) {
                     dl.set(x & 15, ry, z & 15, level);
                     markAffected(x, blockY + ry, z);
                     if (level > 1) {
-                        enqueueIncrease(bPos, LightEngine.QueueEntry.increaseSkipOneDirection(
+                        enqueueIncrease(x, blockY + ry, z, LightEngine.QueueEntry.increaseSkipOneDirection(
                                 level, true, dir.getOpposite()));
                     }
                 } else {
                     dl.set(x & 15, ry, z & 15, 0);
                     markAffected(x, blockY + ry, z);
-                    enqueueDecrease(bPos, LightEngine.QueueEntry.decreaseSkipOneDirection(
+                    enqueueDecrease(x, blockY + ry, z, LightEngine.QueueEntry.decreaseSkipOneDirection(
                             level, dir.getOpposite()));
                 }
             }
@@ -595,11 +601,10 @@ taskLocal.clear(); // 批次入口
             int topY = Math.min(baseY + 15, limitY);
 
             for (int by = topY; by >= baseY; by--) {
-                long bKey = HashUtil.hashPos((long) x, (long) by, (long) z);
-                HashUtil.putBlock(bKey, x, by, z);
+                // P1：不 putBlock——enqueue 直接带坐标 (x, by, z)
                 if (!isSourceLevel(dl.get(x & 15, by - baseY, z & 15))) return;
                 dl.set(x & 15, by - baseY, z & 15, 0);
-                enqueueDecrease(bKey, by == minY - 1 ? REMOVE_TOP_SKY_SOURCE_ENTRY : REMOVE_SKY_SOURCE_ENTRY);
+                enqueueDecrease(x, by, z, by == minY - 1 ? REMOVE_TOP_SKY_SOURCE_ENTRY : REMOVE_SKY_SOURCE_ENTRY);
             }
         }
     }
@@ -629,12 +634,11 @@ taskLocal.clear(); // 批次入口
             // long 化防溢出：topY = baseY + 15 在 2.14B（sy=MAX_CHUNK）时 = Integer.MAX_VALUE，
             // int by++ 溢出为负 → 无限循环 → DataLayer.get 越界 CTD。
             for (long by = Math.max((long) baseY, (long) effectiveMax); by <= topY; by++) {
-                long bKey = HashUtil.hashPos((long) x, by, (long) z);
-                HashUtil.putBlock(bKey, x, (int) by, z);
+                // P1：不 putBlock——enqueue 直接带坐标 (x, by, z)
                 if (isSourceLevel(dl.get(x & 15, (int) by - baseY, z & 15))) return;
                 dl.set(x & 15, (int) by - baseY, z & 15, 15);
                 if (by < neighMin || by == maxY) {
-                    enqueueIncrease(bKey, ADD_SKY_SOURCE_ENTRY);
+                    enqueueIncrease(x, (int) by, z, ADD_SKY_SOURCE_ENTRY);
                 }
             }
         }
@@ -825,9 +829,8 @@ taskLocal.clear(); // 批次入口
                             for (int by = maxY; by >= baseY; by--) {
                                 dl.set(rx, by - baseY, rz, 15);
                                 if (by == baseY || by < neighborMin) {
-                                    long bKey = HashUtil.hashPos((long) (bx + rx), (long) by, (long) (bz + rz));
-                                    HashUtil.putBlock(bKey, bx + rx, by, bz + rz);
-                                    enqueueIncrease(bKey, LightEngine.QueueEntry.increaseSkySourceInDirections(
+                                    // P1：不 putBlock——enqueue 直接带坐标（播种格不入 blockLookup）
+                                    enqueueIncrease(bx + rx, by, bz + rz, LightEngine.QueueEntry.increaseSkySourceInDirections(
                                             by == baseY, by < lowestN, by < lowestS, by < lowestW, by < lowestE));
                                     cellsLocal++;
                                 }
@@ -846,9 +849,8 @@ taskLocal.clear(); // 批次入口
                         for (int by = maxY; by >= Math.max(baseY, lowest0); by--) {
                             dl.set(rx, by - baseY, rz, 15);
                             if (by == lowest0 || by < neighborMin) {
-                                long bKey = HashUtil.hashPos((long) (bx + rx), (long) by, (long) (bz + rz));
-                                HashUtil.putBlock(bKey, bx + rx, by, bz + rz);
-                                enqueueIncrease(bKey, LightEngine.QueueEntry.increaseSkySourceInDirections(
+                                // P1：不 putBlock——enqueue 直接带坐标
+                                enqueueIncrease(bx + rx, by, bz + rz, LightEngine.QueueEntry.increaseSkySourceInDirections(
                                         by == lowest0, by < lowestN, by < lowestS, by < lowestW, by < lowestE));
                                 cellsLocal++;
                             }
@@ -905,15 +907,15 @@ taskLocal.clear(); // 批次入口
         return Math.max(1, state.getLightBlock(chunkSource.getLevel(), pos));
     }
 
-    private boolean shapeOccludes(long pos1, BlockState state1, long pos2, BlockState state2, Direction dir) {
-        VoxelShape shape1 = getOcclusionShape(state1, pos1, dir);
-        VoxelShape shape2 = getOcclusionShape(state2, pos2, dir.getOpposite());
+    private boolean shapeOccludes(int x1, int y1, int z1, BlockState state1,
+            int x2, int y2, int z2, BlockState state2, Direction dir) {
+        VoxelShape shape1 = getOcclusionShape(state1, x1, y1, z1, dir);
+        VoxelShape shape2 = getOcclusionShape(state2, x2, y2, z2, dir.getOpposite());
         return Shapes.faceShapeOccludes(shape1, shape2);
     }
 
-    private VoxelShape getOcclusionShape(BlockState state, long pos, Direction dir) {
-        IntBlockPos bp = IntBlockPos.getBlockPos(pos);
-        mutablePos.set(bp.x, bp.y, bp.z);
+    private VoxelShape getOcclusionShape(BlockState state, int x, int y, int z, Direction dir) {
+        mutablePos.set(x, y, z);
         return LightEngine.getOcclusionShape(chunkSource.getLevel(), mutablePos, state, dir);
     }
 }

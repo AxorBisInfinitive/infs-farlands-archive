@@ -43,9 +43,9 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
     private static final Direction[] PROPAGATION_DIRECTIONS = Direction.values();
 
     final FarLandsDataLayerStorage storage;
-    // 初始 65536：传播 enqueue 巨量（16384 仍扩容，JFR resize 9.3G）
-    private final LongArrayFIFOQueue increaseQueue = new LongArrayFIFOQueue(65536);
-    private final LongArrayFIFOQueue decreaseQueue = new LongArrayFIFOQueue(65536);
+    // 初始 131072（4-long/条目后容量翻倍）：传播 enqueue 巨量（65536 仍扩容，JFR resize 9.3G）
+    private final LongArrayFIFOQueue increaseQueue = new LongArrayFIFOQueue(131072);
+    private final LongArrayFIFOQueue decreaseQueue = new LongArrayFIFOQueue(131072);
     final LongOpenHashSet blockNodesToCheck = new LongOpenHashSet(512, 0.5F);
     private final Object queueLock = new Object();
 
@@ -57,8 +57,9 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
     private final long[] lastChunkKeys = new long[2];
     private final LightChunk[] lastChunks = new LightChunk[2];
 
-    // ---- 传播批次局部缓存：引用共享，纯读加速（省 CHM 装箱）。任务内单线程。----
-    private final Long2ObjectOpenHashMap<DataLayer> taskLocal = new Long2ObjectOpenHashMap<>();
+    // ---- 传播批次局部缓存：引用共享，纯读加速（省 CHM 装箱）。任务内单线程。
+    // 预分配 1024（传播批次访问 section 数可达几百——消 rehash；clear 保留数组复用）。----
+    private final Long2ObjectOpenHashMap<DataLayer> taskLocal = new Long2ObjectOpenHashMap<>(1024);
 
     private DataLayer localGet(long sec) {
         DataLayer dl = taskLocal.get(sec);
@@ -104,6 +105,11 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
 
     public void checkBlock(BlockPos pos) {
         synchronized (queueLock) {
+            // P1：补注册 side-channel——checkNode 反查依赖（播种不再 putBlock 注册；
+            // 客户端 runLightUpdates 路径的 levelPos 无 asLong 注册，miss → 位解码垃圾坐标）
+            HashUtil.putBlock(HashUtil.hashPos(
+                    (long) pos.getX(), (long) pos.getY(), (long) pos.getZ()),
+                    pos.getX(), pos.getY(), pos.getZ());
             blockNodesToCheck.add(HashUtil.hashPos(
                     (long) pos.getX(), (long) pos.getY(), (long) pos.getZ()));
         }
@@ -218,17 +224,20 @@ taskLocal.clear(); // 批次入口
 
     private int propagateIncreases() {
         int i;
-        for (i = 0; increaseQueue.size() >= 2; i++) {
-            long pos = increaseQueue.dequeueLong();
+        // 队列条目 4-long（x,y,z,entry）——坐标随条目走，传播免 side-channel 反查（P1）
+        for (i = 0; increaseQueue.size() >= 4; i++) {
+            int x = (int) increaseQueue.dequeueLong();
+            int y = (int) increaseQueue.dequeueLong();
+            int z = (int) increaseQueue.dequeueLong();
             long entry = increaseQueue.dequeueLong();
-            int cur = getStoredLevel(pos);
+            int cur = getStoredLevel(x, y, z);
             int fromEntry = LightEngine.QueueEntry.getFromLevel(entry);
             if (LightEngine.QueueEntry.isIncreaseFromEmission(entry) && cur < fromEntry) {
-                setStoredLevel(pos, fromEntry);
+                setStoredLevel(x, y, z, fromEntry);
                 cur = fromEntry;
             }
             if (cur == fromEntry) {
-                propagateIncrease(pos, entry, cur);
+                propagateIncrease(x, y, z, entry, cur);
             }
         }
         return i;
@@ -236,39 +245,44 @@ taskLocal.clear(); // 批次入口
 
     private int propagateDecreases() {
         int i;
-        for (i = 0; decreaseQueue.size() >= 2; i++) {
-            long pos = decreaseQueue.dequeueLong();
+        for (i = 0; decreaseQueue.size() >= 4; i++) {
+            int x = (int) decreaseQueue.dequeueLong();
+            int y = (int) decreaseQueue.dequeueLong();
+            int z = (int) decreaseQueue.dequeueLong();
             long entry = decreaseQueue.dequeueLong();
-            propagateDecrease(pos, entry);
+            propagateDecrease(x, y, z, entry);
         }
         return i;
     }
 
-    void enqueueIncrease(long pos, long entry) {
-        increaseQueue.enqueue(pos);
+    void enqueueIncrease(int x, int y, int z, long entry) {
+        increaseQueue.enqueue(x);
+        increaseQueue.enqueue(y);
+        increaseQueue.enqueue(z);
         increaseQueue.enqueue(entry);
     }
 
-    void enqueueDecrease(long pos, long entry) {
-        decreaseQueue.enqueue(pos);
+    void enqueueDecrease(int x, int y, int z, long entry) {
+        decreaseQueue.enqueue(x);
+        decreaseQueue.enqueue(y);
+        decreaseQueue.enqueue(z);
         decreaseQueue.enqueue(entry);
     }
 
     // ==================== 存储读写 ====================
+    // 改传坐标（P1）：调用点（传播队列/checkNode）坐标已知——免 side-channel 反查。
 
-    private int getStoredLevel(long packedPos) {
-        IntBlockPos bp = IntBlockPos.getBlockPos(packedPos);
-        long sec = HashUtil.hashSection((long) (bp.x >> 4), (long) (bp.y >> 4), (long) (bp.z >> 4));
+    private int getStoredLevel(int x, int y, int z) {
+        long sec = HashUtil.hashSection((long) (x >> 4), (long) (y >> 4), (long) (z >> 4));
         DataLayer dl = localGet(sec);
-        return dl == null ? 0 : dl.get(bp.x & 15, bp.y & 15, bp.z & 15);
+        return dl == null ? 0 : dl.get(x & 15, y & 15, z & 15);
     }
 
-    private void setStoredLevel(long packedPos, int level) {
-        IntBlockPos bp = IntBlockPos.getBlockPos(packedPos);
-        long sec = HashUtil.hashSection((long) (bp.x >> 4), (long) (bp.y >> 4), (long) (bp.z >> 4));
-        DataLayer dl = localGetOrCreate(sec, ChunkPos.asLong(bp.x >> 4, bp.z >> 4));
-        dl.set(bp.x & 15, bp.y & 15, bp.z & 15, level);
-        markAffected(bp.x, bp.y, bp.z);
+    private void setStoredLevel(int x, int y, int z, int level) {
+        long sec = HashUtil.hashSection((long) (x >> 4), (long) (y >> 4), (long) (z >> 4));
+        DataLayer dl = localGetOrCreate(sec, ChunkPos.asLong(x >> 4, z >> 4));
+        dl.set(x & 15, y & 15, z & 15, level);
+        markAffected(x, y, z);
     }
 
     // ==================== checkNode（移植自 BlockLightEngine L26-43）====================
@@ -280,35 +294,33 @@ taskLocal.clear(); // 批次入口
 
         mutablePos.set(bp.x, bp.y, bp.z);
         BlockState state = getState(mutablePos);
-        int emission = getEmission(packedPos, state);
-        int cur = getStoredLevel(packedPos);
+        int emission = getEmission(bp.x, bp.y, bp.z, state);
+        int cur = getStoredLevel(bp.x, bp.y, bp.z);
 
         if (emission < cur) {
-            setStoredLevel(packedPos, 0);
-            enqueueDecrease(packedPos, LightEngine.QueueEntry.decreaseAllDirections(cur));
+            setStoredLevel(bp.x, bp.y, bp.z, 0);
+            enqueueDecrease(bp.x, bp.y, bp.z, LightEngine.QueueEntry.decreaseAllDirections(cur));
         } else {
-            enqueueDecrease(packedPos, PULL_LIGHT_IN_ENTRY);
+            enqueueDecrease(bp.x, bp.y, bp.z, PULL_LIGHT_IN_ENTRY);
         }
         if (emission > 0) {
-            enqueueIncrease(packedPos,
+            enqueueIncrease(bp.x, bp.y, bp.z,
                     LightEngine.QueueEntry.increaseLightFromEmission(emission, isEmptyShape(state)));
         }
     }
 
     // ==================== propagateIncrease（移植自 BlockLightEngine L46-79）====================
 
-    private void propagateIncrease(long packedPos, long queueEntry, int lightLevel) {
+    private void propagateIncrease(int srcX, int srcY, int srcZ, long queueEntry, int lightLevel) {
         BlockState blockstate = null;
-        IntBlockPos src = IntBlockPos.getBlockPos(packedPos);
 
         for (Direction dir : PROPAGATION_DIRECTIONS) {
             if (!LightEngine.QueueEntry.shouldPropagateInDirection(queueEntry, dir)) continue;
 
-            // C2：内联 BlockPos.offset——复用 src（省 offset 内部反查 + 反查 nPos 两次 CHM.get）
-            int nbpX = src.x + dir.getStepX();
-            int nbpY = src.y + dir.getStepY();
-            int nbpZ = src.z + dir.getStepZ();
-            long nPos = HashUtil.hashPos((long) nbpX, (long) nbpY, (long) nbpZ);
+            // C2：内联 BlockPos.offset——src 坐标直接来自队列（免反查）
+            int nbpX = srcX + dir.getStepX();
+            int nbpY = srcY + dir.getStepY();
+            int nbpZ = srcZ + dir.getStepZ();
             long nSec = HashUtil.hashSection((long) (nbpX >> 4), (long) (nbpY >> 4), (long) (nbpZ >> 4));
             DataLayer ndl = localGet(nSec); // 按需建层：先 get，需要写时才 getOrCreate（消除传播白建空层积累）
             int nVal = ndl == null ? 0 : ndl.get(nbpX & 15, nbpY & 15, nbpZ & 15);
@@ -321,18 +333,16 @@ taskLocal.clear(); // 批次入口
             int afterOpacity = lightLevel - getOpacity(bs1, mutablePos);
             if (afterOpacity <= nVal) continue;
 
-            // A'：putBlock 后移——白检查不注册；shapeOccludes/markAffected/
-            // setStoredLevel/enqueueIncrease 反查全在其后。
-            HashUtil.putBlock(nPos, nbpX, nbpY, nbpZ);
+            // P1：不再 putBlock 注册——队列存坐标，无 side-channel 反查
 
             if (blockstate == null) {
                 blockstate = LightEngine.QueueEntry.isFromEmptyShape(queueEntry)
                         ? Blocks.AIR.defaultBlockState()
-                        : getState(mutablePos.set(src.x, src.y, src.z));
+                        : getState(mutablePos.set(srcX, srcY, srcZ));
             }
             // 形状检查跳过：仅当两方块都 isEmptyShape 才跳过。
             if (!(isEmptyShape(blockstate) && isEmptyShape(bs1))) {
-                if (shapeOccludes(packedPos, blockstate, nPos, bs1, dir)) continue;
+                if (shapeOccludes(srcX, srcY, srcZ, blockstate, nbpX, nbpY, nbpZ, bs1, dir)) continue;
             }
 
             if (ndl == null) {
@@ -341,7 +351,7 @@ taskLocal.clear(); // 批次入口
             ndl.set(nbpX & 15, nbpY & 15, nbpZ & 15, afterOpacity);
             markAffected(nbpX, nbpY, nbpZ);
             if (afterOpacity > 1) {
-                enqueueIncrease(nPos, LightEngine.QueueEntry.increaseSkipOneDirection(
+                enqueueIncrease(nbpX, nbpY, nbpZ, LightEngine.QueueEntry.increaseSkipOneDirection(
                         afterOpacity, isEmptyShape(bs1), dir.getOpposite()));
             }
         }
@@ -349,18 +359,16 @@ taskLocal.clear(); // 批次入口
 
     // ==================== propagateDecrease（移植自 BlockLightEngine L82-109）====================
 
-    private void propagateDecrease(long packedPos, long lightLevel) {
+    private void propagateDecrease(int srcX, int srcY, int srcZ, long lightLevel) {
         int fromLevel = LightEngine.QueueEntry.getFromLevel(lightLevel);
-        IntBlockPos src = IntBlockPos.getBlockPos(packedPos);
 
         for (Direction dir : PROPAGATION_DIRECTIONS) {
             if (!LightEngine.QueueEntry.shouldPropagateInDirection(lightLevel, dir)) continue;
 
-            // C2：内联 BlockPos.offset——复用 src（省 offset 内部反查 + 反查 nPos 两次 CHM.get）
-            int nbpX = src.x + dir.getStepX();
-            int nbpY = src.y + dir.getStepY();
-            int nbpZ = src.z + dir.getStepZ();
-            long nPos = HashUtil.hashPos((long) nbpX, (long) nbpY, (long) nbpZ);
+            // C2：内联 BlockPos.offset——src 坐标直接来自队列（免反查）
+            int nbpX = srcX + dir.getStepX();
+            int nbpY = srcY + dir.getStepY();
+            int nbpZ = srcZ + dir.getStepZ();
             long nSec = HashUtil.hashSection((long) (nbpX >> 4), (long) (nbpY >> 4), (long) (nbpZ >> 4));
             if (!localContains(nSec)) continue;
 
@@ -369,26 +377,24 @@ taskLocal.clear(); // 批次入口
             int nVal = ndl.get(nbpX & 15, nbpY & 15, nbpZ & 15);
             if (nVal == 0) continue;
 
-            // A'：putBlock 后移——白检查不注册；getEmission(nPos)/markAffected/
-            // enqueueDecrease/enqueueIncrease 反查全在其后。
-            HashUtil.putBlock(nPos, nbpX, nbpY, nbpZ);
+            // P1：不再 putBlock 注册——队列存坐标，无 side-channel 反查
 
             if (nVal <= fromLevel - 1) {
                 mutablePos.set(nbpX, nbpY, nbpZ);
                 BlockState state = getState(mutablePos);
-                int emission = getEmission(nPos, state);
+                int emission = getEmission(nbpX, nbpY, nbpZ, state);
                 ndl.set(nbpX & 15, nbpY & 15, nbpZ & 15, 0);
                 markAffected(nbpX, nbpY, nbpZ);
                 if (emission < nVal) {
-                    enqueueDecrease(nPos,
+                    enqueueDecrease(nbpX, nbpY, nbpZ,
                             LightEngine.QueueEntry.decreaseSkipOneDirection(nVal, dir.getOpposite()));
                 }
                 if (emission > 0) {
-                    enqueueIncrease(nPos,
+                    enqueueIncrease(nbpX, nbpY, nbpZ,
                             LightEngine.QueueEntry.increaseLightFromEmission(emission, isEmptyShape(state)));
                 }
             } else {
-                enqueueIncrease(nPos,
+                enqueueIncrease(nbpX, nbpY, nbpZ,
                         LightEngine.QueueEntry.increaseOnlyOneDirection(nVal, false, dir.getOpposite()));
             }
         }
@@ -396,10 +402,9 @@ taskLocal.clear(); // 批次入口
 
     // ==================== emission（移植自 BlockLightEngine L111-114）====================
 
-    private int getEmission(long packedPos, BlockState state) {
+    private int getEmission(int x, int y, int z, BlockState state) {
         int emission = state.getLightEmission(chunkSource.getLevel(), mutablePos);
-        IntBlockPos bp = IntBlockPos.getBlockPos(packedPos);
-        long sec = HashUtil.hashSection((long) (bp.x >> 4), (long) (bp.y >> 4), (long) (bp.z >> 4));
+        long sec = HashUtil.hashSection((long) (x >> 4), (long) (y >> 4), (long) (z >> 4));
         return emission > 0 && localContains(sec) ? emission : 0;
     }
 
@@ -412,7 +417,8 @@ taskLocal.clear(); // 批次入口
         if (lc != null) {
             lc.findBlockLightSources((blockPos, state) -> {
                 int emission = state.getLightEmission(chunkSource.getLevel(), blockPos);
-                enqueueIncrease(blockPos.asLong(),
+                // P1：免 asLong（不注册）——enqueue 直接带坐标
+                enqueueIncrease(blockPos.getX(), blockPos.getY(), blockPos.getZ(),
                         LightEngine.QueueEntry.increaseLightFromEmission(emission, isEmptyShape(state)));
             });
             }
@@ -494,15 +500,15 @@ taskLocal.clear(); // 批次入口
         return !state.canOcclude() || !state.useShapeForLightOcclusion();
     }
 
-    private boolean shapeOccludes(long pos1, BlockState state1, long pos2, BlockState state2, Direction dir) {
-        VoxelShape shape1 = getOcclusionShape(state1, pos1, dir);
-        VoxelShape shape2 = getOcclusionShape(state2, pos2, dir.getOpposite());
+    private boolean shapeOccludes(int x1, int y1, int z1, BlockState state1,
+            int x2, int y2, int z2, BlockState state2, Direction dir) {
+        VoxelShape shape1 = getOcclusionShape(state1, x1, y1, z1, dir);
+        VoxelShape shape2 = getOcclusionShape(state2, x2, y2, z2, dir.getOpposite());
         return Shapes.faceShapeOccludes(shape1, shape2);
     }
 
-    private VoxelShape getOcclusionShape(BlockState state, long pos, Direction dir) {
-        IntBlockPos bp = IntBlockPos.getBlockPos(pos);
-        mutablePos.set(bp.x, bp.y, bp.z);
+    private VoxelShape getOcclusionShape(BlockState state, int x, int y, int z, Direction dir) {
+        mutablePos.set(x, y, z);
         return LightEngine.getOcclusionShape(chunkSource.getLevel(), mutablePos, state, dir);
     }
 }

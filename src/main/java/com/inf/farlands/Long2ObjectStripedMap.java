@@ -26,7 +26,7 @@ import java.util.function.Predicate;
  */
 public final class Long2ObjectStripedMap<V> {
 
-    private static final int SEG_BITS = 6;
+    private static final int SEG_BITS = 8;
     private static final int SEG_COUNT = 1 << SEG_BITS;
     private static final int SEG_MASK = SEG_COUNT - 1;
 
