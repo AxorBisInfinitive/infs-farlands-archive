@@ -4,8 +4,6 @@ import com.inf.farlands.Long2ObjectStripedMap;
 
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 
-import java.util.concurrent.ConcurrentHashMap;
-
 import net.minecraft.world.level.chunk.DataLayer;
 
 /**
@@ -19,8 +17,11 @@ import net.minecraft.world.level.chunk.DataLayer;
 public class FarLandsDataLayerStorage {
     private final Long2ObjectStripedMap<DataLayer> map = new Long2ObjectStripedMap<>(1 << 16);
 
-    /** chunkKey → 该 chunk 的 section key 集合（removeChunk O(k) 用，替代全遍历）。 */
-    private final ConcurrentHashMap<Long, LongOpenHashSet> chunkSections = new ConcurrentHashMap<>();
+    /** chunkKey → 该 chunk 的 section key 集合（removeChunk O(k) 用，替代全遍历）。
+     * O2：StripedMap 替代 CHM&lt;Long,...&gt;——建层热路径 computeIfAbsent 的 Long 装箱
+     * （JFR 3.2G）。返回 set 引用后锁外 synchronized(set) 操作（与 CHM 语义一致）。 */
+    private final Long2ObjectStripedMap<LongOpenHashSet> chunkSections =
+            new Long2ObjectStripedMap<>(1 << 14);
 
     public DataLayer get(long key) {
         return map.get(key);

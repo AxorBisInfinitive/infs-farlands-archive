@@ -80,14 +80,18 @@ public class FarLandsSkyLightEngine implements LayerLightEventListener {
     // 保留数组，一次预分配复用）。----
     private final Long2ObjectOpenHashMap<DataLayer> taskLocal = new Long2ObjectOpenHashMap<>(1024);
 
-    // M3：getState section 缓存（传播批次内 section 聚集——省 CHM.get + Integer 装箱 15.9G）。
-    // 任务入口清空（processBlocksChanged/runPropagation/runLightUpdates 的 taskLocal.clear 处）——
-    // 防跨任务读旧 section（客户端 replaceWithPacketData 换新对象）；服务端 fill 原地改 section
+    // M3/O1：getState section 缓存（2-slot LRU——垂直传播 src/邻居 A/B section 交替，
+    // 1-slot 反复 miss 装箱 3.6G；2-slot 正好覆盖）。任务入口清空——防跨任务读旧
+    // section（客户端 replaceWithPacketData 换新对象）；服务端 fill 原地改 section
     // （setBlockState 同对象引用）→ 缓存读到更新内容，安全。
-    private int lastSecX = Integer.MIN_VALUE;
-    private int lastSecY = Integer.MIN_VALUE;
-    private int lastSecZ = Integer.MIN_VALUE;
-    private LevelChunkSection lastSec;
+    private int lastSecX1 = Integer.MIN_VALUE;
+    private int lastSecY1 = Integer.MIN_VALUE;
+    private int lastSecZ1 = Integer.MIN_VALUE;
+    private LevelChunkSection lastSec1;
+    private int lastSecX2 = Integer.MIN_VALUE;
+    private int lastSecY2 = Integer.MIN_VALUE;
+    private int lastSecZ2 = Integer.MIN_VALUE;
+    private LevelChunkSection lastSec2;
 
     private DataLayer localGet(long sec) {
         DataLayer dl = taskLocal.get(sec);
@@ -936,31 +940,42 @@ clearSectionCache(); // M3 任务入口
 
     // ==================== 方块访问 ====================
 
-    /** M3：任务入口清 section 缓存（防跨任务读旧 section——客户端包替换新对象）。 */
+    /** M3/O1：任务入口清 section 缓存（2-slot，防跨任务读旧 section——客户端包替换新对象）。 */
     private void clearSectionCache() {
-        this.lastSecX = Integer.MIN_VALUE;
-        this.lastSecY = Integer.MIN_VALUE;
-        this.lastSecZ = Integer.MIN_VALUE;
-        this.lastSec = null;
+        this.lastSecX1 = Integer.MIN_VALUE;
+        this.lastSecY1 = Integer.MIN_VALUE;
+        this.lastSecZ1 = Integer.MIN_VALUE;
+        this.lastSec1 = null;
+        this.lastSecX2 = Integer.MIN_VALUE;
+        this.lastSecY2 = Integer.MIN_VALUE;
+        this.lastSecZ2 = Integer.MIN_VALUE;
+        this.lastSec2 = null;
     }
 
-    /** M3：坐标版 getState + section 缓存——传播调用点坐标已知（省 mutablePos + CHM.get 装箱）。
-     * null section → BEDROCK 语义与 getChunk null → BEDROCK 一致。 */
+    /** M3/O1：坐标版 getState + 2-slot section 缓存——传播调用点坐标已知（省 mutablePos +
+     * CHM.get 装箱）。null section → BEDROCK 语义与 getChunk null → BEDROCK 一致。 */
     private BlockState getState(int x, int y, int z) {
         int sx = x >> 4, sy = y >> 4, sz = z >> 4;
         LevelChunkSection s;
-        if (sx == this.lastSecX && sy == this.lastSecY && sz == this.lastSecZ) {
-            s = this.lastSec;
+        if (sx == this.lastSecX1 && sy == this.lastSecY1 && sz == this.lastSecZ1) {
+            s = this.lastSec1;
+        } else if (sx == this.lastSecX2 && sy == this.lastSecY2 && sz == this.lastSecZ2) {
+            s = this.lastSec2;
         } else {
             LightChunk lc = getChunk(sx, sz);
             if (lc == null) {
                 return Blocks.BEDROCK.defaultBlockState();
             }
             s = lc instanceof WindowedChunk wc ? wc.windowedAllSections().get(sy) : null;
-            this.lastSecX = sx;
-            this.lastSecY = sy;
-            this.lastSecZ = sz;
-            this.lastSec = s;
+            // LRU：旧 slot1 降级 slot2，新值进 slot1
+            this.lastSecX2 = this.lastSecX1;
+            this.lastSecY2 = this.lastSecY1;
+            this.lastSecZ2 = this.lastSecZ1;
+            this.lastSec2 = this.lastSec1;
+            this.lastSecX1 = sx;
+            this.lastSecY1 = sy;
+            this.lastSecZ1 = sz;
+            this.lastSec1 = s;
         }
         if (s != null) {
             // N1：列掩码快路径——该行无方块（空气）→ 直接 AIR 常量（免 palette 查找——
