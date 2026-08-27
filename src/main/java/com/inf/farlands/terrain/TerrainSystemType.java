@@ -18,5 +18,7 @@ public enum TerrainSystemType {
     /** Mandelbulb（n=8）：整个 ±2.14B 世界 = 一个巨型分形花朵，纯多项式判定、与种子无关。 */
     MANDELBULB,
     /** Infdev 20100226：第一个无限世界版本（2010-02-26）的原样地形——4×4 周期微丘草面（64±4）+ y<0 基岩，无洞穴/水/树。 */
-    INFDEV_20100226
+    INFDEV_20100226,
+    /** Mandelbox：整个世界一个分形（box fold + sphere fold），scale=2^30，纯折叠/缩放无超越函数。 */
+    MANDELBOX
 }
