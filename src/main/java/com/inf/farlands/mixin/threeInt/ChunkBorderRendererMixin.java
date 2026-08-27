@@ -14,9 +14,11 @@ import net.minecraft.world.level.ChunkPos;
 import org.joml.Matrix4f;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * 自定义区块线（三层，粒度从粗到细）：
@@ -31,12 +33,13 @@ import org.spongepowered.asm.mixin.Unique;
  * 极端 Y 下 secY*16+32 会溢出 int，double 全程规避）；每条线 4 顶点
  * （首尾重合 = GL_LINE_STRIP 退化线段断线，必须）。
  */
-// priority = 100（后应用）：与 Iris 的 MixinChunkBorderRenderer（priority 1000）冲突——
-// Iris 想在 vanilla render 内 @Redirect isCameraChunk/isSubChunkBorder（丢弃特定线段），
-// 我们的 @Overwrite 整个 render（三层区块线 #29）若先应用，方法带 merged 标记 →
-// Iris 注入被拒 → MixinTransformerError CTD（2026-08-27 实测）。后应用：Iris 先注入
-// 原版成功 → 我们 @Overwrite 覆盖（Iris 的抑制丢失无感——其锚定 vanilla 结构，与我们无关）。
-@Mixin(value = ChunkBorderRenderer.class, priority = 100)
+// 与 Iris 的 MixinChunkBorderRenderer（@Redirect isCameraChunk/isSubChunkBorder 丢弃
+// vanilla 区块线特定线段）冲突：@Overwrite 会 merged 方法 → Iris 注入被拒/0 target →
+// MixinTransformerError CTD（2026-08-27 两次实测）。且本环境 priority 不影响应用顺序
+// （我们的 mixin 恒先应用，priority=100/1000 均无效）。改用 @Inject HEAD + cancel：
+// 方法不 merged → Iris 正常注入原版；运行时我们画三层区块线后 cancel 跳过原版
+// （Iris 的抑制随之不执行——其锚定 vanilla 结构，与我们无关，无感）。
+@Mixin(ChunkBorderRenderer.class)
 public class ChunkBorderRendererMixin implements WorldBoxRenderer {
 
     @Shadow
@@ -108,8 +111,9 @@ public class ChunkBorderRendererMixin implements WorldBoxRenderer {
     }
 
     @SuppressWarnings("null")
-    @Overwrite
-    public void render(PoseStack poseStack, MultiBufferSource bufferSource, double camX, double camY, double camZ) {
+    @Inject(method = "render", at = @At("HEAD"), cancellable = true)
+    private void farlands$render(PoseStack poseStack, MultiBufferSource bufferSource, double camX, double camY,
+            double camZ, CallbackInfo ci) {
         Entity entity = this.minecraft.gameRenderer.getMainCamera().getEntity();
         ChunkPos chunkpos = entity.chunkPosition();
         int secY = Mth.floorDiv(entity.getBlockY(), 16);
@@ -206,6 +210,8 @@ public class ChunkBorderRendererMixin implements WorldBoxRenderer {
                 addLine(white, matrix4f, x, y, f3, x, y, f3 + 16.0F, 1.0F, 1.0F, 1.0F);
             }
         }
+        // 跳过原版区块线（含 Iris 注入的抑制逻辑）——三层自定义网格已画完
+        ci.cancel();
     }
 
     /**
