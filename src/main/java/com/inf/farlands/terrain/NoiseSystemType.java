@@ -11,5 +11,7 @@ public enum NoiseSystemType {
     /** 谢尔宾斯基海绵：全局三进制分形，黑曜石实心，任意坐标直接判定。 */
     MENGER_SPONGE,
     /** 谢尔宾斯基棱锥：巨型黑曜石镂空棱锥分形，底 y=-2^30 → 顶 y=2^30-1，居中。 */
-    SIERPINSKI_PYRAMID
+    SIERPINSKI_PYRAMID,
+    /** 3D 确定性单元迷宫：单一连通、壳上仅两口（入口 x=y=z=-2.14B / 出口 x=y=z=2.14B）。 */
+    MAZE_3D
 }

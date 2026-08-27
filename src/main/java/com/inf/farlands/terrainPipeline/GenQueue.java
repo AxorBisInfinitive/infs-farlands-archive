@@ -422,7 +422,7 @@ public final class GenQueue {
                 } else {
                     InfFarlands.LOGGER.error("farlands: light failed chunk={}", chunk.getPos(), t);
                 }
-                AtomicBoolean inFlight = LIGHT_IN_FLIGHT.remove(key);
+                LIGHT_IN_FLIGHT.remove(key);
                 if (FarLandsGenState.hasAnyGen(chunk)) {
                     notifyGenerated(chunk); // 光照期间新 GEN 未被播种覆盖 → 下一批
                 }
