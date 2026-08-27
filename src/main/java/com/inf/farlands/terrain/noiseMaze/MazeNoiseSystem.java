@@ -58,6 +58,8 @@ public final class MazeNoiseSystem implements NoiseSystem {
 
     private static final double MAT_FREQ = 1.0 / 32.0; // 材质噪声低频
     private static final long MAT_SALT = 0x9E3779B97F4A7C15L;
+    /** 悬空藤蔓链向上扫描上限（格数）：找链上第一个有壁格的方向。 */
+    private static final int MAX_VINE_SCAN = 64;
     /** 门面方向盐，code：0=+X/-X、1=+Y/-Y、2=+Z/-Z。 */
     private static final long[] DIR_SALT = { 0x1111111111111111L, 0x2222222222222222L, 0x3333333333333333L };
 
@@ -225,7 +227,7 @@ public final class MazeNoiseSystem implements NoiseSystem {
             if (rx <= CELL_XZ - 1 && rz <= CELL_XZ - 1) { // Y 隔断面 3×3
                 if (isOpen(gx, gy, gz, 0, 1, 0)) {
                     // 垂直井口开口：贴壁列挂藤蔓（衔接隔断层 1 格，玩家可全高攀爬）
-                    int dir = vineWallDir(gx, gy, gz);
+                    int dir = vineDir(gx, gy, gz);
                     if (dir == 0 && rx == 1 && rz == 0) return VINE_NORTH;
                     if (dir == 1 && rx == 0 && rz == 1) return VINE_WEST;
                     if (dir == 2 && rx == 2 && rz == 1) return VINE_EAST;
@@ -245,10 +247,11 @@ public final class MazeNoiseSystem implements NoiseSystem {
         if (!u.valid[id]) {
             return wall(x, y, z); // 无效格（非树节点）
         }
-        // 藤蔓：垂直井（与 gy±1 打通）内贴壁中央列，从通道底到通道顶全高连续
+        // 藤蔓：垂直井（与 gy±1 打通）内贴壁中央列，从通道底到通道顶全高连续。
+        // 当前格无壁（四叉）时链方向向上扫描（悬空链：由上方藤蔓支撑，穿过无壁段）。
         if (ry <= CELL_Y - 1 && rx <= CELL_XZ - 1
                 && (isOpen(gx, gy, gz, 0, 1, 0) || isOpen(gx, gy, gz, 0, -1, 0))) {
-            int dir = vineWallDir(gx, gy, gz);
+            int dir = vineDir(gx, gy, gz);
             if (dir == 0 && rz == 0 && rx == 1) return VINE_NORTH;
             if (dir == 1 && rx == 0 && rz == 1) return VINE_WEST;
             if (dir == 2 && rx == 2 && rz == 1) return VINE_EAST;
@@ -257,8 +260,35 @@ public final class MazeNoiseSystem implements NoiseSystem {
         return AIR;
     }
 
-    /** 垂直井贴壁方向：确定性顺序 -Z, -X, +X, +Z 选第一个实心水平隔断；无壁返回 -1。 */
-    private int vineWallDir(int gx, int gy, int gz) {
+    /** 藤蔓链方向：当前格 4 方向第一个实心水平隔断；无壁则向上沿垂直井链扫描，
+     *  找链上第一个有壁格的方向（链由该格向下延伸，无壁段由上方藤蔓支撑 = 悬空）。
+     *  整条链无壁或超扫描上限 → -1（不挂）。 */
+    private int vineDir(int gx, int gy, int gz) {
+        int dir = vineWallDirLocal(gx, gy, gz);
+        if (dir != -1) {
+            return dir;
+        }
+        int gy2 = gy + 1;
+        int scan = 0;
+        while (scan < MAX_VINE_SCAN) {
+            if (!fullyInWorld(gx, gy2, gz)) {
+                return -1; // 世界顶
+            }
+            dir = vineWallDirLocal(gx, gy2, gz);
+            if (dir != -1) {
+                return dir;
+            }
+            if (!isOpen(gx, gy2, gz, 0, 1, 0)) {
+                return -1; // 链顶无壁：整条链无可依附方向
+            }
+            gy2++;
+            scan++;
+        }
+        return -1;
+    }
+
+    /** 当前格的贴壁方向：确定性顺序 -Z, -X, +X, +Z 选第一个实心水平隔断；无壁返回 -1。 */
+    private int vineWallDirLocal(int gx, int gy, int gz) {
         if (!isOpen(gx, gy, gz, 0, 0, -1)) return 0; // -Z 壁
         if (!isOpen(gx, gy, gz, -1, 0, 0)) return 1; // -X 壁
         if (!isOpen(gx, gy, gz, 1, 0, 0)) return 2; // +X 壁
