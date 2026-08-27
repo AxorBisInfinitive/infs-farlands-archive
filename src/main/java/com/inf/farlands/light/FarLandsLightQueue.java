@@ -1,6 +1,8 @@
 package com.inf.farlands.light;
 
 import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
+import it.unimi.dsi.fastutil.longs.LongArrays;
 import it.unimi.dsi.fastutil.longs.LongPriorityQueue;
 import it.unimi.dsi.fastutil.longs.LongPriorityQueues;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
@@ -114,22 +116,24 @@ public final class FarLandsLightQueue {
     }
 
     /** P2：玩家位置变化 → 队列按距玩家距离重排（近的先处理——原 FIFO 远处先入队先处理，
-     * 玩家附近光照延后）。无分配 comparator（ChunkPos.getX/Z 静态）。与 nextDirty 同锁互斥。 */
+     * 玩家附近光照延后）。无分配 comparator（ChunkPos.getX/Z 静态）。与 nextDirty 同锁互斥。
+     * 动态收集（LongArrayList）——不用 size() 预分配数组（并发入队时 size 竞态 → 越界/
+     * 少放回 → 任务丢 → inFlight 永久 true → §5 滞留 → 空缺）。 */
     public void rebuildQueue() {
         synchronized (pendingWork) {
             if (pendingWork.isEmpty()) {
                 return;
             }
-            long[] keys = new long[pendingWork.size()];
-            int n = 0;
+            LongArrayList keys = new LongArrayList();
             while (!pendingWork.isEmpty()) {
-                keys[n++] = pendingWork.dequeueLong();
+                keys.add(pendingWork.dequeueLong());
             }
-            it.unimi.dsi.fastutil.longs.LongArrays.quickSort(keys, 0, n, (a, b) ->
+            long[] arr = keys.toLongArray();
+            LongArrays.quickSort(arr, 0, arr.length, (a, b) ->
                     Integer.compare(com.inf.farlands.terrainPipeline.GenQueue.priorityOf(a),
                             com.inf.farlands.terrainPipeline.GenQueue.priorityOf(b)));
-            for (int i = 0; i < n; i++) {
-                pendingWork.enqueue(keys[i]);
+            for (long k : arr) {
+                pendingWork.enqueue(k);
             }
         }
     }
