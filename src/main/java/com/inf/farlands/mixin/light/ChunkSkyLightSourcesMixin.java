@@ -4,7 +4,6 @@ import com.inf.farlands.Config;
 import com.inf.farlands.WindowedChunk;
 import com.inf.farlands.light.ISkyLightSourcesAccessor;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.BitStorage;
@@ -40,9 +39,19 @@ public class ChunkSkyLightSourcesMixin implements ISkyLightSourcesAccessor {
      * 2^31-1 无法覆盖 ±2.14B——stored = sourceY - minY 在负 Y 为负、极端正 Y 超界）。
      * 未设置 = minY（无光源），与 BitStorage 默认语义等价。heightmap 字段保留但不再
      * 使用（fixBits/@ModifyArg 改的是构造创建的 BitStorage 位数，无害）。
+     *
+     * M5：volatile int[256] 替代 CHM&lt;Integer,Integer&gt;——fillFrom 单写（gen 线程）构建
+     * 新数组 volatile 发布 → light 线程播种读（happens-before 由 lightChunk 队列链保证）——
+     * 消 Integer 装箱（JFR 4.4G）+ CHM 结构。构造 RETURN 填 minY（fillFrom 前
+     * getHighestLowestSourceY 的 MIN_VALUE 检查正确）。
      */
     @Unique
-    private final ConcurrentHashMap<Integer, Integer> sourceMap = new ConcurrentHashMap<>();
+    private volatile int[] source = new int[256];
+
+    @Inject(method = "<init>(Lnet/minecraft/world/level/LevelHeightAccessor;)V", at = @At("RETURN"))
+    private void initSourceArray(LevelHeightAccessor level, CallbackInfo ci) {
+        java.util.Arrays.fill(this.source, this.minY);
+    }
 
     @Shadow @Final @Mutable
     private BitStorage heightmap;
@@ -79,19 +88,18 @@ public class ChunkSkyLightSourcesMixin implements ISkyLightSourcesAccessor {
 
     @Overwrite
     private void set(int index, int value) {
-        sourceMap.put(index, value);
+        this.source[index] = value;
     }
 
     @Overwrite
     private int get(int index) {
-        Integer v = sourceMap.get(index);
-        return v != null ? v : this.minY;
+        return this.source[index];
     }
 
     @Overwrite
     public int getHighestLowestSourceY() {
         int i = this.minY;
-        for (int v : sourceMap.values()) {
+        for (int v : this.source) {
             if (v > i) {
                 i = v;
             }
@@ -101,11 +109,11 @@ public class ChunkSkyLightSourcesMixin implements ISkyLightSourcesAccessor {
 
     @Overwrite
     private void fill(int value) {
-        if (value == this.minY) {
-            sourceMap.clear(); // fillFrom 只调 fill(minY)（L36）——未设置 = minY，清空等价
-        } else {
-            sourceMap.replaceAll((k, v) -> value);
-        }
+        // M5：新建数组 + volatile 发布（fillFrom 前 getHighestLowestSourceY 读旧数组——
+        // 旧数组内容 = 上次 fill 结果，fill(minY) 语义 = 全部无源 = minY，兼容）。
+        int[] arr = new int[256];
+        java.util.Arrays.fill(arr, value);
+        this.source = arr;
     }
 
     /**
@@ -146,12 +154,16 @@ public class ChunkSkyLightSourcesMixin implements ISkyLightSourcesAccessor {
         }
         int[] nonEmpty = n == buf.length ? buf : java.util.Arrays.copyOf(buf, n);
         java.util.Arrays.sort(nonEmpty); // 升序；findLowestSourceYAll 倒序遍历
+        // M5：局部数组构建 + volatile 发布（gen 线程写 → light 线程播种读，happens-before
+        // 由 lightChunk 队列链保证）——免 CHM 装箱。
+        int[] arr = new int[256];
         for (int gx = 0; gx < 16; gx++) {
             for (int gz = 0; gz < 16; gz++) {
                 int lowest = this.findLowestSourceYAll(chunk, all, nonEmpty, gx, gz);
-                this.set(gx + gz * 16, Math.max(lowest, this.minY));
+                arr[gx + gz * 16] = Math.max(lowest, this.minY);
             }
         }
+        this.source = arr;
         this.farlandsFillFromDone = true;
     }
 

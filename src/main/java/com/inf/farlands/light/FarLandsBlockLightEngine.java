@@ -20,6 +20,7 @@ import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.DataLayer;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.LightChunk;
 import net.minecraft.world.level.chunk.LightChunkGetter;
 import net.minecraft.world.level.lighting.LayerLightEventListener;
@@ -43,9 +44,9 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
     private static final Direction[] PROPAGATION_DIRECTIONS = Direction.values();
 
     final FarLandsDataLayerStorage storage;
-    // 初始 131072（4-long/条目后容量翻倍）：传播 enqueue 巨量（65536 仍扩容，JFR resize 9.3G）
-    private final LongArrayFIFOQueue increaseQueue = new LongArrayFIFOQueue(131072);
-    private final LongArrayFIFOQueue decreaseQueue = new LongArrayFIFOQueue(131072);
+    // M1：LongRingQueue（enqueue 扩容、dequeue 不缩容）——fastutil 扩-缩震荡 → JFR resize 269GB
+    private final LongRingQueue increaseQueue = new LongRingQueue(131072);
+    private final LongRingQueue decreaseQueue = new LongRingQueue(131072);
     final LongOpenHashSet blockNodesToCheck = new LongOpenHashSet(512, 0.5F);
     private final Object queueLock = new Object();
 
@@ -60,6 +61,13 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
     // ---- 传播批次局部缓存：引用共享，纯读加速（省 CHM 装箱）。任务内单线程。
     // 预分配 1024（传播批次访问 section 数可达几百——消 rehash；clear 保留数组复用）。----
     private final Long2ObjectOpenHashMap<DataLayer> taskLocal = new Long2ObjectOpenHashMap<>(1024);
+
+    // M3：getState section 缓存（传播批次内 section 聚集——省 CHM.get + Integer 装箱）。
+    // 任务入口清空（processBlocksChanged/runPropagation/runLightUpdates 的 taskLocal.clear 处）。
+    private int lastSecX = Integer.MIN_VALUE;
+    private int lastSecY = Integer.MIN_VALUE;
+    private int lastSecZ = Integer.MIN_VALUE;
+    private LevelChunkSection lastSec;
 
     private DataLayer localGet(long sec) {
         DataLayer dl = taskLocal.get(sec);
@@ -141,6 +149,7 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
     public void processBlocksChanged(int chunkX, int chunkZ, Set<BlockPos> positions,
             Map<Integer, Boolean> sectionChanges) {
         taskLocal.clear(); // 批次入口
+        clearSectionCache(); // M3 任务入口
         blockNodesToCheck.clear(); // 防池化复用残留（任务路径不经 blockNodesToCheck）
         if (sectionChanges != null) {
             for (Map.Entry<Integer, Boolean> e : sectionChanges.entrySet()) {
@@ -161,6 +170,7 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
      */
     public void runPropagation() {
         taskLocal.clear(); // 批次入口；播种后传播
+        clearSectionCache(); // M3 任务入口
         propagateDecreases();
         propagateIncreases();
         clearChunkCache();
@@ -183,6 +193,7 @@ public class FarLandsBlockLightEngine implements LayerLightEventListener {
     public int runLightUpdates() {
         synchronized (queueLock) {
 taskLocal.clear(); // 批次入口
+clearSectionCache(); // M3 任务入口
             var it = blockNodesToCheck.iterator();
             while (it.hasNext()) checkNode(it.nextLong());
             blockNodesToCheck.clear();
@@ -293,7 +304,7 @@ taskLocal.clear(); // 批次入口
         if (!localContains(sec)) return;
 
         mutablePos.set(bp.x, bp.y, bp.z);
-        BlockState state = getState(mutablePos);
+        BlockState state = getState(bp.x, bp.y, bp.z);
         int emission = getEmission(bp.x, bp.y, bp.z, state);
         int cur = getStoredLevel(bp.x, bp.y, bp.z);
 
@@ -329,7 +340,7 @@ taskLocal.clear(); // 批次入口
             if (reduced <= nVal) continue;
 
             mutablePos.set(nbpX, nbpY, nbpZ);
-            BlockState bs1 = getState(mutablePos);
+            BlockState bs1 = getState(nbpX, nbpY, nbpZ);
             int afterOpacity = lightLevel - getOpacity(bs1, mutablePos);
             if (afterOpacity <= nVal) continue;
 
@@ -338,7 +349,7 @@ taskLocal.clear(); // 批次入口
             if (blockstate == null) {
                 blockstate = LightEngine.QueueEntry.isFromEmptyShape(queueEntry)
                         ? Blocks.AIR.defaultBlockState()
-                        : getState(mutablePos.set(srcX, srcY, srcZ));
+                        : getState(srcX, srcY, srcZ);
             }
             // 形状检查跳过：仅当两方块都 isEmptyShape 才跳过。
             if (!(isEmptyShape(blockstate) && isEmptyShape(bs1))) {
@@ -381,7 +392,7 @@ taskLocal.clear(); // 批次入口
 
             if (nVal <= fromLevel - 1) {
                 mutablePos.set(nbpX, nbpY, nbpZ);
-                BlockState state = getState(mutablePos);
+                BlockState state = getState(nbpX, nbpY, nbpZ);
                 int emission = getEmission(nbpX, nbpY, nbpZ, state);
                 ndl.set(nbpX & 15, nbpY & 15, nbpZ & 15, 0);
                 markAffected(nbpX, nbpY, nbpZ);
@@ -474,20 +485,33 @@ taskLocal.clear(); // 批次入口
 
     // ==================== 方块访问 ====================
 
-    private BlockState getState(BlockPos pos) {
-        int cx = pos.getX() >> 4;
-        int cz = pos.getZ() >> 4;
-        LightChunk lc = getChunk(cx, cz);
-        if (lc == null) {
-            return Blocks.BEDROCK.defaultBlockState();
-        }
-        // 优化：直接用窗口仓库（allSections）——绕过 vanilla getSection 装箱 + 索引
-        if (lc instanceof WindowedChunk wc) {
-            net.minecraft.world.level.chunk.LevelChunkSection s =
-                    wc.windowedAllSections().get(pos.getY() >> 4);
-            if (s != null) {
-                return s.getBlockState(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15);
+    /** M3：任务入口清 section 缓存（防跨任务读旧 section——客户端包替换新对象）。 */
+    private void clearSectionCache() {
+        this.lastSecX = Integer.MIN_VALUE;
+        this.lastSecY = Integer.MIN_VALUE;
+        this.lastSecZ = Integer.MIN_VALUE;
+        this.lastSec = null;
+    }
+
+    // M3：坐标版 getState + section 缓存——传播调用点坐标已知（省 mutablePos + CHM.get 装箱）。
+    private BlockState getState(int x, int y, int z) {
+        int sx = x >> 4, sy = y >> 4, sz = z >> 4;
+        LevelChunkSection s;
+        if (sx == this.lastSecX && sy == this.lastSecY && sz == this.lastSecZ) {
+            s = this.lastSec;
+        } else {
+            LightChunk lc = getChunk(sx, sz);
+            if (lc == null) {
+                return Blocks.BEDROCK.defaultBlockState();
             }
+            s = lc instanceof WindowedChunk wc ? wc.windowedAllSections().get(sy) : null;
+            this.lastSecX = sx;
+            this.lastSecY = sy;
+            this.lastSecZ = sz;
+            this.lastSec = s;
+        }
+        if (s != null) {
+            return s.getBlockState(x & 15, y & 15, z & 15);
         }
         return Blocks.BEDROCK.defaultBlockState();
     }
