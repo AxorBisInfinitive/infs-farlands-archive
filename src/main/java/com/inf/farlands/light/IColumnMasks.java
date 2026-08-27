@@ -11,4 +11,9 @@ package com.inf.farlands.light;
 public interface IColumnMasks {
     /** 返回该 section 的列掩码（懒创建：首次调用或 read 后重建——扫 4096 格）。 */
     short[] farlands$ensureColumnMasks();
+
+    /** N1：返回当前掩码（未初始化 = null，不 rebuild）——传播 getState 快路径用：
+     * fill 后 section 掩码有效（setBlockState 增量维护）→ 空气行免 palette 查找；
+     * 懒创建空 section 掩码 null → 走 palette（防 ensure 的 rebuild 扫 4096 格风暴）。 */
+    short[] farlands$columnMasksIfReady();
 }

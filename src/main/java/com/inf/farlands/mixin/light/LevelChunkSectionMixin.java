@@ -79,6 +79,12 @@ public abstract class LevelChunkSectionMixin implements IColumnMasks {
         return this.farlands$colMasks;
     }
 
+    @Override
+    @Unique
+    public short[] farlands$columnMasksIfReady() {
+        return this.farlands$colMasksValid ? this.farlands$colMasks : null;
+    }
+
     @Unique
     private void rebuildColumnMasks() {
         short[] m = new short[256];
