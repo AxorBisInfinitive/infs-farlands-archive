@@ -33,7 +33,10 @@ public class ClientFarLandsCommands {
                                                         .executes(ctx -> dumpClient(ctx.getSource()))))
                                         .then(Commands.literal("biome")
                                                 .then(Commands.literal("dump")
-                                                        .executes(ctx -> dumpBiomeClient(ctx.getSource())))))));
+                                                        .executes(ctx -> dumpBiomeClient(ctx.getSource()))))
+                                        .then(Commands.literal("blocks")
+                                                .then(Commands.literal("dump")
+                                                        .executes(ctx -> dumpBlocksClient(ctx.getSource())))))));
     }
 
     @SuppressWarnings("null")
@@ -70,10 +73,29 @@ public class ClientFarLandsCommands {
                     pos.getX(), pos.getY(), pos.getZ(), sec.x(), sec.y(), sec.z());
             FarLandsCommands.dumpLayer(le, LightLayer.SKY, sec);
             FarLandsCommands.dumpLayer(le, LightLayer.BLOCK, sec);
-            FarLandsCommands.dumpBlocks(mc.level, sec);
             source.sendSuccess(() -> Component.translatable("commands.inf_farlands.client.section.light.dump"), false);
         } catch (Exception e) {
             InfFarlands.LOGGER.error("FLDUMP client err", e);
+        }
+        return 1;
+    }
+
+    /** 方块矩阵独立命令：/farlands client section blocks dump。 */
+    @SuppressWarnings("null")
+    private static int dumpBlocksClient(CommandSourceStack source) {
+        try {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level == null || mc.player == null) {
+                return 1;
+            }
+            BlockPos pos = mc.player.blockPosition();
+            SectionPos sec = SectionPos.of(pos);
+            InfFarlands.LOGGER.info("BLOCKDUMP client pos={},{},{} sec={},{},{}",
+                    pos.getX(), pos.getY(), pos.getZ(), sec.x(), sec.y(), sec.z());
+            FarLandsCommands.dumpBlocks(mc.level, sec);
+            source.sendSuccess(() -> Component.translatable("commands.inf_farlands.client.section.blocks.dump"), false);
+        } catch (Exception e) {
+            InfFarlands.LOGGER.error("BLOCKDUMP client err", e);
         }
         return 1;
     }

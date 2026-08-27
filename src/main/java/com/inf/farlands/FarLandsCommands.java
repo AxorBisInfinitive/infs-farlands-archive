@@ -46,6 +46,9 @@ public class FarLandsCommands {
                                 .then(Commands.literal("biome")
                                         .then(Commands.literal("dump")
                                                 .executes(ctx -> dumpBiomeCmd(ctx.getSource()))))
+                                .then(Commands.literal("blocks")
+                                        .then(Commands.literal("dump")
+                                                .executes(ctx -> dumpBlocksCmd(ctx.getSource()))))
                                 .then(Commands.literal("pipeline")
                                         .then(Commands.literal("state")
                                                 .executes(ctx -> dumpPipelineState(ctx.getSource()))))));
@@ -64,7 +67,6 @@ public class FarLandsCommands {
                     pos.getX(), pos.getY(), pos.getZ(), sec.x(), sec.y(), sec.z());
             dumpLayer(le, LightLayer.SKY, sec);
             dumpLayer(le, LightLayer.BLOCK, sec);
-            dumpBlocks(level, sec);
             source.sendSuccess(() -> Component.translatable("commands.inf_farlands.section.light.dump"), false);
         } catch (Exception e) {
             InfFarlands.LOGGER.error("FLDUMP server err", e);
@@ -85,6 +87,24 @@ public class FarLandsCommands {
             source.sendSuccess(() -> Component.translatable("commands.inf_farlands.section.biome.dump"), false);
         } catch (Exception e) {
             InfFarlands.LOGGER.error("BIODUMP server err", e);
+        }
+        return 1;
+    }
+
+    /** 方块矩阵独立命令：/farlands section blocks dump——light dump 不再包含方块矩阵。 */
+    @SuppressWarnings("null")
+    private static int dumpBlocksCmd(CommandSourceStack source) {
+        try {
+            ServerPlayer player = source.getPlayerOrException();
+            ServerLevel level = player.serverLevel();
+            BlockPos pos = player.blockPosition();
+            SectionPos sec = SectionPos.of(pos);
+            InfFarlands.LOGGER.info("BLOCKDUMP server pos={},{},{} sec={},{},{}",
+                    pos.getX(), pos.getY(), pos.getZ(), sec.x(), sec.y(), sec.z());
+            dumpBlocks(level, sec);
+            source.sendSuccess(() -> Component.translatable("commands.inf_farlands.section.blocks.dump"), false);
+        } catch (Exception e) {
+            InfFarlands.LOGGER.error("BLOCKDUMP server err", e);
         }
         return 1;
     }
