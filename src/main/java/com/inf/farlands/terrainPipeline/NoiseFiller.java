@@ -84,6 +84,11 @@ public final class NoiseFiller {
 
     /** 填一段 section 的 beta 地形，1 段 = 1 NoiseChunk。调用方保证同 chunk 串行。 */
     public void fill(ServerLevel level, ChunkAccess chunk, int minSectionY, int maxSectionY) {
+        RandomState randomState = level.getChunkSource().randomState();
+        // 侧信道：1.6.4 地形系统的 biome 高度场查询（DensityFunction.compute 无 level 引用）。
+        // 仿 BetaTerrain.getCurrentChunk 模式，genPool 线程隔离；fill 出口 finally 清。
+        com.inf.farlands.terrain.noise1_6_4.Noise164Context.set(
+                randomState.sampler(), level.getChunkSource().getGenerator().getBiomeSource());
         try {
             NoiseSettings orig = settings.noiseSettings();
             int noiseH = orig.noiseSizeHorizontal();
@@ -95,7 +100,6 @@ public final class NoiseFiller {
             NoiseSettings customNS = CTOR_NOISE_SETTINGS.newInstance(
                     minSectionY * 16, (maxSectionY - minSectionY + 1) * 16, noiseH, noiseV);
 
-            RandomState randomState = level.getChunkSource().randomState();
             Beardifier beardifier = Beardifier.forStructuresInChunk(level.structureManager(), chunk.getPos());
 
             int cellCountXZ = 16 / cellW;
@@ -117,6 +121,8 @@ public final class NoiseFiller {
             doFillRangeWithNoiseChunk(inv, chunk, minSectionY, maxSectionY, minCellY, cellCountY);
         } catch (Exception e) {
             throw new RuntimeException(e);
+        } finally {
+            com.inf.farlands.terrain.noise1_6_4.Noise164Context.clear();
         }
     }
 
