@@ -47,10 +47,6 @@
     "axisYOverflowFix.SectionStorageGetOrLoadMixin",
     "axisYOverflowFix.ServerGamePacketListenerImplMixin",
     "axisYOverflowFix.TheEndGatewayBlockEntityMixin",
-    "compat.create.AssemblyExceptionCompatMixin",
-    "compat.create.ContraptionMixin",
-    "compat.create.ContraptionVisualCompatMixin",
-    "compat.create.DisplayTargetCompatMixin",
     "compat.sodium.ClonedChunkSectionCacheMixin",
     "compat.sodium.LevelSliceMixin",
     "compat.sodium.OcclusionCullerMixin",
@@ -137,8 +133,7 @@
     "worldOverflowFix.WalkNodeEvaluatorMixin",
     "worldOverflowFix.WitherSkullBlockMixin",
     "worldOverflowFix.WorldGenRegionMixin",
-    "FlowingFluidMixin",
-    "compat.create.TrackNodeLocationMixin"
+    "FlowingFluidMixin"
   ],
   "injectors": {
     "defaultRequire": 1

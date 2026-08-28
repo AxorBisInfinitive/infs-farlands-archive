@@ -39,12 +39,10 @@ public class EntityCollisionMixin {
             AABB collisionBox, Level level, List<VoxelShape> potentialHits,
             CallbackInfoReturnable<Vec3> cir) {
         if (entity instanceof ClampMode clamp && clamp.farlandsIsClampEnabled() && !entity.isShiftKeyDown()) {
-            // potentialHits 可能来自 Create 的 ContraptionCollider 直接调 collideBoundingBox——
-            // 其 list 是 vanilla getEntityCollisions 的不可变列表，未经过本类 mutableEntityCollisions
-            // @Redirect（那条 @Redirect 只拦 Entity.collide 内部调用）。不可变列表 add 抛
-            // UnsupportedOperationException → CTD（列车碰撞路径实测）。
+            // potentialHits 可能是不可变列表（如其他 mod 直调 collideBoundingBox 传 vanilla
+            // getEntityCollisions 的产物）——不可变列表 add 抛 UnsupportedOperationException。
             // 防御：仅 ArrayList（mutableEntityCollisions @Redirect 的产物）add 虚拟板——
-            // 钳制模式在 Create 碰撞路径退化为无板，不崩优先。
+            // 非 ArrayList 的调用路径钳制模式退化为无板，不崩优先。
             if (potentialHits instanceof ArrayList) {
                 double floorY = Math.floor(entity.getY() / 16.0) * 16.0;
                 potentialHits.add(Shapes.create(new AABB(
