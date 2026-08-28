@@ -23,9 +23,9 @@ import net.minecraft.world.level.chunk.ChunkAccess;
  *
  * 三维度各自独立系统：主世界 Config.overworldTerrainSystem、下界
  * Config.theNetherTerrainSystem、末地 Config.theEndTerrainSystem。
- * 每个维度可选任意 TerrainSystemType（create 完整 switch）；NETHER_VANILLA/
- * END_VANILLA 是维度专用值（各自 vanilla 链），其余类型（主世界系统/杂项）任一维度
- * 均可选择——维度专用值配到非对应维度时按对应维度 vanilla 兜底。
+ * 每个维度可选任意 TerrainSystemType（create 完整 switch）；VANILLA_THE_NETHER/
+ * VANILLA_THE_END 是维度专用值（各自 vanilla 链），其余类型（主世界系统/杂项）任一维度
+ * 均可选择——维度专用值配到非对应维度时仍按该类型自身构造（无兜底）。
  * 线程安全：volatile + 双重检查锁，仿 GenQueue.filler——onLevelLoad 主线程首建，
  * createFinalDensity/onChunkFillStart 在 genPool 线程读。provider 在首次 get 时定型，
  * 运行中改配置不重建，切配置需重启/重进世界。
@@ -87,21 +87,21 @@ public final class NoiseSystemRegistry {
     /** 完整类型 switch：任一 TerrainSystemType 均可选，任意维度通用。 */
     private static TerrainSystem create(TerrainSystemType type) {
         return switch (type) {
-            case VANILLA -> new VanillaNoiseSystem();
-            case BETA_1_7_3 -> new Beta173NoiseSystem();
-            case VANILLA_1_6_4 -> new com.inf.farlands.terrain.system.overworld.noiseVanilla1_6_4.Noise164System();
-            case VANILLA_1_16_5 -> new com.inf.farlands.terrain.system.overworld.noiseVanilla1_16_5.Noise1165System();
+            case VANILLA_OVERWORLD -> new VanillaNoiseSystem();
+            case BETA_1_7_3_OVERWORLD -> new Beta173NoiseSystem();
+            case VANILLA_1_6_4_OVERWORLD -> new com.inf.farlands.terrain.system.overworld.noiseVanilla1_6_4.Noise164System();
+            case VANILLA_1_16_5_OVERWORLD -> new com.inf.farlands.terrain.system.overworld.noiseVanilla1_16_5.Noise1165System();
             case VOID -> new VoidNoiseSystem();
             case MENGER_SPONGE -> new MengerSpongeBlockSystem();
             case SIERPINSKI_PYRAMID -> new SierpinskiPyramidBlockSystem();
             case MAZE_3D -> new MazeBlockSystem();
             case MANDELBULB -> new MandelbulbBlockSystem();
-            case INFDEV_20100226 -> new Infdev20100226BlockSystem();
+            case INFDEV_20100226_OVERWORLD -> new Infdev20100226BlockSystem();
             case MANDELBOX -> new MandelboxBlockSystem();
             case DIORITE -> new DioriteBlockSystem();
             case WATER_WORLD -> new WaterWorldBlockSystem();
-            case NETHER_VANILLA -> new com.inf.farlands.terrain.system.theNether.noiseVanilla.VanillaNoiseSystem();
-            case END_VANILLA -> new com.inf.farlands.terrain.system.theEnd.noiseVanilla.VanillaNoiseSystem();
+            case VANILLA_THE_NETHER -> new com.inf.farlands.terrain.system.theNether.noiseVanilla.VanillaNoiseSystem();
+            case VANILLA_THE_END -> new com.inf.farlands.terrain.system.theEnd.noiseVanilla.VanillaNoiseSystem();
         };
     }
 

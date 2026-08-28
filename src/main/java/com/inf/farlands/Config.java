@@ -12,27 +12,27 @@ public class Config {
 
     private static final ModConfigSpec.EnumValue<TerrainSystemType> OVERWORLD_TERRAIN_SYSTEM = BUILDER.comment(
             "",
-            " Terrain system for overworld generation: density-chain noise or per-block geometry.",
+            " Terrain system for overworld generation.",
             "",
-            " 主世界地形系统：密度链噪声或逐块几何。",
+            " 主世界地形系统。",
             "")
-            .defineEnum("overworldTerrainSystem", TerrainSystemType.BETA_1_7_3);
+            .defineEnum("overworldTerrainSystem", TerrainSystemType.BETA_1_7_3_OVERWORLD);
 
     private static final ModConfigSpec.EnumValue<TerrainSystemType> NETHER_TERRAIN_SYSTEM = BUILDER.comment(
             "",
-            " Terrain system for the nether generation. Currently unused: no nether terrain system yet.",
+            " Terrain system for the nether generation.",
             "",
-            " 下界地形系统。当前未使用：尚无下界地形系统。",
+            " 下界地形系统。",
             "")
-            .defineEnum("theNetherTerrainSystem", TerrainSystemType.NETHER_VANILLA);
+            .defineEnum("theNetherTerrainSystem", TerrainSystemType.VANILLA_THE_NETHER);
 
     private static final ModConfigSpec.EnumValue<TerrainSystemType> END_TERRAIN_SYSTEM = BUILDER.comment(
             "",
-            " Terrain system for the end generation. Currently unused: no end terrain system yet.",
+            " Terrain system for the end generation.",
             "",
-            " 末地地形系统。当前未使用：尚无末地地形系统。",
+            " 末地地形系统。",
             "")
-            .defineEnum("theEndTerrainSystem", TerrainSystemType.END_VANILLA);
+            .defineEnum("theEndTerrainSystem", TerrainSystemType.VANILLA_THE_END);
 
     private static final ModConfigSpec.BooleanValue TOP_FADE_ENABLED = BUILDER.comment(
             "",
@@ -64,7 +64,7 @@ public class Config {
             "",
             " 禁用水和岩浆蔓延。",
             "")
-            .define("disableFluidSpread", true);
+            .define("disableFluidSpread", false);
 
     // ---- 世界边界 ----
 
@@ -188,9 +188,9 @@ public class Config {
 
     static final ModConfigSpec SPEC = BUILDER.build();
 
-    public static TerrainSystemType overworldTerrainSystem = TerrainSystemType.BETA_1_7_3;
-    public static TerrainSystemType netherTerrainSystem = TerrainSystemType.NETHER_VANILLA;
-    public static TerrainSystemType endTerrainSystem = TerrainSystemType.END_VANILLA;
+    public static TerrainSystemType overworldTerrainSystem = TerrainSystemType.BETA_1_7_3_OVERWORLD;
+    public static TerrainSystemType netherTerrainSystem = TerrainSystemType.VANILLA_THE_NETHER;
+    public static TerrainSystemType endTerrainSystem = TerrainSystemType.VANILLA_THE_END;
     public static boolean topFadeEnabled = false;
     public static int worldGenMaxY = Constants.MAX_BLOCK;
     public static int worldGenMinY = -Constants.MAX_BLOCK;
