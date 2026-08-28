@@ -44,6 +44,15 @@ public abstract class ServerLevelSetBlockMixin {
         }
         int sectionY = pos.getY() >> 4;
         if (EntitySectionWindow.isOutsideAllWindows(sectionY, Config.fsaCleanupMargin)) {
+            // 诊断（PORTAL-DBG）：B 门创建被窗口约束拦截——仅传送门方块相关记录。
+            // 玩家切换维度瞬间 ranges 仍是旧维度窗口，PortalForcer 在新维度放传送门可能被拒。
+            if (state.is(net.minecraft.world.level.block.Blocks.NETHER_PORTAL)
+                    || state.is(net.minecraft.world.level.block.Blocks.OBSIDIAN)) {
+                com.inf.farlands.InfFarlands.LOGGER.info("PORTAL-DBG REJECT pos={},{},{} sy={} state={} ranges={}",
+                        pos.getX(), pos.getY(), pos.getZ(), sectionY,
+                        net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()),
+                        java.util.Arrays.toString(EntitySectionWindow.ranges()));
+            }
             cir.setReturnValue(false);
         }
     }

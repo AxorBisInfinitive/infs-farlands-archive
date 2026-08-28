@@ -12,6 +12,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 
 /**
  * chunk 级生成任务，状态转换批：一个任务 = 一个 chunk，execute 时收集玩家窗口
@@ -83,6 +84,17 @@ public final class GenTask {
             List<int[]> segments = collectSegments();
             if (!segments.isEmpty()) {
                 for (int[] seg : segments) {
+                    // 诊断（PORTAL-DBG）：fill 前后检查该段 section 是否含 NETHER_PORTAL——
+                    // 玩家传送进未生成 chunk 时 PortalForcer 先放传送门，GenTask fill 后到覆盖。
+                    for (int sy = seg[0]; sy <= seg[1]; sy++) {
+                        LevelChunkSection s = ((com.inf.farlands.window.WindowedChunk) chunk)
+                                .windowedAllSections().get(sy);
+                        if (s != null && s.maybeHas(state -> state.is(net.minecraft.world.level.block.Blocks.NETHER_PORTAL))) {
+                            com.inf.farlands.InfFarlands.LOGGER.info(
+                                    "PORTAL-DBG FILL-BEFORE chunk={},{} sy={} portal=true",
+                                    chunk.getPos().x, chunk.getPos().z, sy);
+                        }
+                    }
                     try {
                         GenQueue.filler(serverLevel).fill(serverLevel, chunk, seg[0], seg[1]);
                     } catch (Exception e) {
@@ -90,6 +102,15 @@ public final class GenTask {
                         com.inf.farlands.InfFarlands.LOGGER.error(
                                 "GENTASK fill ex chunk={},{} {}", chunk.getPos().x, chunk.getPos().z, e.toString());
                         throw e;
+                    }
+                    for (int sy = seg[0]; sy <= seg[1]; sy++) {
+                        LevelChunkSection s = ((com.inf.farlands.window.WindowedChunk) chunk)
+                                .windowedAllSections().get(sy);
+                        if (s != null && s.maybeHas(state -> state.is(net.minecraft.world.level.block.Blocks.NETHER_PORTAL))) {
+                            com.inf.farlands.InfFarlands.LOGGER.info(
+                                    "PORTAL-DBG FILL-AFTER chunk={},{} sy={} portal=true",
+                                    chunk.getPos().x, chunk.getPos().z, sy);
+                        }
                     }
                     for (int sy = seg[0]; sy <= seg[1]; sy++) {
                         FarLandsGenState.setStage(chunk, sy, FarLandsGenState.GEN);

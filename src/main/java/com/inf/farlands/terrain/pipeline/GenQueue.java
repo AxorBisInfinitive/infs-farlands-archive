@@ -10,6 +10,7 @@ import com.inf.farlands.light.FarLandsLightEngine;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.PriorityQueue;
 import java.util.concurrent.ConcurrentHashMap;
@@ -18,6 +19,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ChunkTrackingView;
@@ -30,6 +33,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.levelgen.Heightmap;
 
 /**
  * 地形管线生成任务队列，静态类。per-section 瞬态任务，全局并发队列，4 worker
@@ -234,6 +238,103 @@ public final class GenQueue {
                 QUEUE.add(new GenTask(chunk, range));
             }
             wakeConsumer();
+        }
+    }
+
+    /**
+     * 传送门目标区域预加载：围绕 exitPos 的 7×7×7 section（XZ ±3 chunk × Y ±3 section）
+     * 触发生成，主线程调用（handlePortal ← Entity.tick）。
+     *
+     * 背景：传送门创建（PortalForcer.createPortal）在未生成 chunk（短路空壳）上运行时，
+     * heightmap 为空 → 位置搜索失败 → fallback y≥70 空中门，或与 GenTask fill 赛跑被覆盖。
+     * 先保证目标区域地形生成完（fill + 光照），createPortal 在真实地形上找位置。
+     *
+     * @return true = 区域未就绪（调用方应等待/重试）；false = 已生成。
+     */
+    public static boolean preloadPortalArea(ServerLevel level, BlockPos exitPos) {
+        int exitCx = SectionPos.blockToSectionCoord(exitPos.getX());
+        int exitCz = SectionPos.blockToSectionCoord(exitPos.getZ());
+        int centerSy = SectionPos.blockToSectionCoord(exitPos.getY());
+        int minSy = Math.max(centerSy - 3, -Constants.MAX_CHUNK);
+        int maxSy = Math.min(centerSy + 3, Constants.MAX_CHUNK - 1);
+        boolean anyPending = false;
+        for (int dx = -3; dx <= 3; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
+                ChunkAccess ca = level.getChunk(exitCx + dx, exitCz + dz, ChunkStatus.FULL, false);
+                if (ca instanceof LevelChunk lc) {
+                    // 幂等检查 + 入队（preload 内部 isOrAfter GEN 已幂等）
+                    boolean pending = false;
+                    for (int sy = minSy; sy <= maxSy; sy++) {
+                        if (!FarLandsGenState.isOrAfter(lc, sy, FarLandsGenState.GEN)) {
+                            pending = true;
+                            break;
+                        }
+                    }
+                    if (pending) {
+                        anyPending = true;
+                        preload(lc, minSy, maxSy);
+                    }
+                } else {
+                    // 未加载：require=true 强制加载——加 UNKNOWN ticket（lifespan 1，自动过期）
+                    // + runDistanceManagerUpdates 建 holder + scheduleChunkGenerationTask
+                    // （短路空壳立即返回，主线程不阻塞）。修"getChunk(FULL,false) 返回 null
+                    // 且不触发加载 → 永远 pending → 永远不传送"死循环。
+                    anyPending = true;
+                    ChunkAccess forced = level.getChunk(exitCx + dx, exitCz + dz, ChunkStatus.FULL, true);
+                    if (forced instanceof LevelChunk forcedLc) {
+                        preload(forcedLc, minSy, maxSy);
+                    }
+                }
+            }
+        }
+        return anyPending;
+    }
+
+    /** 传送门目标区域纯检查：7×7×7 section 是否全部已生成（GEN）。不触发任何加载/入队。 */
+    public static boolean portalAreaPending(ServerLevel level, BlockPos exitPos) {
+        int exitCx = SectionPos.blockToSectionCoord(exitPos.getX());
+        int exitCz = SectionPos.blockToSectionCoord(exitPos.getZ());
+        int centerSy = SectionPos.blockToSectionCoord(exitPos.getY());
+        int minSy = Math.max(centerSy - 3, -Constants.MAX_CHUNK);
+        int maxSy = Math.min(centerSy + 3, Constants.MAX_CHUNK - 1);
+        for (int dx = -3; dx <= 3; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
+                ChunkAccess ca = level.getChunk(exitCx + dx, exitCz + dz, ChunkStatus.FULL, false);
+                if (!(ca instanceof LevelChunk lc)) {
+                    return true; // 未加载视为未就绪
+                }
+                for (int sy = minSy; sy <= maxSy; sy++) {
+                    if (!FarLandsGenState.isOrAfter(lc, sy, FarLandsGenState.GEN)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 传送门目标区域 7×7 chunk prime 最终 heightmap（MOTION_BLOCKING 等 4 种）——
+     * PortalForcer.createPortal 的 getHeight(MOTION_BLOCKING) 依赖。fill 只更新
+     * WORLD_SURFACE_WG/OCEAN_FLOOR_WG；MOTION_BLOCKING 由 LevelChunk 构造预创建为空，
+     * getHeight 不走 prime 分支 → 高度搜索恒错 → 空中门。与 vanilla generateFeatures
+     * 的 primeHeightmaps 调用（ChunkStatusTasks.generateFeatures L149）对齐。主线程调用，
+     * fill 已完成后无并发写。
+     */
+    public static void primePortalArea(ServerLevel level, BlockPos exitPos) {
+        int exitCx = SectionPos.blockToSectionCoord(exitPos.getX());
+        int exitCz = SectionPos.blockToSectionCoord(exitPos.getZ());
+        for (int dx = -3; dx <= 3; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
+                ChunkAccess ca = level.getChunk(exitCx + dx, exitCz + dz, ChunkStatus.FULL, false);
+                if (ca instanceof LevelChunk lc) {
+                    Heightmap.primeHeightmaps(lc, EnumSet.of(
+                            Heightmap.Types.MOTION_BLOCKING,
+                            Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                            Heightmap.Types.OCEAN_FLOOR,
+                            Heightmap.Types.WORLD_SURFACE));
+                }
+            }
         }
     }
 
