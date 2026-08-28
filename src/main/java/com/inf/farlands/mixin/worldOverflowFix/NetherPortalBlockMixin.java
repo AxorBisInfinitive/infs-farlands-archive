@@ -86,12 +86,23 @@ public abstract class NetherPortalBlockMixin {
             boolean isNether, WorldBorder worldBorder,
             CallbackInfoReturnable<DimensionTransition> cir) {
         // 触发目标区预加载（幂等：已生成/已在途则跳过）。不阻塞等待——
-        // 就绪门控在 PortalProcessorMixin（processPortalTeleportation RETURN 改 false），
-        // 保证 fill 完成前不会到 createPortal；此处仅兜底触发 + prime heightmap。
+        // vanilla 4s portalTime 积累期内 fill 尽力完成，此处仅兜底触发 + prime heightmap。
         GenQueue.preloadPortalArea(level, exitPos);
         // prime 最终 heightmap：createPortal 的 getHeight(MOTION_BLOCKING) 依赖，
         // fill 只更新 WG 系 heightmap。已有门路径（findClosestPortalPosition 命中）
         // 也 prime——幂等无害，createPortal 只在无门时执行。
         GenQueue.primePortalArea(level, exitPos);
+    }
+
+    /** 写死 4s 传送延迟（80 tick）：覆盖原版创造 1 tick / 非玩家 0 tick——给预加载
+     * （entityInside 提前触发）留出 4s 积累期完成 fill，避免创造/快速传送在空壳上
+     * createPortal → 空中门。仅玩家路径，非玩家实体保持原版 0 tick。 */
+    @Inject(method = "getPortalTransitionTime",
+            at = @At("RETURN"), cancellable = true)
+    private void farlands$fixedPortalDelay(
+            ServerLevel level, Entity entity, CallbackInfoReturnable<Integer> cir) {
+        if (entity instanceof net.minecraft.world.entity.player.Player) {
+            cir.setReturnValue(80);
+        }
     }
 }
