@@ -198,7 +198,7 @@ public final class MazeBlockSystem implements BlockSystem {
                 if (isOpen(gx, gy, gz, 0, 1, 0)) {
                     // 垂直井口：井筒。垂链延续到井筒层（同贴边列同面），
                     // 否则 2 块井筒无法跳跃跨越，玩家爬不上去。
-                    BlockState vine = vineInShaft(gx, gy, gz, rx, rz);
+                    BlockState vine = vineInShaft(gx, gy, gz, ry, rx, rz);
                     if (vine != null) {
                         return vine;
                     }
@@ -220,7 +220,7 @@ public final class MazeBlockSystem implements BlockSystem {
         }
         // 藤蔓：垂直井口格（上下至少一打通），整井 1 条垂链，贴出口侧边列
         if (isOpen(gx, gy, gz, 0, 1, 0) || isOpen(gx, gy, gz, 0, -1, 0)) {
-            BlockState vine = vineAt(gx, gy, gz, rx, rz);
+            BlockState vine = vineAt(gx, gy, gz, ry, rx, rz);
             if (vine != null) {
                 return vine;
             }
@@ -274,32 +274,50 @@ public final class MazeBlockSystem implements BlockSystem {
         return w;
     }
 
-    /** 通道层井口格藤蔓：贴出口侧边列，面 = S ∪ {D（自 D 墙层起传播）}。 */
-    private BlockState vineAt(int gx, int gy, int gz, int rx, int rz) {
+    /**
+     * 藤蔓：整井 1 条垂链，方向 = 井顶格出口方向 D（固定优先级 N→W→E→S）。
+     *
+     * <p>链顶锚：
+     *  - 井顶格通道层有墙（faces != 0）→ 链顶 = 井顶格（贴壁锚 + D 面自上方
+     *    第一个 D 墙层向下传播）。
+     *  - 井顶格通道层四面全开（十字路口，faces == 0）→ 链顶降一层：锚在
+     *    top-1 的井筒层（ry=4,5 的通道投影块 4 面全是 X/Z 隔断角块 = 墙，可贴壁）。
+     *    井顶格自身通道层（gy == top）不挂藤蔓——玩家爬链到井筒顶后直接
+     *    进入十字路口通道（井筒顶 = 井顶格通道底，无隔断）。面集合 = {D}
+     *    （D 面自井筒层贴壁锚向下传播，整链同面）。
+     *
+     * @param ry 当前块在格内的 Y 位置（0..3 = 通道层；4,5 = Y 隔断/井筒层）
+     */
+    private BlockState vineAt(int gx, int gy, int gz, int ry, int rx, int rz) {
         WellInfo w = scanWell(gx, gy, gz);
-        if (w.faces == 0) {
-            return null; // 井顶格四面全开：链顶无贴壁锚，不挂藤蔓
-        }
         int d = w.d;
         if (d == -1) {
             return null; // 井顶无开口（防御；正常被垂直死路补环消灭）
+        }
+        int faces;
+        if (w.faces == 0) {
+            // 十字路口井顶：链顶降层到 top-1 井筒层；井顶格通道层自身不挂
+            if (gy >= w.top) {
+                return null;
+            }
+            faces = 1 << d;
+        } else {
+            faces = w.faces;
+            if (hasDWallBelowTop(gx, gy, gz, w, d)) {
+                faces |= 1 << d;
+            }
         }
         // 贴边列：本格 (rx,rz) 必须在出口方向的通道边列
         if (!onEdgeColumn(d, rx, rz)) {
             return null;
         }
-        // 面集合：S（链顶贴壁锚）∪ {D}——D 面自"上方第一个 D 墙层"起向下传播
-        int faces = w.faces;
-        if (hasDWallBelowTop(gx, gy, gz, w, d)) {
-            faces |= 1 << d;
-        }
         return vineState(faces);
     }
 
     /** 井筒层（Y 隔断）藤蔓：与下方通道层同一垂链，贴边列 + 同面集合。 */
-    private BlockState vineInShaft(int gx, int gy, int gz, int rx, int rz) {
+    private BlockState vineInShaft(int gx, int gy, int gz, int ry, int rx, int rz) {
         // 井筒属于格 gy 的顶部（ry=4,5），垂链状态同 gy 通道层
-        return vineAt(gx, gy, gz, rx, rz);
+        return vineAt(gx, gy, gz, ry, rx, rz);
     }
 
     /** 本格 (rx,rz) 是否位于出口方向 d 的通道边列（贴壁侧）。 */
