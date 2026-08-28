@@ -84,65 +84,10 @@ public abstract class NetherPortalBlockMixin {
             ServerLevel level, Entity entity, BlockPos pos, BlockPos exitPos,
             boolean isNether, WorldBorder worldBorder,
             CallbackInfoReturnable<DimensionTransition> cir) {
-        if (GenQueue.preloadPortalArea(level, exitPos)) {
-            // 主线程短阻塞等待生成完成（fill 在 genPool 线程异步推进，不依赖主线程）。
-            // 超时 30s 兜底：继续原逻辑（createPortal 可能位置错但能传送），不返回 null。
-            long start = System.currentTimeMillis();
-            long deadline = start + 30_000;
-            long lastReport = start;
-            // 诊断（PORTAL-WAIT start）：进入等待。
-            InfFarlands.LOGGER.info("PORTAL-WAIT start exitPos={},{},{}",
-                    exitPos.getX(), exitPos.getY(), exitPos.getZ());
-            // 诊断（WAIT-START）：等待第一行的瞬时 consumer/queue——判定 preload 的
-            // wakeConsumer CAS 结果（active 已 1 = 前一个 drainGen 未结束无新唤醒）。
-            InfFarlands.LOGGER.info("WAIT-START active={} queue={}",
-                    com.inf.farlands.terrain.pipeline.GenQueue.consumerActiveState(),
-                    GenQueue.queueSize());
-            // 诊断（WAIT-PRE）：进入等待时目标中心 chunk 的对象 identity + 目标 section 范围
-            // stage——判定 WAIT 前目标区是否已 fill（对象替换：fill 的对象 A 已不在，
-            // 查询对象 B 无 stage）。sy 范围 = exitPos.y 的 centerSy±3（此前写死 sy4/sy5 是
-            // 硬编码错误——exitPos y 变化时查错 section）。
-            int waitPreCx = exitPos.getX() >> 4;
-            int waitPreCz = exitPos.getZ() >> 4;
-            int waitPreCenterSy = exitPos.getY() >> 4;
-            var waitPreCa = level.getChunk(waitPreCx, waitPreCz, net.minecraft.world.level.chunk.status.ChunkStatus.FULL, false);
-            if (waitPreCa instanceof net.minecraft.world.level.chunk.LevelChunk waitPreLc) {
-                StringBuilder stageInfo = new StringBuilder();
-                for (int sy = Math.max(waitPreCenterSy - 3, -134217727);
-                        sy <= Math.min(waitPreCenterSy + 3, 134217726); sy++) {
-                    stageInfo.append(sy).append(':')
-                            .append(com.inf.farlands.terrain.pipeline.FarLandsGenState.getStage(waitPreLc, sy))
-                            .append(' ');
-                }
-                InfFarlands.LOGGER.info("WAIT-PRE chunk={},{} id={} centerSy={} stages={}",
-                        waitPreCx, waitPreCz, System.identityHashCode(waitPreLc),
-                        waitPreCenterSy, stageInfo.toString().trim());
-            } else {
-                InfFarlands.LOGGER.info("WAIT-PRE chunk={},{} null", waitPreCx, waitPreCz);
-            }
-            while (System.currentTimeMillis() < deadline && GenQueue.portalAreaPending(level, exitPos)) {
-                // 诊断（PORTAL-WAIT t=）：每 2s 打就绪度分布，定位 pending 原因
-                // （chunkNull=未加载 / unGen=未 GEN / gen=已 GEN）。
-                long now = System.currentTimeMillis();
-                if (now - lastReport >= 2000) {
-                    lastReport = now;
-                    int[] s = GenQueue.portalAreaStats(level, exitPos);
-                    InfFarlands.LOGGER.info("PORTAL-WAIT t={}ms chunkNull={} unGen={} gen={} {} {}",
-                            now - start, s[0], s[1], s[2], GenQueue.consumerState(),
-                            GenQueue.poolState());
-                }
-                try {
-                    Thread.sleep(2);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    break;
-                }
-            }
-            long waited = System.currentTimeMillis() - start;
-            // 诊断（PORTAL-WAIT end）：退出时总等待时长与是否超时。
-            InfFarlands.LOGGER.info("PORTAL-WAIT end waitedMs={} timedOut={}",
-                    waited, waited >= 30_000);
-        }
+        // 触发目标区预加载（幂等：已生成/已在途则跳过）。不阻塞等待——
+        // 就绪门控在 PortalProcessorMixin（processPortalTeleportation RETURN 改 false），
+        // 保证 fill 完成前不会到 createPortal；此处仅兜底触发 + prime heightmap。
+        GenQueue.preloadPortalArea(level, exitPos);
         // prime 最终 heightmap：createPortal 的 getHeight(MOTION_BLOCKING) 依赖，
         // fill 只更新 WG 系 heightmap。已有门路径（findClosestPortalPosition 命中）
         // 也 prime——幂等无害，createPortal 只在无门时执行。
