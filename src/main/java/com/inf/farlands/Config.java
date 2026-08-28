@@ -20,11 +20,9 @@ public class Config {
 
     private static final ModConfigSpec.BooleanValue TOP_FADE_ENABLED = BUILDER.comment(
             "",
-            " Enable the top fade terms in terrain density formulas (beta 1.7.3 C11 and 1.6.4).",
+            " Enable the top fade terms in terrain density formulas.",
             "",
-            " 地形密度公式的顶部渐消项开关（beta 1.7.3 C11 与 1.6.4 顶部渐变）。",
-            " 默认关：与无限 Y 下 t>1 翻转风险隔离（note #81）；开启时渐消带为世界顶",
-            " 104~128（beta）/104~128（1.6.4），t clamp ≤1 防翻转。",
+            " 地形密度公式的顶部渐消项开关。",
             "")
             .define("topFadeEnabled", false);
 
