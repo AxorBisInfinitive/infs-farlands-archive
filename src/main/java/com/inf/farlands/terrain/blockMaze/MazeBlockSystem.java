@@ -234,12 +234,16 @@ public final class MazeBlockSystem implements BlockSystem {
      * 垂直井信息：井顶格（isOpen(0,1,0)=false 的最上层）、井顶格墙方向面集合
      * S、出口方向 D（开口方向固定优先级 N→W→E→S）。同一垂直井内所有格
      * 共享同一 S/D（自任何格向上扫描到同一井顶）。
+     * 静态类 + ThreadLocal 复用：fillBlock 热路径，每井口格一次 scanWell，
+     * 避免每次 new 对象。
      */
-    private final class WellInfo {
+    private static final class WellInfo {
         int top; // 井顶格 gy
         int faces; // 链顶面集合 = 井顶格墙方向（bit0=N bit1=W bit2=E bit3=S）
         int d; // 出口方向（-1 = 井顶无开口，不应发生：垂直死路补环已消灭）
     }
+
+    private static final ThreadLocal<WellInfo> WELL_INFO = ThreadLocal.withInitial(WellInfo::new);
 
     /** 自格 (gx,gy,gz) 向上扫描井顶并计算 S/D。返回 null = 该格上方不是井口（防御）。 */
     private WellInfo scanWell(int gx, int gy, int gz) {
@@ -257,7 +261,7 @@ public final class MazeBlockSystem implements BlockSystem {
                 walls |= 1 << d;
             }
         }
-        WellInfo w = new WellInfo();
+        WellInfo w = WELL_INFO.get();
         w.top = top;
         w.faces = walls;
         w.d = -1;
@@ -588,11 +592,13 @@ public final class MazeBlockSystem implements BlockSystem {
             if (dy == -1) return !u.wallY[idx(lx, ly - 1, lz)];
             return !u.wallZ[idx(lx, ly, lz - 1)];
         }
-        // 跨单元：父树门（父单元之间必打通）或随机门（概率补环）
-        return crossUnitOpen(uAx, uAy, uAz, uBx, uBy, uBz);
+        // 跨单元：父树门（父单元之间必打通）或随机门（概率补环），
+        // 均为"1 个门格对"（该格对的 4×4 通道截面打通，其余边界格仍墙）
+        return crossUnitOpen(uAx, uAy, uAz, uBx, uBy, uBz)
+                && doorSelected(gx, gy, gz, dx, dy, dz, uAx, uAy, uAz, uBx, uBy, uBz);
     }
 
-    /** 跨单元门：父树门或随机门，确定性。 */
+    /** 跨单元门：父树门（父单元之间必打通）或随机门（概率补环），确定性。 */
     private boolean crossUnitOpen(int ax, int ay, int az, int bx, int by, int bz) {
         if (isParentOf(bx, by, bz, ax, ay, az) || isParentOf(ax, ay, az, bx, by, bz)) {
             return true;
@@ -602,6 +608,29 @@ public final class MazeBlockSystem implements BlockSystem {
         long lo = Math.min(a, b), hi = Math.max(a, b);
         long h = HashUtil.hashPos(worldSeed ^ lo, 0, hi);
         return (h & 0x7FFFFFFFFFFFFFFFL) / (double) Long.MAX_VALUE < DOOR_CHANCE;
+    }
+
+    /**
+     * 门格对选择：跨单元有门时，接触面 16×16 格中确定性选 1 个格对
+     * （该格对的通道截面打通，其余边界格仍墙）。轴由 dx/dy/dz 决定。
+     */
+    private boolean doorSelected(int gx, int gy, int gz, int dx, int dy, int dz,
+            int uAx, int uAy, int uAz, int uBx, int uBy, int uBz) {
+        long pair = HashUtil.hashPos(uAx, uAy, uAz) ^ HashUtil.hashPos(uBx, uBy, uBz);
+        long h;
+        if (dx != 0) {
+            h = HashUtil.hashPos(worldSeed ^ pair, 1, 0); // X 门：选 (ly, lz)
+            return (gy & UNIT_MASK) == ((int) (h >>> 32) & UNIT_MASK)
+                    && (gz & UNIT_MASK) == ((int) h & UNIT_MASK);
+        } else if (dy != 0) {
+            h = HashUtil.hashPos(worldSeed ^ pair, 2, 0); // Y 门：选 (lx, lz)
+            return (gx & UNIT_MASK) == ((int) (h >>> 32) & UNIT_MASK)
+                    && (gz & UNIT_MASK) == ((int) h & UNIT_MASK);
+        } else {
+            h = HashUtil.hashPos(worldSeed ^ pair, 3, 0); // Z 门：选 (lx, ly)
+            return (gx & UNIT_MASK) == ((int) (h >>> 32) & UNIT_MASK)
+                    && (gy & UNIT_MASK) == ((int) h & UNIT_MASK);
+        }
     }
 
     /** 单元 B 是否为单元 A 的父：B 是 A 的候选父（lexLess 邻居且存在）中 hash 最小者。 */
