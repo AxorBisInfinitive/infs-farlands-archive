@@ -482,6 +482,7 @@ public final class SectionLifecycle {
         }
         if (byFile.isEmpty()) {
             SectionIO.unmarkReadingBatch(lc, windowSy);
+            diagReadback(lc, windowSy, "nofile");
             onDone.run();
             return;
         }
@@ -494,11 +495,25 @@ public final class SectionLifecycle {
                 }
                 if (pending.decrementAndGet() <= 0) {
                     SectionIO.unmarkReadingBatch(lc, windowSy);
+                    diagReadback(lc, windowSy, "done");
                     skySourcesReady(lc);
                     onDone.run();
                 }
             });
         }
+    }
+
+    /** 诊断（READBACK）：读回完成点——问题区域 chunk 的 unmark 是否发生，与 SKIP 的
+     * reading 计数对照：SKIP reading>0 且 READBACK 无 done → 读回卡死（submitRead
+     * 回调断链/IO 线程异常）。 */
+    private static void diagReadback(LevelChunk lc, List<Integer> windowSy, String state) {
+        int cx = lc.getPos().x;
+        int cz = lc.getPos().z;
+        if (cx < -10 || cx > -4 || cz < -2 || cz > 4) {
+            return;
+        }
+        com.inf.farlands.InfFarlands.LOGGER.info(
+                "READBACK chunk={},{} state={} windowSy={}", cx, cz, state, windowSy.size());
     }
 
     /** 每 tick 于 onServerTick：重试"窗口未建立时加载"的 chunk 读回——窗口已建立 →

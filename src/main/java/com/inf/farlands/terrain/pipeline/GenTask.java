@@ -156,15 +156,24 @@ public final class GenTask {
         int[] curMin = {0};
         int[] curMax = {-1};
         boolean[] open = {false};
+        // 诊断（SKIP）：统计问题区域（x∈[-10,-4], z∈[-2,4]）chunk 被跳过的 section 及原因——
+        // 窗口任务 seg gap 1..7 的根因：isReading（fsa 读回在途）/ isOrAfter（状态已 GEN）/
+        // clamp（超范围）。
+        int[] skipClamp = {0};
+        int[] skipGen = {0};
+        int[] skipReading = {0};
         java.util.function.IntConsumer consider = sy -> {
             if (sy > Constants.MAX_CHUNK - 1 || sy < -Constants.MAX_CHUNK) {
+                skipClamp[0]++;
                 return;
             }
             if (FarLandsGenState.isOrAfter(chunk, sy, FarLandsGenState.GEN)) {
+                skipGen[0]++;
                 return;
             }
             if (preloadSections == null
                     && com.inf.farlands.serialize.SectionIO.isReading(chunk.getPos().toLong(), sy)) {
+                skipReading[0]++;
                 return; // 窗口模式：读回在途跳过；预加载模式不跳，isOrAfter 兜底
             }
             if (open[0] && sy == curMax[0] + 1) {
@@ -184,6 +193,15 @@ public final class GenTask {
             }
         } else {
             EntitySectionWindow.forEachSectionInAnyWindow(consider);
+        }
+        // 诊断（SKIP）：只打印问题区域 + 有跳过（非全跳过 = 正常路径）
+        int cx = chunk.getPos().x;
+        int cz = chunk.getPos().z;
+        if (cx >= -10 && cx <= -4 && cz >= -2 && cz <= 4
+                && (skipClamp[0] > 0 || skipGen[0] > 0 || skipReading[0] > 0)) {
+            com.inf.farlands.InfFarlands.LOGGER.info(
+                    "SKIP chunk={},{} clamp={} gen={} reading={}",
+                    cx, cz, skipClamp[0], skipGen[0], skipReading[0]);
         }
         if (open[0]) {
             segments.add(new int[]{curMin[0], curMax[0]});

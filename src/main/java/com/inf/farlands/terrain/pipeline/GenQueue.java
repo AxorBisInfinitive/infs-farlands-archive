@@ -170,6 +170,20 @@ public final class GenQueue {
                 sl);
     }
 
+    /** 诊断（INFLIGHT）：CHUNK_IN_FLIGHT CAS 操作跟踪——定位传送门问题区域
+     * （x∈[-10,-4], z∈[-2,4]）中间列 chunk 的置位者与清除路径。op = 操作名，
+     * cas = 本次 CAS 是否成功，flag = 操作后标志值。 */
+    private static void diagInflight(String op, LevelChunk chunk, boolean cas) {
+        int cx = chunk.getPos().x;
+        int cz = chunk.getPos().z;
+        if (cx < -10 || cx > -4 || cz < -2 || cz > 4) {
+            return;
+        }
+        AtomicBoolean f = CHUNK_IN_FLIGHT.get(chunk.getPos().toLong());
+        InfFarlands.LOGGER.info("INFLIGHT op={} chunk={},{} cas={} flag={}",
+                op, cx, cz, cas, f != null && f.get() ? 1 : 0);
+    }
+
     /** Y 触发：主线程上的单 section 请求。幂等：已生成不入队；入队粒度 = chunk 级任务。 */
     public static void enqueue(LevelChunk chunk, int sectionY) {
         if (FarLandsGenState.isOrAfter(chunk, sectionY, FarLandsGenState.GEN)) {
@@ -180,7 +194,9 @@ public final class GenQueue {
             return;
         }
         long key = chunk.getPos().toLong();
-        if (CHUNK_IN_FLIGHT.computeIfAbsent(key, k -> new AtomicBoolean()).compareAndSet(false, true)) {
+        boolean cas = CHUNK_IN_FLIGHT.computeIfAbsent(key, k -> new AtomicBoolean()).compareAndSet(false, true);
+        diagInflight("enqueue", chunk, cas);
+        if (cas) {
             addGenTicket(chunk); // fill 在途保加载，防卸载 → light 播种错对象竞态
             synchronized (QUEUE) {
                 QUEUE.add(new GenTask(chunk));
@@ -202,7 +218,9 @@ public final class GenQueue {
             return; // 视距外：不入队，远处语义=未生成
         }
         long key = chunk.getPos().toLong();
-        if (CHUNK_IN_FLIGHT.computeIfAbsent(key, k -> new AtomicBoolean()).compareAndSet(false, true)) {
+        boolean cas = CHUNK_IN_FLIGHT.computeIfAbsent(key, k -> new AtomicBoolean()).compareAndSet(false, true);
+        diagInflight("enqueueChunk", chunk, cas);
+        if (cas) {
             addGenTicket(chunk); // fill 在途保加载，防卸载 → light 播种错对象竞态
             synchronized (QUEUE) {
                 QUEUE.add(new GenTask(chunk));
@@ -229,7 +247,9 @@ public final class GenQueue {
             return false;
         }
         long key = chunk.getPos().toLong();
-        if (CHUNK_IN_FLIGHT.computeIfAbsent(key, k -> new AtomicBoolean()).compareAndSet(false, true)) {
+        boolean cas = CHUNK_IN_FLIGHT.computeIfAbsent(key, k -> new AtomicBoolean()).compareAndSet(false, true);
+        diagInflight("preload", chunk, cas);
+        if (cas) {
             addGenTicket(chunk); // fill 在途保加载
             int[] range = new int[maxSy - minSy + 1];
             for (int i = 0; i < range.length; i++) {
@@ -435,6 +455,7 @@ public final class GenQueue {
     static void completeTask(LevelChunk chunk) {
         long key = chunk.getPos().toLong();
         CHUNK_IN_FLIGHT.remove(key);
+        diagInflight("complete", chunk, true);
         boolean unprocessed = hasUnprocessed(chunk);
         // 诊断（COMPLETE）：completeTask 是否被调 + hasUnprocessed 判定——下界预加载 chunk
         // 的 section 若在窗口并集内则 unprocessed=true → 连续任务 ticket 保持；否则移除 ticket
@@ -540,6 +561,8 @@ public final class GenQueue {
         if (!hasUnprocessed(lc)) {
             return false; // 窗口并集内全已生成
         }
+        // 诊断（INFLIGHT scan）：在途标志为 false 但 hasUnprocessed=true → 即将 enqueueChunk 置位
+        diagInflight("scan", lc, true);
         enqueueChunk(lc); // CAS + ticket + QUEUE，幂等
         return true;
     }
