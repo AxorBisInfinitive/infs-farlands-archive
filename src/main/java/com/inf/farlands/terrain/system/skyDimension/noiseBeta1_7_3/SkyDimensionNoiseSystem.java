@@ -2,11 +2,15 @@ package com.inf.farlands.terrain.system.skyDimension.noiseBeta1_7_3;
 
 import com.inf.farlands.terrain.NoiseSystem;
 
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Aquifer;
 import net.minecraft.world.level.levelgen.DensityFunction;
+import net.minecraft.world.level.levelgen.NoiseChunk;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.NoiseRouter;
+import net.minecraft.world.level.levelgen.PositionalRandomFactory;
 
 /**
  * 天域（Sky Dimension）地形系统：b1.7.3 {@code ChunkProviderSky} 密度公式移植（浮空岛 + 边境之地）。
@@ -40,6 +44,30 @@ public final class SkyDimensionNoiseSystem implements NoiseSystem {
     public Aquifer.FluidPicker createFluidPicker(NoiseGeneratorSettings settings) {
         // b1.7.3 天域无海平面水：density≤0 全空气
         return (x, y, z) -> new Aquifer.FluidStatus(Integer.MIN_VALUE, Blocks.AIR.defaultBlockState());
+    }
+
+    @Override
+    public Aquifer createAquifer(NoiseChunk chunk, ChunkPos pos, NoiseRouter router,
+            PositionalRandomFactory random, int minY, int height, Aquifer.FluidPicker picker) {
+        // b1.7.3 语义：density≤0 纯空气。vanilla NoiseBasedAquifer 在 pressure 路径对 substance≤0
+        // 返回 null → MaterialRuleList 链 null → fillCellColumn 落 settings.defaultBlock（stone）
+        // → 地下/岛空洞浮空石头块（b1.7.3 天域 generateTerrain 只写 density>0 → stone，其余默认空气）。
+        // 自定义 aquifer：density>0 → null（走 OreVeinifier → defaultBlock 石头）；density≤0 → AIR
+        // （非 null 短路 MaterialRuleList → 纯空气）。不读 fluidPicker——density≤0 恒空气，无岩浆/水。
+        return new Aquifer() {
+            @Override
+            public BlockState computeSubstance(DensityFunction.FunctionContext context, double substance) {
+                if (substance > 0.0) {
+                    return null;
+                }
+                return Blocks.AIR.defaultBlockState();
+            }
+
+            @Override
+            public boolean shouldScheduleFluidUpdate() {
+                return false;
+            }
+        };
     }
 
     @Override
