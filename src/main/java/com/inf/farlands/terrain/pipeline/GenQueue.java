@@ -728,6 +728,14 @@ public final class GenQueue {
         }
     }
 
+    /** 诊断（CONSUMER-STATE）：等待循环每 2s 查询 consumerActive 与 QUEUE 滞留——
+     * 判定「无唤醒源」（consumerActive=false + queue>0 = drainGen 未被 submit）vs
+     * 「consumer 卡 true」（consumerActive=true + queue>0 = drainGen 卡死/POOL 占满）。 */
+    public static String consumerState() {
+        return "consumerActive=" + (consumerActive.get() ? 1 : 0)
+                + " queue=" + queueSize();
+    }
+
     private static void drainGen() {
         int startSize;
         synchronized (QUEUE) {

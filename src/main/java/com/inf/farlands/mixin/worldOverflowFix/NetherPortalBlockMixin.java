@@ -93,16 +93,25 @@ public abstract class NetherPortalBlockMixin {
             // 诊断（PORTAL-WAIT start）：进入等待。
             InfFarlands.LOGGER.info("PORTAL-WAIT start exitPos={},{},{}",
                     exitPos.getX(), exitPos.getY(), exitPos.getZ());
-            // 诊断（WAIT-PRE）：进入等待时目标中心 chunk 的对象 identity + stage——
-            // 判定 WAIT 前是否已发生对象替换（21:54:18 fill 过但此刻 stage 空 = A→B 实锤）。
+            // 诊断（WAIT-PRE）：进入等待时目标中心 chunk 的对象 identity + 目标 section 范围
+            // stage——判定 WAIT 前目标区是否已 fill（对象替换：fill 的对象 A 已不在，
+            // 查询对象 B 无 stage）。sy 范围 = exitPos.y 的 centerSy±3（此前写死 sy4/sy5 是
+            // 硬编码错误——exitPos y 变化时查错 section）。
             int waitPreCx = exitPos.getX() >> 4;
             int waitPreCz = exitPos.getZ() >> 4;
+            int waitPreCenterSy = exitPos.getY() >> 4;
             var waitPreCa = level.getChunk(waitPreCx, waitPreCz, net.minecraft.world.level.chunk.status.ChunkStatus.FULL, false);
             if (waitPreCa instanceof net.minecraft.world.level.chunk.LevelChunk waitPreLc) {
-                InfFarlands.LOGGER.info("WAIT-PRE chunk={},{} id={} sy4={} sy5={}",
+                StringBuilder stageInfo = new StringBuilder();
+                for (int sy = Math.max(waitPreCenterSy - 3, -134217727);
+                        sy <= Math.min(waitPreCenterSy + 3, 134217726); sy++) {
+                    stageInfo.append(sy).append(':')
+                            .append(com.inf.farlands.terrain.pipeline.FarLandsGenState.getStage(waitPreLc, sy))
+                            .append(' ');
+                }
+                InfFarlands.LOGGER.info("WAIT-PRE chunk={},{} id={} centerSy={} stages={}",
                         waitPreCx, waitPreCz, System.identityHashCode(waitPreLc),
-                        com.inf.farlands.terrain.pipeline.FarLandsGenState.getStage(waitPreLc, 4),
-                        com.inf.farlands.terrain.pipeline.FarLandsGenState.getStage(waitPreLc, 5));
+                        waitPreCenterSy, stageInfo.toString().trim());
             } else {
                 InfFarlands.LOGGER.info("WAIT-PRE chunk={},{} null", waitPreCx, waitPreCz);
             }
@@ -113,8 +122,8 @@ public abstract class NetherPortalBlockMixin {
                 if (now - lastReport >= 2000) {
                     lastReport = now;
                     int[] s = GenQueue.portalAreaStats(level, exitPos);
-                    InfFarlands.LOGGER.info("PORTAL-WAIT t={}ms chunkNull={} unGen={} gen={} queue={}",
-                            now - start, s[0], s[1], s[2], GenQueue.queueSize());
+                    InfFarlands.LOGGER.info("PORTAL-WAIT t={}ms chunkNull={} unGen={} gen={} {}",
+                            now - start, s[0], s[1], s[2], GenQueue.consumerState());
                 }
                 try {
                     Thread.sleep(2);
