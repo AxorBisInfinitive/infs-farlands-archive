@@ -97,6 +97,9 @@ public class InfFarlands {
     private static final class PlayerWindowState {
         int centerY;
         ResourceKey<Level> dimension;
+        /** 上次 XZ chunk 坐标——P2 动态优先级触发检测用（任一玩家 chunk 变化即重排）。 */
+        int lastChunkX = Integer.MIN_VALUE;
+        int lastChunkZ = Integer.MIN_VALUE;
 
         PlayerWindowState(int centerY, ResourceKey<Level> dimension) {
             this.centerY = centerY;
@@ -290,18 +293,26 @@ public class InfFarlands {
             lastPlayerRoster = roster;
             windowChanged = true;
         }
-        // P2 动态优先级：玩家 chunk 位置变化 → 地形+光照队列按当前距离重排。
-        // 快照旧/FIFO 无优先级会让玩家附近任务延后，近的先算。
+        // P2 动态优先级：任一玩家 XZ chunk 位置变化 → 地形+光照队列按当前距离重排。
+        // 多玩家全量触发（无单玩家快照、无 break）：队列排序基准 = 最近玩家距离
+        // （GenTask.computePriority / FarLandsLightQueue.nearestPlayerDist），
+        // 任一玩家移动都重排一次，静止零开销（lastChunkX/Z 不变不触发）。
+        boolean anyPlayerMoved = false;
         for (ServerPlayer player : players) {
             ChunkPos pc = player.chunkPosition();
-            if (GenQueue.updatePlayerPosition(pc.x, pc.z)) {
-                GenQueue.rebuildQueue();
-                for (ServerLevel lvl : server.getAllLevels()) {
-                    if (lvl.getChunkSource().getLightEngine() instanceof com.inf.farlands.light.FarLandsLightEngine fle) {
-                        fle.rebuildLightQueue();
-                    }
+            PlayerWindowState st = windowStates.get(player.getUUID());
+            if (st != null && (st.lastChunkX != pc.x || st.lastChunkZ != pc.z)) {
+                st.lastChunkX = pc.x;
+                st.lastChunkZ = pc.z;
+                anyPlayerMoved = true;
+            }
+        }
+        if (anyPlayerMoved) {
+            GenQueue.rebuildQueue();
+            for (ServerLevel lvl : server.getAllLevels()) {
+                if (lvl.getChunkSource().getLightEngine() instanceof com.inf.farlands.light.FarLandsLightEngine fle) {
+                    fle.rebuildLightQueue();
                 }
-                break; // 单机单玩家快照；多玩家场景可扩展为最近玩家
             }
         }
         // 实体 section 窗口并集更新，先于补触发，刷新用新窗口

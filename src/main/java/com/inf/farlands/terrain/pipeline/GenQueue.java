@@ -50,38 +50,9 @@ public final class GenQueue {
     private static final PriorityQueue<GenTask> QUEUE = new PriorityQueue<>(Comparator.comparingInt(GenTask::priority));
 
     // ---- P2 动态优先级 ----
-    // 玩家位置快照由 onServerTick 更新：队列按入队快照距离排序，玩家移动后顺序旧——
-    // 玩家附近任务延后。位置变化时 rebuildQueue 重算全部任务 priority + 重新堆化。
-    private static volatile int playerChunkX = Integer.MIN_VALUE;
-    private static volatile int playerChunkZ = Integer.MIN_VALUE;
-
-    /** onServerTick 更新玩家位置；返回位置是否变化，仅变化时重排，静止零开销。 */
-    public static boolean updatePlayerPosition(int cx, int cz) {
-        if (cx == playerChunkX && cz == playerChunkZ) {
-            return false;
-        }
-        playerChunkX = cx;
-        playerChunkZ = cz;
-        return true;
-    }
-
-    /** 当前玩家快照下的 chunk Chebyshev 距离，光照队列重排共用；无玩家 → 0。 */
-    public static int priorityOf(ChunkPos cp) {
-        int px = playerChunkX, pz = playerChunkZ;
-        if (px == Integer.MIN_VALUE) {
-            return 0;
-        }
-        return Math.max(Math.abs(cp.x - px), Math.abs(cp.z - pz));
-    }
-
-    /** priorityOf 的 long key 版，供光照队列重排 comparator 用，免 new ChunkPos 分配。 */
-    public static int priorityOf(long chunkKey) {
-        int px = playerChunkX, pz = playerChunkZ;
-        if (px == Integer.MIN_VALUE) {
-            return 0;
-        }
-        return Math.max(Math.abs(ChunkPos.getX(chunkKey) - px), Math.abs(ChunkPos.getZ(chunkKey) - pz));
-    }
+    // 队列按距最近玩家距离排序（GenTask.computePriority 遍历任务所在维度全部玩家，实时）。
+    // 玩家移动后入队快照旧——由 onServerTick 检测任一玩家 chunk 变化后调 rebuildQueue
+    // 重算全部任务 priority + 重新堆化（多玩家全量触发，无单玩家快照）。
 
     /** P2：玩家位置变化 → 全部在途任务按当前距离重排，修复快照旧。 */
     public static void rebuildQueue() {
@@ -332,12 +303,19 @@ public final class GenQueue {
      * chunk，未生成的按当前距离近先入队，生成顺序天然跟随玩家位置：
      * 覆盖"入队快照 priority 旧"与"一次性触发错过"两个缺陷——前者是队列顺序
      * 不随玩家移动更新，后者是 enqueueChunk 只在加载时、Beardifier 远载/时序
-     * 错过无补，玩家停空 chunk 5 分钟不生成、飞出去才触发。budget 限量防风暴。
+     * 错过无补，玩家停空 chunk 5 分钟不生成、飞出去才触发。
+     * budget 限量防风暴：per-player 配额（总量 SCAN_BUDGET 均分），
+     * 多人/多维度下后遍历玩家不饥饿（全局共享会被第一个玩家耗尽）。
      */
     public static void scanAndEnqueue(MinecraftServer server) {
-        int budget = SCAN_BUDGET;
+        int totalPlayers = 0;
+        for (ServerLevel level : server.getAllLevels()) {
+            totalPlayers += level.players().size();
+        }
+        int perPlayer = Math.max(1, SCAN_BUDGET / Math.max(1, totalPlayers));
         for (ServerLevel level : server.getAllLevels()) {
             for (ServerPlayer p : level.players()) {
+                int budget = perPlayer;
                 ChunkPos pc = p.chunkPosition();
                 ChunkTrackingView viewObj = p.getChunkTrackingView();
                 int view = viewObj instanceof ChunkTrackingView.Positioned pos ? pos.viewDistance() : 8;

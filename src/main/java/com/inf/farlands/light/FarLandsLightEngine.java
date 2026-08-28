@@ -459,7 +459,7 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
     /** P2：玩家位置变化 → 光照任务队列按距离重排，近的先处理；原 FIFO 远处先入队先处理。 */
     public void rebuildLightQueue() {
         if (queue != null) {
-            queue.rebuildQueue();
+            queue.rebuildQueue((ServerLevel) chunkSource.getLevel());
         }
     }
 
