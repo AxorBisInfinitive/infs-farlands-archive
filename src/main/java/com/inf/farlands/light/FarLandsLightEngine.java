@@ -332,12 +332,16 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
 
     @Override
     public void queueSectionData(LightLayer layer, SectionPos pos, DataLayer data) {
+        long chunkKey = ChunkPos.asLong(pos.x(), pos.z());
         if (layer == LightLayer.BLOCK) {
-            if (data != null) blockEngine.setDataLayer(pos.asLong(), data, ChunkPos.asLong(pos.x(), pos.z()));
-            else blockEngine.updateSectionStatus(pos, true);
+            // null = 清空该 section 层（客户端卸载/丢弃/增量包清空信号）——必须真正删层，
+            // 不能走 updateSectionStatus(true)（其 no-op 是服务端 #66 decrease 传播语义，
+            // 层保留到 chunk 卸载；客户端清空路径依赖删层恢复 getLightValue 搜索/15）。
+            if (data != null) blockEngine.setDataLayer(pos.asLong(), data, chunkKey);
+            else blockEngine.removeDataLayer(pos.asLong(), chunkKey);
         } else if (skyEngine != null) {
-            if (data != null) skyEngine.setDataLayer(pos.asLong(), data, ChunkPos.asLong(pos.x(), pos.z()));
-            else skyEngine.updateSectionStatus(pos, true);
+            if (data != null) skyEngine.setDataLayer(pos.asLong(), data, chunkKey);
+            else skyEngine.removeDataLayer(pos.asLong(), chunkKey);
         }
     }
 
