@@ -14,9 +14,9 @@ import net.minecraft.util.RandomSource;
  * （置换表 shuffle、grad 三元组、smoothstep、2D func_76309_a 梯度）两版同源。
  *
  * 坐标范围：XZ 经 Octaves 取模后 ∈ ±2^24，+ xCoord(&lt;256) 后 &lt; 2^25——int 强转安全；
- * Y 不取模，任意生成高度下 cy×684.412 可超 int → 用 long floor 替代 (int) 强转，
- * &255 语义（floor mod 256）与 int 强转在合理范围一致，超大 Y 不溢出（原版 Y 仅 0-128，
- * 超大 Y 行为本就无原版参照，保证不崩溃即可）。
+ * Y 不取模，极端生成高度下 cy×684.412 可超 int → (int) 强转饱和，但噪声误差
+ * 不影响输出：正极端 Y 恒空气、负极端 Y 恒石头（dY 数十亿 ≫ 噪声 ±128），
+ * 饱和无实际影响——保持原版 (int) 字面写法。
  */
 @SuppressWarnings("null")
 public final class Noise164Perlin {
@@ -64,16 +64,12 @@ public final class Noise164Perlin {
         return ((h & 1) == 0 ? u : -u) + ((h & 2) == 0 ? v : -v);
     }
 
-    /** 原版 (int) 强转 + 负向修正的 floor；坐标被 Octaves 取模约束，int 不溢出。 */
+    /** 原版 (int) 强转 + 负向修正的 floor。XZ 经 Octaves 取模约束、Y 在饱和区
+     * （极端生成高度）噪声误差不影响输出（正 Y 恒空气、负 Y 恒石头，见类注释），
+     * int 饱和无实际影响——保持原版字面写法。 */
     private static int floorInt(double v) {
         int r = (int) v;
         return v < (double) r ? r - 1 : r;
-    }
-
-    /** Y 坐标可超 int（无限生成高度）：long floor + &255，floor mod 256 语义与 int 强转一致。 */
-    private static int floorIntSafe(double v) {
-        long fl = (long) Math.floor(v);
-        return (int) (fl & 255L);
     }
 
     private static double smooth(double v) {
@@ -89,7 +85,7 @@ public final class Noise164Perlin {
         double y1 = y + this.yCoord;
         double z1 = z + this.zCoord;
         int xi = floorInt(x1);
-        int yi = floorIntSafe(y1);
+        int yi = floorInt(y1);
         int zi = floorInt(z1);
         int i = xi & 255;
         int j = yi & 255;
