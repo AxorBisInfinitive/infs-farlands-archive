@@ -40,20 +40,20 @@ import net.minecraft.world.level.levelgen.blending.Blender;
  * 同 chunk 的 fill 必须串行，由调用方 synchronized(chunk) 保证；不同 chunk 并行。
  */
 @SuppressWarnings("null")
-public final class NetherNoiseFiller implements NoiseFiller {
+public final class TheEndNoiseFiller implements NoiseFiller {
 
     private final NoiseGeneratorSettings settings;
     private final Aquifer.FluidPicker fluidPicker;
 
-    private NetherNoiseFiller(NoiseGeneratorSettings settings) {
+    private TheEndNoiseFiller(NoiseGeneratorSettings settings) {
         this.settings = settings;
         this.fluidPicker = createFluidPicker(settings);
     }
 
     /** 从 generator 构造，由 GenQueue 惰性缓存持有。 */
-    public static NetherNoiseFiller of(ServerLevel level) {
+    public static TheEndNoiseFiller of(ServerLevel level) {
         NoiseBasedChunkGenerator gen = (NoiseBasedChunkGenerator) level.getChunkSource().getGenerator();
-        return new NetherNoiseFiller(gen.generatorSettings().value());
+        return new TheEndNoiseFiller(gen.generatorSettings().value());
     }
 
     private static Aquifer.FluidPicker createFluidPicker(NoiseGeneratorSettings settings) {
@@ -86,7 +86,7 @@ public final class NetherNoiseFiller implements NoiseFiller {
     public void fill(ServerLevel level, ChunkAccess chunk, int minSectionY, int maxSectionY) {
         RandomState randomState = level.getChunkSource().randomState();
         // 维度侧信道：NoiseChunkMixin 按此分派 finalDensity/aquifer 到主世界系统
-        NoiseFillerContext.set(NoiseFillerContext.TerrainDimension.NETHER);
+        NoiseFillerContext.set(NoiseFillerContext.TerrainDimension.END);
         try {
             NoiseSettings orig = settings.noiseSettings();
             int noiseH = orig.noiseSizeHorizontal();
@@ -102,7 +102,7 @@ public final class NetherNoiseFiller implements NoiseFiller {
 
             int cellCountXZ = 16 / cellW;
             // fluidPicker 按噪声系统取：VOID 用空气 picker，null 用本类默认
-            Aquifer.FluidPicker picker = NoiseSystemRegistry.getNether().createFluidPicker(settings);
+            Aquifer.FluidPicker picker = NoiseSystemRegistry.getEnd().createFluidPicker(settings);
             if (picker == null) {
                 picker = this.fluidPicker;
             }
@@ -200,7 +200,7 @@ public final class NetherNoiseFiller implements NoiseFiller {
                         int rz = blockZ & 15;
                         inv.farlands$updateForZ(blockZ, (double) kz / (double) cw);
                         // 块级填充优先（BlockSystem 逐块几何），否则走密度链（NoiseSystem）
-                        TerrainSystem sys = NoiseSystemRegistry.getNether();
+                        TerrainSystem sys = NoiseSystemRegistry.getEnd();
                         BlockState bs = sys instanceof BlockSystem b ? b.fillBlock(blockX, blockY, blockZ) : null;
                         if (bs == null) {
                             bs = inv.farlands$getInterpolatedState();

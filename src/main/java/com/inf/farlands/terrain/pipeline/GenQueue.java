@@ -123,8 +123,8 @@ public final class GenQueue {
 
     /** 三维度 NoiseFiller 惰性缓存，settings/fluidPicker 从各维度第一个 level 拿。 */
     private static volatile OverworldNoiseFiller overworldFiller;
-    private static volatile com.inf.farlands.terrain.noisefiller.NetherNoiseFiller netherFiller;
-    private static volatile com.inf.farlands.terrain.noisefiller.EndNoiseFiller endFiller;
+    private static volatile com.inf.farlands.terrain.noisefiller.TheNetherNoiseFiller netherFiller;
+    private static volatile com.inf.farlands.terrain.noisefiller.TheEndNoiseFiller endFiller;
 
     private GenQueue() {
     }
@@ -132,12 +132,12 @@ public final class GenQueue {
     /** 惰性取维度 NoiseFiller，来自该维度第一个 ServerLevel。 */
     static com.inf.farlands.terrain.noisefiller.NoiseFiller filler(ServerLevel level) {
         if (level.dimension() == net.minecraft.world.level.Level.NETHER) {
-            com.inf.farlands.terrain.noisefiller.NetherNoiseFiller f = netherFiller;
+            com.inf.farlands.terrain.noisefiller.TheNetherNoiseFiller f = netherFiller;
             if (f == null) {
                 synchronized (GenQueue.class) {
                     f = netherFiller;
                     if (f == null) {
-                        f = com.inf.farlands.terrain.noisefiller.NetherNoiseFiller.of(level);
+                        f = com.inf.farlands.terrain.noisefiller.TheNetherNoiseFiller.of(level);
                         netherFiller = f;
                     }
                 }
@@ -145,12 +145,12 @@ public final class GenQueue {
             return f;
         }
         if (level.dimension() == net.minecraft.world.level.Level.END) {
-            com.inf.farlands.terrain.noisefiller.EndNoiseFiller f = endFiller;
+            com.inf.farlands.terrain.noisefiller.TheEndNoiseFiller f = endFiller;
             if (f == null) {
                 synchronized (GenQueue.class) {
                     f = endFiller;
                     if (f == null) {
-                        f = com.inf.farlands.terrain.noisefiller.EndNoiseFiller.of(level);
+                        f = com.inf.farlands.terrain.noisefiller.TheEndNoiseFiller.of(level);
                         endFiller = f;
                     }
                 }
