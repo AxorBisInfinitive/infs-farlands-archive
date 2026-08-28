@@ -1,5 +1,9 @@
 package com.inf.farlands.terrain.noiseVanilla1_6_4;
 
+import com.inf.farlands.util.HashUtil;
+
+import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
+
 import net.minecraft.util.KeyDispatchDataCodec;
 import net.minecraft.world.level.levelgen.DensityFunction;
 
@@ -17,6 +21,12 @@ import net.minecraft.world.level.levelgen.DensityFunction;
  *   顶部渐变：blockY > 104 → t=min((blockY−104)/24, 1) → density·(1−t) + (−10)·t
  *
  * 角点坐标：XZ quart（cellX/cellZ，4 block/格），Y 8-block 单元（cy，8 block/格）。
+ *
+ * 性能（仿 beta pointCache）：cornerCache 按角点坐标缓存完整密度——相邻 cell 的
+ * 8 角中 4 个共享角点直接命中，每 chunk 唯一角点 5×3×5=75 个，替代 32 cell × 8
+ * 重复计算；高度场 Result 由 Noise164HeightField 内部按 (cx,cz) 缓存，biome 查询
+ * 由 per-chunk 10×10 网格缓存（setChunk）。DensityFunction 为 per-NoiseChunk
+ * 实例（单 chunk 生命周期），缓存无跨 chunk 污染。
  */
 @SuppressWarnings("null")
 public final class Noise164DensityFunction implements DensityFunction.SimpleFunction {
@@ -35,10 +45,8 @@ public final class Noise164DensityFunction implements DensityFunction.SimpleFunc
     private int cachedCz = Integer.MIN_VALUE;
     private final double[] corners = new double[8];
 
-    // ---- 高度场 2×2 缓存（8 角中 4 个不同 XZ 组合，Y 角共享）----
-    private int hfCx = Integer.MIN_VALUE;
-    private int hfCz = Integer.MIN_VALUE;
-    private final Noise164HeightField.Result[] hfCache = new Noise164HeightField.Result[4];
+    // ---- 角点密度缓存（仿 beta pointCache）：hashPos(cx,cy,cz) → 密度 ----
+    private final Long2DoubleOpenHashMap cornerCache = new Long2DoubleOpenHashMap();
 
     public Noise164DensityFunction(Noise164Octaves noise1, Noise164Octaves noise2,
             Noise164Octaves noise3, Noise164Octaves noise6) {
@@ -46,6 +54,7 @@ public final class Noise164DensityFunction implements DensityFunction.SimpleFunc
         this.noise2 = noise2;
         this.noise3 = noise3;
         this.heightField = new Noise164HeightField(noise6);
+        this.cornerCache.defaultReturnValue(Double.NaN);
     }
 
     @Override
@@ -60,17 +69,17 @@ public final class Noise164DensityFunction implements DensityFunction.SimpleFunc
             this.cachedCx = cx;
             this.cachedCy = cy;
             this.cachedCz = cz;
-            // 刷新高度场 2×2 缓存（4 个 XZ 角）
-            refreshHeightCache(cx, cz);
-            // 8 角：XZ ±4 block、Y ±8 block；高度场按角点 XZ 偏移取
-            this.corners[0] = cornerDensity(cx, cy, cz, 0, 0);
-            this.corners[1] = cornerDensity(cx + 1, cy, cz, 1, 0);
-            this.corners[2] = cornerDensity(cx, cy + 1, cz, 0, 0);
-            this.corners[3] = cornerDensity(cx + 1, cy + 1, cz, 1, 0);
-            this.corners[4] = cornerDensity(cx, cy, cz + 1, 0, 1);
-            this.corners[5] = cornerDensity(cx + 1, cy, cz + 1, 1, 1);
-            this.corners[6] = cornerDensity(cx, cy + 1, cz + 1, 0, 1);
-            this.corners[7] = cornerDensity(cx + 1, cy + 1, cz + 1, 1, 1);
+            // 首次进入新 chunk 时预取 biome 网格（per-NoiseChunk 单 chunk，幂等）
+            this.heightField.setChunk(Math.floorDiv(x, 16), Math.floorDiv(z, 16));
+            // 8 角：XZ ±4 block、Y ±8 block（角点缓存共享相邻 cell）
+            this.corners[0] = cornerDensityCached(cx, cy, cz);
+            this.corners[1] = cornerDensityCached(cx + 1, cy, cz);
+            this.corners[2] = cornerDensityCached(cx, cy + 1, cz);
+            this.corners[3] = cornerDensityCached(cx + 1, cy + 1, cz);
+            this.corners[4] = cornerDensityCached(cx, cy, cz + 1);
+            this.corners[5] = cornerDensityCached(cx + 1, cy, cz + 1);
+            this.corners[6] = cornerDensityCached(cx, cy + 1, cz + 1);
+            this.corners[7] = cornerDensityCached(cx + 1, cy + 1, cz + 1);
         }
         double fx = (double) (x - cx * 4) / 4.0D;
         double fy = (double) (y - cy * 8) / 8.0D;
@@ -78,18 +87,19 @@ public final class Noise164DensityFunction implements DensityFunction.SimpleFunc
         return lerp3(this.corners, fx, fy, fz);
     }
 
-    /** 刷新高度场 2×2 缓存：(cx,cz), (cx+1,cz), (cx,cz+1), (cx+1,cz+1)。 */
-    private void refreshHeightCache(int cx, int cz) {
-        this.hfCx = cx;
-        this.hfCz = cz;
-        this.hfCache[0] = this.heightField.compute(cx, cz);
-        this.hfCache[1] = this.heightField.compute(cx + 1, cz);
-        this.hfCache[2] = this.heightField.compute(cx, cz + 1);
-        this.hfCache[3] = this.heightField.compute(cx + 1, cz + 1);
+    /** 角点密度查缓存，miss 才计算——相邻 cell 共享角点（原版 5×17×5 网格点共享语义）。 */
+    private double cornerDensityCached(int cx, int cy, int cz) {
+        long key = HashUtil.hashPos(cx, cy, cz);
+        double v = this.cornerCache.get(key);
+        if (Double.isNaN(v)) {
+            v = cornerDensity(cx, cy, cz);
+            this.cornerCache.put(key, v);
+        }
+        return v;
     }
 
     /** 角点密度：噪声项 − 高度场项 + 顶部渐变。cell 坐标（quart/8-block 单元）。 */
-    private double cornerDensity(int cx, int cy, int cz, int dx, int dz) {
+    private double cornerDensity(int cx, int cy, int cz) {
         // ---- 噪声项（L315-324）----
         double n1 = this.noise1.sample3D(cx, cy, cz, 684.412D, 684.412D, 684.412D);
         double n2 = this.noise2.sample3D(cx, cy, cz, 684.412D, 684.412D, 684.412D);
@@ -104,8 +114,8 @@ public final class Noise164DensityFunction implements DensityFunction.SimpleFunc
             noiseVal = n1 / 512.0D + (n2 / 512.0D - n1 / 512.0D) * blend;
         }
 
-        // ---- 高度场项（L303-313 去耦合）----
-        Noise164HeightField.Result hf = this.hfCache[dx + dz * 2];
+        // ---- 高度场项（L303-313 去耦合，Result 按 (cx,cz) 内部缓存）----
+        Noise164HeightField.Result hf = this.heightField.compute(cx, cz);
         double blockY = (double) cy * 8.0D;
         double dY = (blockY - hf.centerY()) * hf.grad();
         if (dY < 0.0D) {
