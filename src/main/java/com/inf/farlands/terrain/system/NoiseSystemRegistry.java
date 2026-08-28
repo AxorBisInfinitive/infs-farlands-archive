@@ -89,6 +89,7 @@ public final class NoiseSystemRegistry {
         return switch (type) {
             case VANILLA_OVERWORLD -> new VanillaNoiseSystem();
             case BETA_1_7_3_OVERWORLD -> new Beta173NoiseSystem();
+            case BETA_1_7_3_SKY_DIMENSION -> new com.inf.farlands.terrain.system.skyDimension.noiseBeta1_7_3.SkyDimensionNoiseSystem();
             case VANILLA_1_6_4_OVERWORLD -> new com.inf.farlands.terrain.system.overworld.noiseVanilla1_6_4.Noise164System();
             case VANILLA_1_16_5_OVERWORLD -> new com.inf.farlands.terrain.system.overworld.noiseVanilla1_16_5.Noise1165System();
             case VOID -> new VoidNoiseSystem();

@@ -17,6 +17,9 @@ public enum TerrainSystemType {
     INFDEV_20100226_OVERWORLD,
     /** beta 1.7.3 五通道八度噪声：LegacyPerlinNoise 生成边境之地地形。 */
     BETA_1_7_3_OVERWORLD,
+    /** 天域（Sky Dimension）：b1.7.3 ChunkProviderSky 密度公式移植——浮空岛 + 边境之地。
+     * 无高度衰减 + 固定 −8 阈值 → 3D 噪声正区域悬浮成岛；XZ 8 格 / Y 4 格"竖过来"网格。 */
+    BETA_1_7_3_SKY_DIMENSION,
     /** 正式版 1.6.4 地形：4 组 octaves + biome 高度场（minH/maxH 加权）+ 128/63 语义。 */
     VANILLA_1_6_4_OVERWORLD,
     /** 1.7.0~1.16.5 旧生成器谱系巅峰：3D 密度场（fillNoiseColumn）+ depth/scale 高度场 + slide。 */

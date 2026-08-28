@@ -107,8 +107,13 @@ public abstract class AbstractNoiseFiller implements NoiseFiller {
         setContext(randomState, level);
         try {
             NoiseSettings orig = settings.noiseSettings();
-            int noiseH = orig.noiseSizeHorizontal();
-            int noiseV = orig.noiseSizeVertical();
+            // 网格分派：NoiseSystem 可自定义 noiseSize（天域 8×4 cell），null = 维度 settings 默认
+            int[] ns = null;
+            if (terrainSystem() instanceof com.inf.farlands.terrain.NoiseSystem n) {
+                ns = n.noiseSize();
+            }
+            int noiseH = ns != null ? ns[0] : orig.noiseSizeHorizontal();
+            int noiseV = ns != null ? ns[1] : orig.noiseSizeVertical();
             int cellW = QuartPos.toBlock(noiseH);
             int cellH = QuartPos.toBlock(noiseV);
 
