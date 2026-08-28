@@ -93,6 +93,19 @@ public abstract class NetherPortalBlockMixin {
             // 诊断（PORTAL-WAIT start）：进入等待。
             InfFarlands.LOGGER.info("PORTAL-WAIT start exitPos={},{},{}",
                     exitPos.getX(), exitPos.getY(), exitPos.getZ());
+            // 诊断（WAIT-PRE）：进入等待时目标中心 chunk 的对象 identity + stage——
+            // 判定 WAIT 前是否已发生对象替换（21:54:18 fill 过但此刻 stage 空 = A→B 实锤）。
+            int waitPreCx = exitPos.getX() >> 4;
+            int waitPreCz = exitPos.getZ() >> 4;
+            var waitPreCa = level.getChunk(waitPreCx, waitPreCz, net.minecraft.world.level.chunk.status.ChunkStatus.FULL, false);
+            if (waitPreCa instanceof net.minecraft.world.level.chunk.LevelChunk waitPreLc) {
+                InfFarlands.LOGGER.info("WAIT-PRE chunk={},{} id={} sy4={} sy5={}",
+                        waitPreCx, waitPreCz, System.identityHashCode(waitPreLc),
+                        com.inf.farlands.terrain.pipeline.FarLandsGenState.getStage(waitPreLc, 4),
+                        com.inf.farlands.terrain.pipeline.FarLandsGenState.getStage(waitPreLc, 5));
+            } else {
+                InfFarlands.LOGGER.info("WAIT-PRE chunk={},{} null", waitPreCx, waitPreCz);
+            }
             while (System.currentTimeMillis() < deadline && GenQueue.portalAreaPending(level, exitPos)) {
                 // 诊断（PORTAL-WAIT t=）：每 2s 打就绪度分布，定位 pending 原因
                 // （chunkNull=未加载 / unGen=未 GEN / gen=已 GEN）。
@@ -100,8 +113,8 @@ public abstract class NetherPortalBlockMixin {
                 if (now - lastReport >= 2000) {
                     lastReport = now;
                     int[] s = GenQueue.portalAreaStats(level, exitPos);
-                    InfFarlands.LOGGER.info("PORTAL-WAIT t={}ms chunkNull={} unGen={} gen={}",
-                            now - start, s[0], s[1], s[2]);
+                    InfFarlands.LOGGER.info("PORTAL-WAIT t={}ms chunkNull={} unGen={} gen={} queue={}",
+                            now - start, s[0], s[1], s[2], GenQueue.queueSize());
                 }
                 try {
                     Thread.sleep(2);

@@ -281,6 +281,9 @@ public final class GenQueue {
             synchronized (QUEUE) {
                 QUEUE.add(new GenTask(chunk, range));
             }
+            // 诊断（PRELOAD-QUEUE）：入队后队列滞留任务数——确认任务进入 QUEUE。
+            InfFarlands.LOGGER.info("PRELOAD-QUEUE chunk={},{} size={}",
+                    chunk.getPos().x, chunk.getPos().z, QUEUE.size());
             wakeConsumer();
             return true;
         }
@@ -706,8 +709,17 @@ public final class GenQueue {
 
     // ---- 调度 ----
 
+    /** 诊断（WAKECONSUMER）：consumerActive 前值与 CAS 结果——判定 consumer 是否卡 true
+     * （cas 恒 false = 死锁，drainGen 从未被 submit）。降频每 100 次。 */
+    private static int wakeConsumerCalls;
+
     private static void wakeConsumer() {
-        if (consumerActive.compareAndSet(false, true)) {
+        boolean cas = consumerActive.compareAndSet(false, true);
+        if (++wakeConsumerCalls % 100 == 0) {
+            InfFarlands.LOGGER.info("WAKECONSUMER activeBefore={} cas={}",
+                    cas ? 0 : 1, cas);
+        }
+        if (cas) {
             try {
                 POOL.submit(GenQueue::drainGen);
             } catch (RejectedExecutionException e) {
@@ -717,8 +729,15 @@ public final class GenQueue {
     }
 
     private static void drainGen() {
+        int startSize;
+        synchronized (QUEUE) {
+            startSize = QUEUE.size();
+        }
+        // 诊断（DRAIN start）：drainGen 入口——consumerActive 已置位、任务是否滞留。
+        InfFarlands.LOGGER.info("DRAIN start queueSize={}", startSize);
         try {
             int budget = Config.maxGenTasksPerTick;
+            int polled = 0;
             for (int i = 0; i < budget; i++) {
                 GenTask task;
                 synchronized (QUEUE) {
@@ -727,12 +746,27 @@ public final class GenQueue {
                 if (task == null) {
                     break;
                 }
+                polled++;
                 POOL.submit(task::execute); // 任务并发执行，4 worker
             }
+            // 诊断（DRAIN end）：polled 数与出口 queueSize——任务滞留确认（end size=start size）
+            int endSize;
+            synchronized (QUEUE) {
+                endSize = QUEUE.size();
+            }
+            InfFarlands.LOGGER.info("DRAIN end polled={} queueSize={}",
+                    polled, endSize);
         } catch (RejectedExecutionException e) {
             // 池关闭时剩余任务丢弃，daemon 不主动关，理论不触发
         } finally {
             consumerActive.set(false);
+        }
+    }
+
+    /** 诊断（WAIT-QUEUE）：当前生成队列滞留任务数，等待循环每 2s 打印。 */
+    public static int queueSize() {
+        synchronized (QUEUE) {
+            return QUEUE.size();
         }
     }
 }
