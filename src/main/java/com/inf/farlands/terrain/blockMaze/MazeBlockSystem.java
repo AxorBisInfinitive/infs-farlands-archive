@@ -5,6 +5,11 @@ import com.inf.farlands.util.WorldBounds;
 import com.inf.farlands.terrain.BlockSystem;
 import com.inf.farlands.terrain.noiseBeta1_7_3.LegacyPerlinNoise;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.PriorityQueue;
+
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.VineBlock;
@@ -13,75 +18,95 @@ import net.minecraft.world.level.levelgen.Aquifer;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 
 /**
- * 3D 确定性单元迷宫逐块几何系统。
+ * 3D 确定性单元迷宫逐块几何系统（V2 重做）。
  *
- * <p>几何：迷宫格 = 3×3×5 通道块（XZ 3、Y 5），格间 1 块厚隔断，周期 XZ=4 / Y=6。
- * 可玩范围 [-MAX_BLOCK, MAX_BLOCK-1] 内铺满迷宫；外壳只在两对角开一个口：
- * 入口 = 格 (-P,-P,-P) 腔（x=y=z=-2.14B），出口 = 格 (P,P,P) 腔（x=y=z=2.14B）。
+ * <p>几何：通道内部 4×4×4（rx/ry/rz ∈ [0,3]），隔断墙 2 块厚（rx/ry/rz ∈ [4,5]），
+ * 周期 6（XZ 与 Y 相同）。单元 = 16³ 格 = 96 块边长。
  *
- * <p>确定性（相对世界种子）：单元 = 8³ 格，单元种子 = hashPos(seed, ux,uy,uz)，
- * 单元内迭代 DFS 在"有效格"（格块范围完全在可玩范围）上生成完美迷宫（树）；
- * 单元间门 = C1 稀疏规则（3D 网格模拟验证连通）：X 面恒开（主干）、Y 面 ⟺ ux 偶、
- * Z 面 ⟺ ux 偶 && uy 偶——门数 6 → ~3.4/单元，死路显著增多（单元边界 Y/Z 多为墙）；
- * 墙材质 = LegacyPerlinNoise 低频分区（黑曜石/哭泣黑曜石）；
- * 通道顶部每 4 格 1 盏海晶灯；垂直打通井壁挂藤蔓（可攀爬，CLIMBABLE tag）。
+ * <p>迷宫算法：
+ *  - 单元内：Prim 随机生成树（6 邻域，确定性随机流），树后注入环：
+ *    优先目标 = 垂直死路格（度 1 且唯一边垂直）——补一条水平环边，
+ *    消灭"井顶堵死"坏形态（垂直死路转环，井顶必有水平出口）；
+ *    剩余环预算 CYCLES_PER_UNIT 随机注入。
+ *  - 跨单元：确定性父树门——每个单元的父 = 字典序更小邻居中 hash 最小者
+ *    （无环、全局连通到角落根单元），父单元之间必打通一扇门；
+ *    随机门按概率补跨单元环。
  *
- * <p>壳封口（保证外部仅两口）：
- *   R2 格部分超界（块范围跨出可玩范围）→ 该格界内块全墙；
- *   R3 块在最外层（任一坐标 == ±可玩边界）→ 墙（除腔）。
- * 优先级 R1 腔 > R2 > R3 > R4 隔断 > R5 通道。
+ * <p>装饰：
+ *  - 材质：LegacyPerlinNoise 低频分区（黑曜石/哭泣黑曜石）。
+ *  - 灯：确定性哈希 LAMP_DEN 海晶灯，嵌 ry=4 隔断层、通道投影内、
+ *    垂直井口列禁灯（防穿墙光泄 + 挡井口）。
+ *  - 藤蔓：攀爬辅助。每个垂直井 1 条垂链：方向 = 井顶格出口方向
+ *    （多出口固定优先级 N→W→E→S），垂链贴出口侧边列（玩家进井/出井
+ *    方向一致，转弯无忧）；面集合 = 井顶格墙方向 ∪ {出口方向}（出口
+ *    方向面自"上方第一个 D 墙层"起向下传播，靠上方同向藤蔓支撑——
+ *    VineBlock.canSupportAtFace 水平兜底分支）；井筒层（Y 隔断）同链
+ *    延续，玩家可全高攀爬。
  *
- * <p>流体：空气 fluidPicker + 空气 aquifer（仿 VOID）——迷宫不生成水。
- * 有效格判定用 WorldBounds 固定常量，不用 Config（防配置漂移迷宫形状）。
+ * <p>确定性：单元种子 = hashPos(seed ^ ux, uy, uz)，与种子相关；
+ * 全部几何/算法/装饰参数为常量（非 Config）。
+ *
+ * <p>流体：空气 fluidPicker + 空气 aquifer（迷宫不生成水）。
  */
 @SuppressWarnings("null")
 public final class MazeBlockSystem implements BlockSystem {
 
     // ---- 几何常量 ----
 
-    private static final int CELL_XZ = 3; // 通道水平宽度（块）
-    private static final int CELL_Y = 5; // 通道垂直高度（块）
-    private static final int WALL = 1; // 隔断墙厚（块）
-    private static final int PERIOD_XZ = CELL_XZ + WALL; // 4
+    private static final int CELL_XZ = 4; // 通道内部宽度（块）
+    private static final int CELL_Y = 4; // 通道内部高度（块）
+    private static final int WALL = 2; // 隔断墙厚（块）
+    private static final int PERIOD_XZ = CELL_XZ + WALL; // 6
     private static final int PERIOD_Y = CELL_Y + WALL; // 6
-    private static final int UNIT = 8; // 单元边长（格）
+    private static final int UNIT = 16; // 单元边长（格）
     private static final int UNIT_MASK = UNIT - 1;
-    private static final int UNIT_BITS = 3; // log2(UNIT)
+    private static final int UNIT_BITS = 4; // log2(UNIT)
+    private static final int UNIT_CELLS = UNIT * UNIT * UNIT; // 4096
 
     private static final int MIN_B = WorldBounds.MIN_PLAYABLE_BLOCK; // -2147483632
     private static final int MAX_B = WorldBounds.MAX_PLAYABLE_BLOCK; // 2147483631
+    private static final int SHELL = 2; // 外壳厚度（块），最外层 SHELL 块全墙
 
     private static final double MAT_FREQ = 1.0 / 32.0; // 材质噪声低频
     private static final long MAT_SALT = 0x9E3779B97F4A7C15L;
-    /** 悬空藤蔓链向上扫描上限（格数）：找链上第一个有壁格的方向。 */
-    private static final int MAX_VINE_SCAN = 64;
-    /** 门面方向盐，code：0=+X/-X、1=+Y/-Y、2=+Z/-Z。 */
-    private static final long[] DIR_SALT = { 0x1111111111111111L, 0x2222222222222222L, 0x3333333333333333L };
+
+    // ---- 迷宫参数（常量，非 Config）----
+
+    /** 单元内额外环数（垂直死路补环之外的随机环预算）。 */
+    private static final int CYCLES_PER_UNIT = 4;
+    /** 跨单元随机门概率（每单元面对 ~0.5 条期望）。 */
+    private static final double DOOR_CHANCE = 0.083;
+
+    // ---- 灯 ----
+
+    /** 灯密度：每格 1/LAMP_DEN 概率，确定性哈希。 */
+    private static final int LAMP_DEN = 12;
+
+    // ---- 方向（藤蔓用）：0=N, 1=W, 2=E, 3=S ----
+
+    private static final int[] DIR_DX = { 0, -1, 1, 0 };
+    private static final int[] DIR_DZ = { -1, 0, 0, 1 };
+    /** 固定优先级：N→W→E→S。 */
+    private static final int[] DIR_PRIORITY = { 0, 1, 2, 3 };
 
     private static final BlockState AIR = Blocks.AIR.defaultBlockState();
     private static final BlockState OBSIDIAN = Blocks.OBSIDIAN.defaultBlockState();
     private static final BlockState CRYING_OBSIDIAN = Blocks.CRYING_OBSIDIAN.defaultBlockState();
     private static final BlockState SEA_LANTERN = Blocks.SEA_LANTERN.defaultBlockState();
-    /** 藤蔓状态：墙在 -Z/-X/+X/+Z 侧分别 = NORTH/WEST/EAST/SOUTH（附着面朝外）。 */
-    private static final BlockState VINE_NORTH = Blocks.VINE.defaultBlockState().setValue(VineBlock.NORTH, true);
-    private static final BlockState VINE_WEST = Blocks.VINE.defaultBlockState().setValue(VineBlock.WEST, true);
-    private static final BlockState VINE_EAST = Blocks.VINE.defaultBlockState().setValue(VineBlock.EAST, true);
-    private static final BlockState VINE_SOUTH = Blocks.VINE.defaultBlockState().setValue(VineBlock.SOUTH, true);
 
     // ---- 单元数据 ----
 
-    /** 一个单元 8³ 格的迷宫数据：有效格 + 三方向隔断（true = 墙，树边/门 = false）。 */
+    /** 一个单元 16³ 格的迷宫数据：有效格 + 三方向隔断（true = 墙，树边/门/环 = false）。 */
     private static final class MazeUnit {
-        final boolean[] valid = new boolean[512];
-        final boolean[] wallX = new boolean[512]; // 格 +X 隔断
-        final boolean[] wallY = new boolean[512]; // 格 +Y 隔断
-        final boolean[] wallZ = new boolean[512]; // 格 +Z 隔断
+        final boolean[] valid = new boolean[UNIT_CELLS];
+        final boolean[] wallX = new boolean[UNIT_CELLS]; // 格 +X 隔断
+        final boolean[] wallY = new boolean[UNIT_CELLS]; // 格 +Y 隔断
+        final boolean[] wallZ = new boolean[UNIT_CELLS]; // 格 +Z 隔断
 
         {
-            // 默认全墙
-            java.util.Arrays.fill(wallX, true);
-            java.util.Arrays.fill(wallY, true);
-            java.util.Arrays.fill(wallZ, true);
+            Arrays.fill(wallX, true);
+            Arrays.fill(wallY, true);
+            Arrays.fill(wallZ, true);
         }
     }
 
@@ -99,39 +124,12 @@ public final class MazeBlockSystem implements BlockSystem {
         return (lx << (UNIT_BITS * 2)) | (ly << UNIT_BITS) | lz;
     }
 
-    /** 格是否完全在可玩范围（块范围 [g*period, g*period+cell] 全在界）。WorldBounds 常量，防配置漂移。 */
-    private static boolean fullyInWorld(int gx, int gy, int gz) {
-        return (long) gx * PERIOD_XZ >= MIN_B && (long) gx * PERIOD_XZ + CELL_XZ <= MAX_B
-                && (long) gy * PERIOD_Y >= MIN_B && (long) gy * PERIOD_Y + CELL_Y <= MAX_B
-                && (long) gz * PERIOD_XZ >= MIN_B && (long) gz * PERIOD_XZ + CELL_XZ <= MAX_B;
-    }
-
-    // ---- 入口/出口腔（R1）：唯一两处壳开口 ----
-
-    /** 入口腔：x∈[MIN,MIN+2], y∈[MIN+1,MIN+3], z∈[MIN,MIN+2]。
-     *  y=MIN 为地板（R3 墙）；y=MIN+3 行为固定打通（格 -357913939 的 ry==5 隔断，
-     *  通向有效树节点格 (gx,-357913938,gz)）。洞口（-X 面）= 2 高 3 宽，玩家可进。 */
-    private static boolean inEntrance(int x, int y, int z) {
-        return x >= MIN_B && x <= MIN_B + 2
-                && y >= MIN_B + 1 && y <= MIN_B + 3
-                && z >= MIN_B && z <= MIN_B + 2;
-    }
-
-    /** 出口腔：x∈[MAX-3,MAX], y∈[MAX-4,MAX], z∈[MAX-2,MAX]。
-     *  y=MAX-4 行为固定打通（格 357913937 的 ry==5 隔断，通向有效树节点格 (gx,357913937,gz)）；
-     *  洞 4×5×3，玩家从迷宫经固定打通进腔 → +X 出世界。 */
-    private static boolean inExit(int x, int y, int z) {
-        return x >= MAX_B - 3 && x <= MAX_B
-                && y >= MAX_B - 4 && y <= MAX_B
-                && z >= MAX_B - 2 && z <= MAX_B;
-    }
-
     // ---- 状态 ----
 
     private long worldSeed;
     private volatile LegacyPerlinNoise matNoise;
 
-    // ---- NoiseSystem ----
+    // ---- BlockSystem ----
 
     @Override
     public Aquifer.FluidPicker createFluidPicker(NoiseGeneratorSettings settings) {
@@ -149,8 +147,8 @@ public final class MazeBlockSystem implements BlockSystem {
 
     @Override
     public BlockState fillBlock(int x, int y, int z) {
-        // R1 腔：最高优先
-        if (inEntrance(x, y, z) || inExit(x, y, z)) {
+        // R1 腔：最高优先（入口/出口 + 入口连接带，壳内开口）
+        if (inEntrance(x, y, z) || inExit(x, y, z) || inEntranceConnector(x, y, z)) {
             return AIR;
         }
         int gx = Math.floorDiv(x, PERIOD_XZ);
@@ -164,42 +162,51 @@ public final class MazeBlockSystem implements BlockSystem {
         if (!fullyInWorld(gx, gy, gz)) {
             return wall(x, y, z);
         }
-        // R3 最外层块 → 墙（壳封口）
-        if (x == MIN_B || x == MAX_B || y == MIN_B || y == MAX_B || z == MIN_B || z == MAX_B) {
+        // R3 壳：最外层 SHELL 块全墙（封口，仅两口在 R1 开）
+        if (x <= MIN_B + SHELL - 1 || x >= MAX_B - SHELL + 1
+                || y <= MIN_B + SHELL - 1 || y >= MAX_B - SHELL + 1
+                || z <= MIN_B + SHELL - 1 || z >= MAX_B - SHELL + 1) {
             return wall(x, y, z);
         }
         int ux = Math.floorDiv(gx, UNIT);
         int uy = Math.floorDiv(gy, UNIT);
         int uz = Math.floorDiv(gz, UNIT);
         MazeUnit u = getUnit(ux, uy, uz);
-        int lx = gx & UNIT_MASK; // floorMod(gx, 8)（gx 负时 &7 = floorMod ✓）
+        int lx = gx & UNIT_MASK; // floorMod(gx, 16)（gx 负时 &15 = floorMod ✓）
         int ly = gy & UNIT_MASK;
         int lz = gz & UNIT_MASK;
         int id = idx(lx, ly, lz);
 
-        // R4 隔断层（格间 1 块厚）：树边打通 / 门打通 → 空气，否则墙
-        if (rx == PERIOD_XZ - 1) {
-            if (ry <= CELL_Y - 1 && rz <= CELL_XZ - 1) { // X 隔断面 3×5
+        // R4 隔断层（格间 2 块厚）：树边/门/环打通 → 通道截面全开，否则墙
+        // X 隔断（rx == 4,5）：截面 = ry<=3 && rz<=3
+        if (rx == PERIOD_XZ - 1 || rx == PERIOD_XZ - 2) {
+            if (ry <= CELL_Y - 1 && rz <= CELL_XZ - 1) {
                 return isOpen(gx, gy, gz, 1, 0, 0) ? AIR : wall(x, y, z);
             }
             return wall(x, y, z); // 角块
         }
-        if (rz == PERIOD_XZ - 1) {
-            if (rx <= CELL_XZ - 1 && ry <= CELL_Y - 1) { // Z 隔断面 3×5
+        // Z 隔断（rz == 4,5）：截面 = rx<=3 && ry<=3
+        if (rz == PERIOD_XZ - 1 || rz == PERIOD_XZ - 2) {
+            if (rx <= CELL_XZ - 1 && ry <= CELL_Y - 1) {
                 return isOpen(gx, gy, gz, 0, 0, 1) ? AIR : wall(x, y, z);
             }
             return wall(x, y, z);
         }
-        if (ry == PERIOD_Y - 1) {
-            if (rx <= CELL_XZ - 1 && rz <= CELL_XZ - 1) { // Y 隔断面 3×3
+        // Y 隔断（ry == 4,5）：截面 = rx<=3 && rz<=3
+        if (ry == PERIOD_Y - 1 || ry == PERIOD_Y - 2) {
+            if (rx <= CELL_XZ - 1 && rz <= CELL_XZ - 1) {
                 if (isOpen(gx, gy, gz, 0, 1, 0)) {
-                    // 垂直井口开口：贴壁列挂藤蔓（衔接隔断层 1 格，玩家可全高攀爬）
-                    BlockState vine = vineAt(gx, gy, gz, rx, rz);
-                    return vine != null ? vine : AIR;
+                    // 垂直井口：井筒。垂链延续到井筒层（同贴边列同面），
+                    // 否则 2 块井筒无法跳跃跨越，玩家爬不上去。
+                    BlockState vine = vineInShaft(gx, gy, gz, rx, rz);
+                    if (vine != null) {
+                        return vine;
+                    }
+                    return AIR;
                 }
-                // 天花板灯：嵌在未打通的 Y 隔断层中央（通道净高保持 5），每 2 格 1 盏。
-                // 垂直井口（约 1/3 树边为 Y 向）处该层开口 → 灯被吞，实际间距 ~12 块仍无暗区。
-                if (rx == 1 && rz == 1 && (gx & 1) == 0 && (gz & 1) == 0) {
+                // 灯：嵌 ry=4 隔断层（紧贴通道顶），随机哈希，通道投影内。
+                // ry=5 是井筒/墙的第二层，灯只嵌下层（光向下直照通道）。
+                if (ry == PERIOD_Y - 2 && (HashUtil.hashPos(x, y, z) & 0x7FFFFFFF) % LAMP_DEN == 0) {
                     return SEA_LANTERN;
                 }
                 return wall(x, y, z);
@@ -207,14 +214,12 @@ public final class MazeBlockSystem implements BlockSystem {
             return wall(x, y, z);
         }
 
-        // R5 通道空间（rx∈[0,2], ry∈[0,4], rz∈[0,2]）
+        // R5 通道空间（rx,ry,rz ∈ [0,3]）
         if (!u.valid[id]) {
             return wall(x, y, z); // 无效格（非树节点）
         }
-        // 藤蔓：垂直井（与 gy±1 打通）内多条贴壁链（每个实心壁方向 1 条，中央列），
-        // 从通道底到通道顶全高连续；四叉（全无壁）时悬空链兜底（向上扫描链方向）。
-        if (ry <= CELL_Y - 1 && rx <= CELL_XZ - 1
-                && (isOpen(gx, gy, gz, 0, 1, 0) || isOpen(gx, gy, gz, 0, -1, 0))) {
+        // 藤蔓：垂直井口格（上下至少一打通），整井 1 条垂链，贴出口侧边列
+        if (isOpen(gx, gy, gz, 0, 1, 0) || isOpen(gx, gy, gz, 0, -1, 0)) {
             BlockState vine = vineAt(gx, gy, gz, rx, rz);
             if (vine != null) {
                 return vine;
@@ -223,142 +228,162 @@ public final class MazeBlockSystem implements BlockSystem {
         return AIR;
     }
 
-    /** 垂直井口内该通道块 (rx,rz) 的藤蔓方块：每个实心壁方向各 1 条贴壁链（中央列）；
-     *  全无壁（四叉）→ 悬空链（向上扫描链上第一个有壁格的方向）。非藤蔓返回 null。 */
-    private BlockState vineAt(int gx, int gy, int gz, int rx, int rz) {
-        boolean wallN = !isOpen(gx, gy, gz, 0, 0, -1);
-        boolean wallW = !isOpen(gx, gy, gz, -1, 0, 0);
-        boolean wallE = !isOpen(gx, gy, gz, 1, 0, 0);
-        boolean wallS = !isOpen(gx, gy, gz, 0, 0, 1);
-        if (wallN && rz == 0 && rx == 1) return VINE_NORTH;
-        if (wallW && rx == 0 && rz == 1) return VINE_WEST;
-        if (wallE && rx == 2 && rz == 1) return VINE_EAST;
-        if (wallS && rz == 2 && rx == 1) return VINE_SOUTH;
-        if (!wallN && !wallW && !wallE && !wallS) {
-            // 四叉：悬空链——链由上方第一个有壁格垂下，穿过无壁段（每格由上方藤蔓支撑）
-            int dir = vineHangDir(gx, gy, gz);
-            if (dir == 0 && rz == 0 && rx == 1) return VINE_NORTH;
-            if (dir == 1 && rx == 0 && rz == 1) return VINE_WEST;
-            if (dir == 2 && rx == 2 && rz == 1) return VINE_EAST;
-            if (dir == 3 && rz == 2 && rx == 1) return VINE_SOUTH;
-        }
-        return null;
-    }
-
-    /** 悬空链方向：当前格无壁时向上沿垂直井链扫描，找链上第一个有壁格的方向；
-     *  链由该格向下延伸，无壁段由上方藤蔓支撑 = 悬空。整条链无壁或超上限 → -1。 */
-    private int vineHangDir(int gx, int gy, int gz) {
-        int gy2 = gy + 1;
-        int scan = 0;
-        while (scan < MAX_VINE_SCAN) {
-            if (!fullyInWorld(gx, gy2, gz)) {
-                return -1; // 世界顶
-            }
-            int dir = vineWallDirLocal(gx, gy2, gz);
-            if (dir != -1) {
-                return dir;
-            }
-            if (!isOpen(gx, gy2, gz, 0, 1, 0)) {
-                return -1; // 链顶无壁：整条链无可依附方向
-            }
-            gy2++;
-            scan++;
-        }
-        return -1;
-    }
-
-    /** 当前格的贴壁方向：确定性顺序 -Z, -X, +X, +Z 选第一个实心水平隔断；无壁返回 -1。 */
-    private int vineWallDirLocal(int gx, int gy, int gz) {
-        if (!isOpen(gx, gy, gz, 0, 0, -1)) return 0; // -Z 壁
-        if (!isOpen(gx, gy, gz, -1, 0, 0)) return 1; // -X 壁
-        if (!isOpen(gx, gy, gz, 1, 0, 0)) return 2; // +X 壁
-        if (!isOpen(gx, gy, gz, 0, 0, 1)) return 3; // +Z 壁
-        return -1;
-    }
-
-    // ---- 隔断判定 ----
+    // ---- 藤蔓：整井 1 条垂链，方向 = 井顶出口方向 ----
 
     /**
-     * 格 (gx,gy,gz) 与 (gx+dx,gy+dy,gz+dz) 之间的隔断是否打通（空气）。
-     * 同单元 → 树边；跨单元 → 门（面 hash 选中格对）；任一格无效 → 墙。
-     * 负方向 = 邻居格的正向隔断。
+     * 垂直井信息：井顶格（isOpen(0,1,0)=false 的最上层）、井顶格墙方向面集合
+     * S、出口方向 D（开口方向固定优先级 N→W→E→S）。同一垂直井内所有格
+     * 共享同一 S/D（自任何格向上扫描到同一井顶）。
      */
-    private boolean isOpen(int gx, int gy, int gz, int dx, int dy, int dz) {
-        if (!fullyInWorld(gx, gy, gz) || !fullyInWorld(gx + dx, gy + dy, gz + dz)) {
-            return false;
+    private final class WellInfo {
+        int top; // 井顶格 gy
+        int faces; // 链顶面集合 = 井顶格墙方向（bit0=N bit1=W bit2=E bit3=S）
+        int d; // 出口方向（-1 = 井顶无开口，不应发生：垂直死路补环已消灭）
+    }
+
+    /** 自格 (gx,gy,gz) 向上扫描井顶并计算 S/D。返回 null = 该格上方不是井口（防御）。 */
+    private WellInfo scanWell(int gx, int gy, int gz) {
+        // 井顶 = 沿 +Y 连续"上方打通"的最后一个格
+        int top = gy;
+        while (isOpen(gx, top, gz, 0, 1, 0)) {
+            top++;
         }
-        int uAx = Math.floorDiv(gx, UNIT), uAy = Math.floorDiv(gy, UNIT), uAz = Math.floorDiv(gz, UNIT);
-        int uBx = Math.floorDiv(gx + dx, UNIT), uBy = Math.floorDiv(gy + dy, UNIT), uBz = Math.floorDiv(gz + dz, UNIT);
-        if (uAx == uBx && uAy == uBy && uAz == uBz) {
-            MazeUnit u = getUnit(uAx, uAy, uAz);
-            int lx = gx & UNIT_MASK, ly = gy & UNIT_MASK, lz = gz & UNIT_MASK;
-            int id = idx(lx, ly, lz);
-            if (dx == 1) return !u.wallX[id];
-            if (dy == 1) return !u.wallY[id];
-            if (dz == 1) return !u.wallZ[id];
-            if (dx == -1) return !u.wallX[idx(lx - 1, ly, lz)];
-            if (dy == -1) return !u.wallY[idx(lx, ly - 1, lz)];
-            return !u.wallZ[idx(lx, ly, lz - 1)];
+        int walls = 0;
+        int opens = 0;
+        for (int d = 0; d < 4; d++) {
+            if (isOpen(gx, top, gz, DIR_DX[d], 0, DIR_DZ[d])) {
+                opens |= 1 << d;
+            } else {
+                walls |= 1 << d;
+            }
         }
-        // 跨单元 → 门：C1 稀疏门规则（3D 网格模拟验证：严格连通、无孤岛，最小度 2）。
-        // 门开条件：X 面恒开（连通主干）；Y 面 ⟺ ux 偶；Z 面 ⟺ ux 偶 && uy 偶。
-        // 门数 6 → ~3.4/单元（死路显著增多：单元边界 Y/Z 方向多为墙）。
-        int fx, fy, fz, code;
-        if (uAx != uBx) {
-            if (uAx < uBx) { fx = uAx; fy = uAy; fz = uAz; } else { fx = uBx; fy = uBy; fz = uBz; }
-            code = 0;
-        } else if (uAy != uBy) {
-            if (uAy < uBy) { fx = uAx; fy = uAy; fz = uAz; } else { fx = uBx; fy = uBy; fz = uBz; }
-            code = 1;
-        } else {
-            if (uAz < uBz) { fx = uAx; fy = uAy; fz = uAz; } else { fx = uBx; fy = uBy; fz = uBz; }
-            code = 2;
-        }
-        if (code == 1 && (fx & 1) != 0) {
-            return false; // Y 门：ux 奇 → 不开（死路）
-        }
-        if (code == 2 && ((fx & 1) != 0 || (fy & 1) != 0)) {
-            return false; // Z 门：ux 或 uy 奇 → 不开（死路）
-        }
-        // 门位置：faceSeed hash 选起点，行优先探测面内第一个"门格对两格都完全在界"的格对。
-        // 角落单元（XZ/Y 上界 + Y 边界组合）部分格超界，hash 可能选中无效格对 → 门名义开、
-        // 实际格不生成 → 出口/入口区域孤岛（几十格死路）。探测保证每个有效单元对面
-        // 必有 1 个有效门 → C1 连通性在角落成立。探测 ≤64 次纯算术，低频路径。
-        long faceSeed = HashUtil.hashPos(fx, fy, fz) ^ worldSeed ^ DIR_SALT[code];
-        int s1 = (int) (faceSeed >>> 32) & UNIT_MASK;
-        int s2 = (int) faceSeed & UNIT_MASK;
-        int sel1 = -1, sel2 = -1;
-        for (int i = 0; i < 64; i++) {
-            int c1 = (s1 + (i >> 3)) & UNIT_MASK; // 行优先：c1 慢变（行），c2 快变（列）
-            int c2 = (s2 + (i & 7)) & UNIT_MASK;
-            if (doorPairValid(fx, fy, fz, code, c1, c2)) {
-                sel1 = c1;
-                sel2 = c2;
+        WellInfo w = new WellInfo();
+        w.top = top;
+        w.faces = walls;
+        w.d = -1;
+        for (int p : DIR_PRIORITY) {
+            if ((opens & (1 << p)) != 0) {
+                w.d = p;
                 break;
             }
         }
-        if (sel1 < 0) {
-            return false; // 理论不发生：有效单元对的接触面必有公共有效格对
-        }
-        // 当前隔断是否门：面内坐标按方向（X 面 = (ly,lz)、Y 面 = (lx,lz)、Z 面 = (lx,ly)）。
-        if (code == 0) return (gy & UNIT_MASK) == sel1 && (gz & UNIT_MASK) == sel2;
-        if (code == 1) return (gx & UNIT_MASK) == sel1 && (gz & UNIT_MASK) == sel2;
-        return (gx & UNIT_MASK) == sel1 && (gy & UNIT_MASK) == sel2;
+        return w;
     }
 
-    /** 门格对（较小单元侧边界层格 + 邻居侧对应格）两格都完全在界才可作为门。 */
-    private static boolean doorPairValid(int fx, int fy, int fz, int code, int c1, int c2) {
-        if (code == 0) { // X 面：门格 = (fx*8+7, fy*8+c1, fz*8+c2) 与 (fx*8+8, 同)
-            return fullyInWorld(fx * UNIT + UNIT - 1, fy * UNIT + c1, fz * UNIT + c2)
-                    && fullyInWorld(fx * UNIT + UNIT, fy * UNIT + c1, fz * UNIT + c2);
+    /** 通道层井口格藤蔓：贴出口侧边列，面 = S ∪ {D（自 D 墙层起传播）}。 */
+    private BlockState vineAt(int gx, int gy, int gz, int rx, int rz) {
+        WellInfo w = scanWell(gx, gy, gz);
+        if (w.faces == 0) {
+            return null; // 井顶格四面全开：链顶无贴壁锚，不挂藤蔓
         }
-        if (code == 1) { // Y 面：门格 = (fx*8+c1, fy*8+7, fz*8+c2) 与 (fx*8+c1, fy*8+8, 同)
-            return fullyInWorld(fx * UNIT + c1, fy * UNIT + UNIT - 1, fz * UNIT + c2)
-                    && fullyInWorld(fx * UNIT + c1, fy * UNIT + UNIT, fz * UNIT + c2);
+        int d = w.d;
+        if (d == -1) {
+            return null; // 井顶无开口（防御；正常被垂直死路补环消灭）
         }
-        // Z 面：门格 = (fx*8+c1, fy*8+c2, fz*8+7) 与 (fx*8+c1, fy*8+c2, fz*8+8)
-        return fullyInWorld(fx * UNIT + c1, fy * UNIT + c2, fz * UNIT + UNIT - 1)
-                && fullyInWorld(fx * UNIT + c1, fy * UNIT + c2, fz * UNIT + UNIT);
+        // 贴边列：本格 (rx,rz) 必须在出口方向的通道边列
+        if (!onEdgeColumn(d, rx, rz)) {
+            return null;
+        }
+        // 面集合：S（链顶贴壁锚）∪ {D}——D 面自"上方第一个 D 墙层"起向下传播
+        int faces = w.faces;
+        if (hasDWallBelowTop(gx, gy, gz, w, d)) {
+            faces |= 1 << d;
+        }
+        return vineState(faces);
+    }
+
+    /** 井筒层（Y 隔断）藤蔓：与下方通道层同一垂链，贴边列 + 同面集合。 */
+    private BlockState vineInShaft(int gx, int gy, int gz, int rx, int rz) {
+        // 井筒属于格 gy 的顶部（ry=4,5），垂链状态同 gy 通道层
+        return vineAt(gx, gy, gz, rx, rz);
+    }
+
+    /** 本格 (rx,rz) 是否位于出口方向 d 的通道边列（贴壁侧）。 */
+    private static boolean onEdgeColumn(int d, int rx, int rz) {
+        switch (d) {
+            case 0: // N：rz == 0（-Z 侧）
+                return rz == 0;
+            case 1: // W：rx == 0（-X 侧）
+                return rx == 0;
+            case 2: // E：rx == CELL_XZ - 1（+X 侧）
+                return rx == CELL_XZ - 1;
+            default: // S：rz == CELL_XZ - 1（+Z 侧）
+                return rz == CELL_XZ - 1;
+        }
+    }
+
+    /** 上方（含本格向上）是否存在 D 墙层——存在则 D 面自该层向下传播到本格。 */
+    private boolean hasDWallBelowTop(int gx, int gy, int gz, WellInfo w, int d) {
+        for (int k = w.top - 1; k >= gy; k--) {
+            if (!isOpen(gx, k, gz, DIR_DX[d], 0, DIR_DZ[d])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 按面集合构造藤蔓状态（1-4 个面）。faces == 0 返回 null。 */
+    private static BlockState vineState(int faces) {
+        if (faces == 0) {
+            return null;
+        }
+        BlockState s = Blocks.VINE.defaultBlockState();
+        if ((faces & 1) != 0) {
+            s = s.setValue(VineBlock.NORTH, true);
+        }
+        if ((faces & 2) != 0) {
+            s = s.setValue(VineBlock.WEST, true);
+        }
+        if ((faces & 4) != 0) {
+            s = s.setValue(VineBlock.EAST, true);
+        }
+        if ((faces & 8) != 0) {
+            s = s.setValue(VineBlock.SOUTH, true);
+        }
+        return s;
+    }
+
+    // ---- 壳/腔 ----
+
+    /**
+     * 入口腔：x∈[MIN,MIN+2], y∈[MIN+1,MIN+3], z∈[MIN,MIN+2]（壳内角落开口）。
+     * 入口腔位于超界格内（MIN 角），迷宫有效区从 MIN_B+4 起——需连接带
+     * {@link #inEntranceConnector} 把腔对角接到有效格 (MIN+4, MIN+4, MIN+4) 通道。
+     */
+    private static boolean inEntrance(int x, int y, int z) {
+        return x >= MIN_B && x <= MIN_B + 2
+                && y >= MIN_B + 1 && y <= MIN_B + 3
+                && z >= MIN_B && z <= MIN_B + 2;
+    }
+
+    /**
+     * 入口连接带：x,y,z ∈ [MIN_B+2, MIN_B+4]（3³ 块）——从入口腔的 +X/+Y/+Z
+     * 上角 (MIN+2,MIN+2,MIN+2) 到有效格起点 (MIN+4,MIN+4,MIN+4) 的对角通道，
+     * 玩家从腔经连接带进入迷宫。连接带覆盖有效格 rx=ry=rz=0 的 1 块角（强制 AIR）。
+     */
+    private static boolean inEntranceConnector(int x, int y, int z) {
+        return x >= MIN_B + 2 && x <= MIN_B + 4
+                && y >= MIN_B + 2 && y <= MIN_B + 4
+                && z >= MIN_B + 2 && z <= MIN_B + 4;
+    }
+
+    /**
+     * 出口腔：x,y,z ∈ [MAX_B-9, MAX_B]（10³ 块）——覆盖迷宫最顶层最东格
+     * （gx=gy=gz=357913937，通道块 [MAX-9, MAX-6]）+ 向世界边界延伸的
+     * 超界带 [MAX-5, MAX]。玩家从迷宫最东上角通道走进腔 → +X/+Y/+Z 出世界。
+     * （V2 周期 6 下有效格通道末端 = MAX-6，腔必须从 MAX-9 起才咬住迷宫。）
+     */
+    private static boolean inExit(int x, int y, int z) {
+        return x >= MAX_B - 9 && x <= MAX_B
+                && y >= MAX_B - 9 && y <= MAX_B
+                && z >= MAX_B - 9 && z <= MAX_B;
+    }
+
+    /** 格是否完全在可玩范围（块范围 [g*period, g*period+cell-1] 全在界）。WorldBounds 常量，防配置漂移。 */
+    private static boolean fullyInWorld(int gx, int gy, int gz) {
+        return (long) gx * PERIOD_XZ >= MIN_B && (long) gx * PERIOD_XZ + CELL_XZ <= MAX_B
+                && (long) gy * PERIOD_Y >= MIN_B && (long) gy * PERIOD_Y + CELL_Y <= MAX_B
+                && (long) gz * PERIOD_XZ >= MIN_B && (long) gz * PERIOD_XZ + CELL_XZ <= MAX_B;
     }
 
     // ---- 单元生成 ----
@@ -374,7 +399,25 @@ public final class MazeBlockSystem implements BlockSystem {
         return s.unit;
     }
 
-    /** 确定性生成一个单元：有效格集合上迭代 DFS 完美迷宫（生成树），树边 = 隔断打通。 */
+    /** 单元存在性（数学判定，O(1)）：该单元格范围内是否存在完全在界的格。 */
+    private static boolean unitExists(int ux, int uy, int uz) {
+        return unitAxisExists(ux) && unitAxisExists(uy) && unitAxisExists(uz);
+    }
+
+    /** 单轴：单元 [16u, 16u+15] 内是否存在格 g 使 g*period+cell-1 完全在 [MIN_B, MAX_B]。 */
+    private static boolean unitAxisExists(int u) {
+        // 格 g 在界内：g*P >= MIN_B && g*P + C <= MAX_B
+        // → g >= ceil(MIN_B / P) && g <= floor((MAX_B - C) / P)
+        long gMin = Math.max((long) u * UNIT, ceilDiv(MIN_B, PERIOD_XZ));
+        long gMax = Math.min((long) u * UNIT + UNIT - 1, Math.floorDiv((long) MAX_B - CELL_XZ, PERIOD_XZ));
+        return gMin <= gMax;
+    }
+
+    private static long ceilDiv(long a, long b) {
+        return Math.floorDiv(a + b - 1, b);
+    }
+
+    /** 确定性生成一个单元：Prim 随机生成树 + 垂直死路补环 + 额外环。 */
     private MazeUnit generateUnit(int ux, int uy, int uz) {
         long seed = HashUtil.hashPos(worldSeed ^ ux, uy, uz);
         RandomSource rand = RandomSource.create(seed);
@@ -390,9 +433,9 @@ public final class MazeBlockSystem implements BlockSystem {
                 }
             }
         }
-        // DFS：起点 = 第一个有效格（确定性扫描）
+        // Prim：从第一个有效格起，6 邻域，边权重 = 确定性随机流
         int start = -1;
-        for (int i = 0; i < 512; i++) {
+        for (int i = 0; i < UNIT_CELLS; i++) {
             if (u.valid[i]) {
                 start = i;
                 break;
@@ -401,40 +444,210 @@ public final class MazeBlockSystem implements BlockSystem {
         if (start == -1) {
             return u; // 全无效（理论不可能：单元必与界内相交）
         }
-        boolean[] visited = new boolean[512];
-        for (int i = 0; i < 512; i++) {
-            visited[i] = !u.valid[i];
-        }
-        visited[start] = true;
-        int[] stack = new int[512];
-        int top = 0;
-        stack[0] = start;
-        int[] cand = new int[6];
-        while (top >= 0) {
-            int cur = stack[top];
-            int lx = cur >>> (UNIT_BITS * 2), ly = (cur >>> UNIT_BITS) & UNIT_MASK, lz = cur & UNIT_MASK;
-            int n = 0;
-            if (lx > 0 && !visited[cur - 64]) cand[n++] = cur - 64;
-            if (lx < UNIT - 1 && !visited[cur + 64]) cand[n++] = cur + 64;
-            if (ly > 0 && !visited[cur - 8]) cand[n++] = cur - 8;
-            if (ly < UNIT - 1 && !visited[cur + 8]) cand[n++] = cur + 8;
-            if (lz > 0 && !visited[cur - 1]) cand[n++] = cur - 1;
-            if (lz < UNIT - 1 && !visited[cur + 1]) cand[n++] = cur + 1;
-            if (n == 0) {
-                top--;
+        int[] best = new int[UNIT_CELLS];
+        int[] bestFrom = new int[UNIT_CELLS];
+        boolean[] done = new boolean[UNIT_CELLS];
+        Arrays.fill(best, Integer.MAX_VALUE);
+        Arrays.fill(bestFrom, -1);
+        done[start] = true;
+        PriorityQueue<long[]> pq = new PriorityQueue<>(Comparator.comparingLong(a -> a[0]));
+        relaxNeighbors(u, rand, best, bestFrom, done, pq, start);
+        while (!pq.isEmpty()) {
+            long[] e = pq.poll();
+            int v = (int) e[1];
+            if (done[v]) {
                 continue;
             }
-            int pick = cand[rand.nextInt(n)];
-            if (pick == cur - 64) u.wallX[idx(lx - 1, ly, lz)] = false;
-            else if (pick == cur + 64) u.wallX[idx(lx, ly, lz)] = false;
-            else if (pick == cur - 8) u.wallY[idx(lx, ly - 1, lz)] = false;
-            else if (pick == cur + 8) u.wallY[idx(lx, ly, lz)] = false;
-            else if (pick == cur - 1) u.wallZ[idx(lx, ly, lz - 1)] = false;
-            else u.wallZ[idx(lx, ly, lz)] = false;
-            visited[pick] = true;
-            stack[++top] = pick;
+            if (best[v] > e[0]) {
+                continue; // 惰性删除：过期的低优先级条目
+            }
+            done[v] = true;
+            breakWall(u, bestFrom[v], v);
+            relaxNeighbors(u, rand, best, bestFrom, done, pq, v);
+        }
+        // 环注入：
+        // 1) 垂直死路补环：度 1 且唯一边垂直的格 → 补一条水平环边，
+        //    消灭"井顶堵死"坏形态（垂直死路转环，井顶必有水平出口）。
+        // 2) 额外环：CYCLES_PER_UNIT 条，从未打通的墙中随机选。
+        for (int i = 0; i < UNIT_CELLS; i++) {
+            if (!u.valid[i]) {
+                continue;
+            }
+            int edges = 0;
+            boolean hasV = false;
+            boolean hasH = false;
+            if (!u.wallX[i]) { edges++; hasH = true; }
+            if (!u.wallZ[i]) { edges++; hasH = true; }
+            if (!u.wallY[i]) { edges++; hasV = true; }
+            if (edges == 1 && hasV && !hasH) {
+                // 补一条水平环边：固定优先级 +Z → +X（确定性）
+                if (u.wallZ[i]) {
+                    u.wallZ[i] = false;
+                } else {
+                    u.wallX[i] = false; // 防御：hasH=false 时 wallZ/wallX 必 true
+                }
+            }
+        }
+        // 额外环：随机选 CYCLES_PER_UNIT 条未打通的墙（含 wallY，垂直环也可）
+        int budget = CYCLES_PER_UNIT;
+        int guard = 0;
+        while (budget > 0 && guard++ < UNIT_CELLS * 8) {
+            int i = rand.nextInt(UNIT_CELLS);
+            if (!u.valid[i]) {
+                continue;
+            }
+            int axis = rand.nextInt(3);
+            boolean broke = false;
+            if (axis == 0 && u.wallX[i]) {
+                u.wallX[i] = false;
+                broke = true;
+            } else if (axis == 1 && u.wallY[i]) {
+                u.wallY[i] = false;
+                broke = true;
+            } else if (axis == 2 && u.wallZ[i]) {
+                u.wallZ[i] = false;
+                broke = true;
+            }
+            if (broke) {
+                budget--;
+            }
         }
         return u;
+    }
+
+    /** Prim 松弛：把 v 的未完成邻居加入优先队列（边权 = 确定性随机流）。 */
+    private static void relaxNeighbors(MazeUnit u, RandomSource rand,
+            int[] best, int[] bestFrom, boolean[] done, PriorityQueue<long[]> pq, int v) {
+        int lx = v >>> (UNIT_BITS * 2), ly = (v >>> UNIT_BITS) & UNIT_MASK, lz = v & UNIT_MASK;
+        int[][] dirs = {
+                { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 }, { 0, 0, 1 }, { 0, 0, -1 }
+        };
+        for (int[] d : dirs) {
+            int nl = v + d[0] * (UNIT * UNIT) + d[1] * UNIT + d[2];
+            if (d[0] == 1 && lx == UNIT - 1) continue;
+            if (d[0] == -1 && lx == 0) continue;
+            if (d[1] == 1 && ly == UNIT - 1) continue;
+            if (d[1] == -1 && ly == 0) continue;
+            if (d[2] == 1 && lz == UNIT - 1) continue;
+            if (d[2] == -1 && lz == 0) continue;
+            if (!u.valid[nl] || done[nl]) {
+                continue;
+            }
+            int w = rand.nextInt(); // 确定性边权
+            if (w < best[nl]) {
+                best[nl] = w;
+                bestFrom[nl] = v;
+                pq.add(new long[] { w, nl });
+            }
+        }
+    }
+
+    /** Prim 树边打通：v 与其父 f 之间对应隔断 false。 */
+    private static void breakWall(MazeUnit u, int from, int v) {
+        int flx = from >>> (UNIT_BITS * 2), fly = (from >>> UNIT_BITS) & UNIT_MASK, flz = from & UNIT_MASK;
+        int vlx = v >>> (UNIT_BITS * 2), vly = (v >>> UNIT_BITS) & UNIT_MASK, vlz = v & UNIT_MASK;
+        if (vlx == flx + 1) {
+            u.wallX[from] = false;
+        } else if (vlx == flx - 1) {
+            u.wallX[v] = false;
+        } else if (vly == fly + 1) {
+            u.wallY[from] = false;
+        } else if (vly == fly - 1) {
+            u.wallY[v] = false;
+        } else if (vlz == flz + 1) {
+            u.wallZ[from] = false;
+        } else {
+            u.wallZ[v] = false;
+        }
+    }
+
+    // ---- 隔断判定 ----
+
+    /**
+     * 格 (gx,gy,gz) 与 (gx+dx,gy+dy,gz+dz) 之间的隔断是否打通。
+     * 同单元 → 树边/环（wall 数组）；跨单元 → 父树门/随机门（确定性函数）。
+     */
+    private boolean isOpen(int gx, int gy, int gz, int dx, int dy, int dz) {
+        if (!fullyInWorld(gx, gy, gz)) {
+            return false;
+        }
+        int nx = gx + dx, ny = gy + dy, nz = gz + dz;
+        if (!fullyInWorld(nx, ny, nz)) {
+            return false;
+        }
+        int uAx = Math.floorDiv(gx, UNIT), uAy = Math.floorDiv(gy, UNIT), uAz = Math.floorDiv(gz, UNIT);
+        int uBx = Math.floorDiv(nx, UNIT), uBy = Math.floorDiv(ny, UNIT), uBz = Math.floorDiv(nz, UNIT);
+        if (uAx == uBx && uAy == uBy && uAz == uBz) {
+            MazeUnit u = getUnit(uAx, uAy, uAz);
+            int lx = gx & UNIT_MASK, ly = gy & UNIT_MASK, lz = gz & UNIT_MASK;
+            int id = idx(lx, ly, lz);
+            if (dx == 1) return !u.wallX[id];
+            if (dy == 1) return !u.wallY[id];
+            if (dz == 1) return !u.wallZ[id];
+            if (dx == -1) return !u.wallX[idx(lx - 1, ly, lz)];
+            if (dy == -1) return !u.wallY[idx(lx, ly - 1, lz)];
+            return !u.wallZ[idx(lx, ly, lz - 1)];
+        }
+        // 跨单元：父树门（父单元之间必打通）或随机门（概率补环）
+        return crossUnitOpen(uAx, uAy, uAz, uBx, uBy, uBz);
+    }
+
+    /** 跨单元门：父树门或随机门，确定性。 */
+    private boolean crossUnitOpen(int ax, int ay, int az, int bx, int by, int bz) {
+        if (isParentOf(bx, by, bz, ax, ay, az) || isParentOf(ax, ay, az, bx, by, bz)) {
+            return true;
+        }
+        long a = HashUtil.hashPos(ax, ay, az);
+        long b = HashUtil.hashPos(bx, by, bz);
+        long lo = Math.min(a, b), hi = Math.max(a, b);
+        long h = HashUtil.hashPos(worldSeed ^ lo, 0, hi);
+        return (h & 0x7FFFFFFFFFFFFFFFL) / (double) Long.MAX_VALUE < DOOR_CHANCE;
+    }
+
+    /** 单元 B 是否为单元 A 的父：B 是 A 的候选父（lexLess 邻居且存在）中 hash 最小者。 */
+    private boolean isParentOf(int ax, int ay, int az, int bx, int by, int bz) {
+        // 父必须字典序更小（无环树，递归到角落根单元）
+        if (!lexLess(bx, by, bz, ax, ay, az)) {
+            return false;
+        }
+        if (!isNeighbor(ax, ay, az, bx, by, bz)) {
+            return false;
+        }
+        if (!unitExists(bx, by, bz)) {
+            return false;
+        }
+        long bHash = HashUtil.hashPos(worldSeed ^ bx, by, bz);
+        // 遍历 A 的所有候选父，若有 hash 更小者 → B 不是父
+        int[][] dirs = { { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 }, { 0, 0, 1 }, { 0, 0, -1 } };
+        for (int[] d : dirs) {
+            int cx = ax + d[0], cy = ay + d[1], cz = az + d[2];
+            if (!lexLess(cx, cy, cz, ax, ay, az)) {
+                continue;
+            }
+            if (!unitExists(cx, cy, cz)) {
+                continue;
+            }
+            long h = HashUtil.hashPos(worldSeed ^ cx, cy, cz);
+            if (h < bHash) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** 单元 A、B 是否曼哈顿相邻（6 邻域）。 */
+    private static boolean isNeighbor(int ax, int ay, int az, int bx, int by, int bz) {
+        int dx = Math.abs(ax - bx), dy = Math.abs(ay - by), dz = Math.abs(az - bz);
+        return (dx == 1 && dy == 0 && dz == 0)
+                || (dx == 0 && dy == 1 && dz == 0)
+                || (dx == 0 && dy == 0 && dz == 1);
+    }
+
+    /** 字典序：返回 (ax,ay,az) < (bx,by,bz)。 */
+    private static boolean lexLess(int ax, int ay, int az, int bx, int by, int bz) {
+        if (ax != bx) return ax < bx;
+        if (ay != by) return ay < by;
+        return az < bz;
     }
 
     // ---- 墙材质：LegacyPerlinNoise 低频分区 ----
