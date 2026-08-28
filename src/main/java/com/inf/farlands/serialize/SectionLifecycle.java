@@ -21,8 +21,8 @@ import com.inf.farlands.window.EntitySectionWindow;
 import com.inf.farlands.InfFarlands;
 import com.inf.farlands.window.WindowedChunk;
 import com.inf.farlands.light.FarLandsLightEngine;
-import com.inf.farlands.terrain.system.pipeline.FarLandsGenState;
-import com.inf.farlands.terrain.system.pipeline.GenQueue;
+import com.inf.farlands.terrain.pipeline.FarLandsGenState;
+import com.inf.farlands.terrain.pipeline.GenQueue;
 
 import net.minecraft.core.Registry;
 import net.minecraft.core.SectionPos;

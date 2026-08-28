@@ -1,4 +1,4 @@
-package com.inf.farlands.terrain.system.misc.blockInfdev_20100226;
+package com.inf.farlands.terrain.system.overworld.blockInfdev_20100226;
 
 import com.inf.farlands.terrain.BlockSystem;
 

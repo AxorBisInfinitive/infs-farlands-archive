@@ -1,6 +1,6 @@
-package com.inf.farlands.terrain.system.pipeline;
+package com.inf.farlands.terrain.pipeline;
 
-import com.inf.farlands.terrain.system.noisefiller.OverworldNoiseFiller;
+import com.inf.farlands.terrain.noisefiller.OverworldNoiseFiller;
 
 import com.inf.farlands.Config;
 import com.inf.farlands.Constants;

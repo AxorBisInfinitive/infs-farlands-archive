@@ -1,4 +1,4 @@
-package com.inf.farlands.terrain.system.pipeline;
+package com.inf.farlands.terrain.pipeline;
 
 import com.inf.farlands.InfFarlands;
 

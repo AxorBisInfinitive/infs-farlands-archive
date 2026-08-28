@@ -5,7 +5,7 @@ import com.inf.farlands.terrain.BlockSystem;
 import com.inf.farlands.terrain.NoiseSystem;
 import com.inf.farlands.terrain.TerrainSystem;
 import com.inf.farlands.terrain.system.misc.blockDiorite.DioriteBlockSystem;
-import com.inf.farlands.terrain.system.misc.blockInfdev_20100226.Infdev20100226BlockSystem;
+import com.inf.farlands.terrain.system.overworld.blockInfdev_20100226.Infdev20100226BlockSystem;
 import com.inf.farlands.terrain.system.misc.blockMandelbox.MandelboxBlockSystem;
 import com.inf.farlands.terrain.system.misc.blockMandelbulb.MandelbulbBlockSystem;
 import com.inf.farlands.terrain.system.misc.blockMaze.MazeBlockSystem;

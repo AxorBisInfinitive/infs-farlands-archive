@@ -6,7 +6,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
-import com.inf.farlands.terrain.system.pipeline.GenQueue;
+import com.inf.farlands.terrain.pipeline.GenQueue;
 
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;

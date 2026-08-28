@@ -1,8 +1,8 @@
 package com.inf.farlands.mixin.terrain.pipeline;
 
 import com.inf.farlands.InfFarlands;
-import com.inf.farlands.terrain.system.pipeline.FarLandsGenState;
-import com.inf.farlands.terrain.system.pipeline.GenQueue;
+import com.inf.farlands.terrain.pipeline.FarLandsGenState;
+import com.inf.farlands.terrain.pipeline.GenQueue;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;

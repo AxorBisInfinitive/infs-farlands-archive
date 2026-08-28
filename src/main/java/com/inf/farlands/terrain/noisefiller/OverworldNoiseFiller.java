@@ -1,4 +1,4 @@
-package com.inf.farlands.terrain.system.noisefiller;
+package com.inf.farlands.terrain.noisefiller;
 
 import com.inf.farlands.mixin.noise.NoiseChunkInvoker;
 import com.inf.farlands.terrain.BlockSystem;

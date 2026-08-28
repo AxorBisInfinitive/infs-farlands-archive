@@ -3,8 +3,8 @@ package com.inf.farlands.mixin.worldBorder;
 import com.inf.farlands.Config;
 import com.inf.farlands.Constants;
 import com.inf.farlands.InfFarlands;
-import com.inf.farlands.terrain.system.pipeline.FarLandsGenState;
-import com.inf.farlands.terrain.system.pipeline.GenQueue;
+import com.inf.farlands.terrain.pipeline.FarLandsGenState;
+import com.inf.farlands.terrain.pipeline.GenQueue;
 
 import it.unimi.dsi.fastutil.longs.LongIterator;
 
