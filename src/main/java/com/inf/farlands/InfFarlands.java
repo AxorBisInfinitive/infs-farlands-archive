@@ -114,6 +114,7 @@ public class InfFarlands {
     // §5 section 包到达时 chunk 未加载 → 缓存，chunk 加载后于 handleLevelChunkWithLight
     // RETURN 处补应用——防丢弃后服务端已出队不重发 → 方块数据永久缺失，表现为空缺/双端不同步：
     // 客户端空预测下坠 vs 服务端实心判定不动。
+    // key 含维度：tp 跨维度后旧维度缓存条目不与同坐标新维度冲突（下界/末地 (0,0) 同 key 污染）。
 
     private static final class PendingSections {
         final int minY;
@@ -124,7 +125,11 @@ public class InfFarlands {
         }
     }
 
-    private static final ConcurrentHashMap<Long, PendingSections> PENDING_SECTION_DATA = new ConcurrentHashMap<>();
+    /** 缓存 key：维度 + chunkPos——维度隔离，防跨维度同坐标 key 冲突。 */
+    private record PendingKey(ResourceKey<Level> dimension, long chunkPos) {
+    }
+
+    private static final ConcurrentHashMap<PendingKey, PendingSections> PENDING_SECTION_DATA = new ConcurrentHashMap<>();
 
     /** §5 数据应用，handler 与补应用共用。 */
     private static void applySectionData(ClientLevel level, LevelLightEngine le, LevelChunk lc,
@@ -150,14 +155,15 @@ public class InfFarlands {
         level.setSectionDirtyWithNeighbors(e.chunkX(), e.sectionY(), e.chunkZ());
     }
 
-    /** chunk 加载完成后补应用缓存的 §5 数据，由 handleLevelChunkWithLight RETURN 调用。 */
-    public static void applyPendingSectionData(int cx, int cz) {
+    /** chunk 加载完成后补应用缓存的 §5 数据，由 handleLevelChunkWithLight RETURN 调用。
+     * dimension 为当前维度——缓存 key 维度隔离，跨维度同坐标不误取。 */
+    public static void applyPendingSectionData(ResourceKey<Level> dimension, int cx, int cz) {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null) {
             return;
         }
-        PendingSections pending = PENDING_SECTION_DATA.remove(ChunkPos.asLong(cx, cz));
+        PendingSections pending = PENDING_SECTION_DATA.remove(new PendingKey(dimension, ChunkPos.asLong(cx, cz)));
         if (pending == null) {
             return;
         }
@@ -172,8 +178,8 @@ public class InfFarlands {
     }
 
     /** chunk 卸载时丢弃缓存，由 handleForgetLevelChunk 调用，防残留堆积。 */
-    public static void discardPendingSectionData(ChunkPos pos) {
-        PENDING_SECTION_DATA.remove(pos.toLong());
+    public static void discardPendingSectionData(ResourceKey<Level> dimension, ChunkPos pos) {
+        PENDING_SECTION_DATA.remove(new PendingKey(dimension, pos.toLong()));
     }
 
     // --------------------------------
@@ -437,7 +443,7 @@ int s = sy;
                     FarLandsLightUpdatePacket.encodeSectionLight(
                             le.getLayerListener(LightLayer.BLOCK).getDataLayerData(spos))));
         }
-        FarLandsLightUpdatePacket pkt = new FarLandsLightUpdatePacket(cp.x, cp.z, sky, block);
+        FarLandsLightUpdatePacket pkt = new FarLandsLightUpdatePacket(level.dimension(), cp.x, cp.z, sky, block);
         for (ServerPlayer p : players) {
             p.connection.send(new ClientboundCustomPayloadPacket(pkt));
         }
@@ -545,7 +551,7 @@ int s = sy;
         }
         if (!batch.isEmpty()) {
             player.connection.send(new ClientboundCustomPayloadPacket(
-                    new FarLandsChunkDataPacket(windowMinY, batch)));
+                    new FarLandsChunkDataPacket(level.dimension(), windowMinY, batch)));
         }
     }
 
@@ -600,9 +606,14 @@ int s = sy;
                 FarLandsSectionBlocksUpdatePacket.STREAM_CODEC,
                 (payload, context) -> {
                     ClientLevel level = Minecraft.getInstance().level;
-                    if (level != null) {
-                        payload.runUpdates((pos, state) -> level.setServerVerifiedBlockState(pos, state, 19));
+                    if (level == null) {
+                        return;
                     }
+                    // 维度校验：tp 跨维度在途旧包丢弃，防污染新维度
+                    if (!level.dimension().equals(payload.dimension())) {
+                        return;
+                    }
+                    payload.runUpdates((pos, state) -> level.setServerVerifiedBlockState(pos, state, 19));
                 });
 
         // §5 section 包，见 window.md：写入 allSections + 光照 X2 分支 + 持有边界更新 + 标记重建。
@@ -616,6 +627,10 @@ int s = sy;
                     if (level == null) {
                         return;
                     }
+                    // 维度校验：tp 跨维度在途旧包丢弃，防污染新维度
+                    if (!level.dimension().equals(payload.dimension())) {
+                        return;
+                    }
                     int minY = payload.windowMinY();
                     LevelLightEngine le = level.getLightEngine();
                     for (FarLandsChunkDataPacket.SectionEntry e : payload.sections()) {
@@ -625,7 +640,7 @@ int s = sy;
                             // §5 到达时 chunk 未加载 → 缓存，等 chunk 加载后 handleLevelChunkWithLight
                             // RETURN 补应用——不再丢弃：服务端已出队不重发，丢弃会导致方块数据永久缺失。
                             PENDING_SECTION_DATA.computeIfAbsent(
-                                    ChunkPos.asLong(e.chunkX(), e.chunkZ()),
+                                    new PendingKey(level.dimension(), ChunkPos.asLong(e.chunkX(), e.chunkZ())),
                                     k -> new PendingSections(minY)).entries.add(e);
                             continue;
                         }
@@ -640,6 +655,10 @@ int s = sy;
                 (payload, context) -> {
                     ClientLevel level = Minecraft.getInstance().level;
                     if (level == null) {
+                        return;
+                    }
+                    // 维度校验：tp 跨维度在途旧包丢弃，防污染新维度
+                    if (!level.dimension().equals(payload.dimension())) {
                         return;
                     }
                     LevelLightEngine le = level.getLightEngine();

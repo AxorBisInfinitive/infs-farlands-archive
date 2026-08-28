@@ -2,10 +2,13 @@ package com.inf.farlands.network;
 
 import java.util.List;
 
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.DataLayer;
 
 /**
@@ -16,6 +19,9 @@ import net.minecraft.world.level.chunk.DataLayer;
  * 含 biomes；解码需 biomeRegistry，StreamCodec 无 level 上下文 → handler 里
  * new LevelChunkSection(biomeRegistry) + read。
  *
+ * 维度字段：客户端 handler 按当前 level 应用数据，tp 跨维度瞬间在途的旧维度
+ * 包会污染新维度——发送端填维度，接收端校验不匹配即丢弃（在途旧包本就不该应用）。
+ *
  * 光照双态编码：null = 无数据，客户端不 queueSectionData，保持
  * lightOnInSection fallback 语义；长度 1 = 均匀层，DataLayer.get(0,0,0)，
  * data==null 返回 defaultValue；长度 2049 = 0xFF + 2048 原始字节。
@@ -25,6 +31,7 @@ import net.minecraft.world.level.chunk.DataLayer;
  * 首个 section 包自然初始化边界。
  */
 public record FarLandsChunkDataPacket(
+        ResourceKey<Level> dimension,
         int windowMinY,
         List<SectionEntry> sections) implements CustomPacketPayload {
 
@@ -47,6 +54,7 @@ public record FarLandsChunkDataPacket(
 
     @SuppressWarnings("null")
     public static void writeTo(FriendlyByteBuf buffer, FarLandsChunkDataPacket pkt) {
+        buffer.writeResourceKey(pkt.dimension());
         buffer.writeInt(pkt.windowMinY());
         buffer.writeVarInt(pkt.sections().size());
         for (SectionEntry e : pkt.sections()) {
@@ -67,6 +75,7 @@ public record FarLandsChunkDataPacket(
     }
 
     public static FarLandsChunkDataPacket readFrom(FriendlyByteBuf buffer) {
+        ResourceKey<Level> dimension = buffer.readResourceKey(Registries.DIMENSION);
         int windowMinY = buffer.readInt();
         int count = buffer.readVarInt();
         List<SectionEntry> entries = new java.util.ArrayList<>(count);
@@ -79,7 +88,7 @@ public record FarLandsChunkDataPacket(
             byte[] skyLight = readLight(buffer);
             entries.add(new SectionEntry(cx, cz, sy, sectionData, blockLight, skyLight));
         }
-        return new FarLandsChunkDataPacket(windowMinY, entries);
+        return new FarLandsChunkDataPacket(dimension, windowMinY, entries);
     }
 
     private static byte[] readLight(FriendlyByteBuf buffer) {

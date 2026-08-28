@@ -105,8 +105,8 @@ public abstract class ClientPacketListenerMixin {
         }
         final int[] ys = sectionYs;
 
-        // §5 缓存清理：chunk 卸载 → 丢弃未应用的 §5 数据，防残留堆积
-        InfFarlands.discardPendingSectionData(cpos);
+        // §5 缓存清理：chunk 卸载 → 丢弃未应用的 §5 数据，防残留堆积（按当前维度 key）
+        InfFarlands.discardPendingSectionData(this.level.dimension(), cpos);
 
         this.level.getChunkSource().drop(cpos);
 
@@ -179,6 +179,6 @@ public abstract class ClientPacketListenerMixin {
         }
         // §5 补应用：chunk 加载完成，即 replaceWithPacketData 之后 → 应用此前因 chunk 未加载
         // 而缓存的 §5 section 数据，防方块数据永久缺失——空缺/双端不同步。
-        InfFarlands.applyPendingSectionData(packet.getX(), packet.getZ());
+        InfFarlands.applyPendingSectionData(this.level.dimension(), packet.getX(), packet.getZ());
     }
 }

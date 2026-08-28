@@ -2,10 +2,13 @@ package com.inf.farlands.network;
 
 import java.util.List;
 
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.DataLayer;
 
 /**
@@ -14,6 +17,8 @@ import net.minecraft.world.level.chunk.DataLayer;
  * 绝对 sectionY VarInt 编码，无 vanilla 的 minLightSection 范围限制：
  * ChunkHolder.sectionLightChanged 的 BitSet 索引在极端 Y 会内存爆炸，
  * 且范围 [-5,21] 挡掉极端 Y 增量。
+ *
+ * 维度字段：同 FarLandsChunkDataPacket——tp 跨维度在途旧包由接收端按维度丢弃。
  *
  * 数据三态，复用 FarLandsChunkDataPacket.encodeLight/decodeLight：
  *   data == null  → 清空该 section 层，客户端 remove，getLightValue 恢复搜索语义
@@ -25,6 +30,7 @@ import net.minecraft.world.level.chunk.DataLayer;
  * 接收端：InfFarlands.registerPayloads，queueSectionData + setSectionDirty。
  */
 public record FarLandsLightUpdatePacket(
+        ResourceKey<Level> dimension,
         int chunkX,
         int chunkZ,
         List<SectionLight> sky,
@@ -42,6 +48,7 @@ public record FarLandsLightUpdatePacket(
             FarLandsLightUpdatePacket::readFrom);
 
     public static void writeTo(FriendlyByteBuf buffer, FarLandsLightUpdatePacket pkt) {
+        buffer.writeResourceKey(pkt.dimension());
         buffer.writeInt(pkt.chunkX());
         buffer.writeInt(pkt.chunkZ());
         writeLayer(buffer, pkt.sky());
@@ -61,11 +68,12 @@ public record FarLandsLightUpdatePacket(
     }
 
     public static FarLandsLightUpdatePacket readFrom(FriendlyByteBuf buffer) {
+        ResourceKey<Level> dimension = buffer.readResourceKey(Registries.DIMENSION);
         int cx = buffer.readInt();
         int cz = buffer.readInt();
         List<SectionLight> sky = readLayer(buffer);
         List<SectionLight> block = readLayer(buffer);
-        return new FarLandsLightUpdatePacket(cx, cz, sky, block);
+        return new FarLandsLightUpdatePacket(dimension, cx, cz, sky, block);
     }
 
     private static List<SectionLight> readLayer(FriendlyByteBuf buffer) {

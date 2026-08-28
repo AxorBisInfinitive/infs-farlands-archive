@@ -188,7 +188,7 @@ public class ChunkHolderMixin {
                     idx++;
                 }
                 FarLandsSectionBlocksUpdatePacket pkt = new FarLandsSectionBlocksUpdatePacket(
-                        sectionpos, positions, states);
+                        level.dimension(), sectionpos, positions, states);
                 this.broadcast(players, new ClientboundCustomPayloadPacket(pkt));
                 pkt.runUpdates((p, st) -> this.broadcastBlockEntityIfNeeded(players, level, p, st));
             }
@@ -204,7 +204,7 @@ public class ChunkHolderMixin {
         ChunkPos cpos = chunk.getPos();
         List<FarLandsLightUpdatePacket.SectionLight> sky = buildLightLayer(cpos, LightLayer.SKY, this.affectedSkySections);
         List<FarLandsLightUpdatePacket.SectionLight> block = buildLightLayer(cpos, LightLayer.BLOCK, this.affectedBlockSections);
-        return new FarLandsLightUpdatePacket(cpos.x, cpos.z, sky, block);
+        return new FarLandsLightUpdatePacket(chunk.getLevel().dimension(), cpos.x, cpos.z, sky, block);
     }
     @SuppressWarnings({ "null" })
     @Unique
