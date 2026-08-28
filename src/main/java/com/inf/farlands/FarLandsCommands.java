@@ -1,7 +1,7 @@
 package com.inf.farlands;
 
 import com.inf.farlands.window.WindowedChunk;
-import com.inf.farlands.terrainPipeline.FarLandsGenState;
+import com.inf.farlands.terrain.system.pipeline.FarLandsGenState;
 
 import com.mojang.brigadier.CommandDispatcher;
 

@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Invoker;
 
 /**
- * NoiseChunk 的 @Invoker 访问器——NoiseFiller.fillCellColumn 直调替代反射。
+ * NoiseChunk 的 @Invoker 访问器——OverworldNoiseFiller.fillCellColumn 直调替代反射。
  */
 @Mixin(NoiseChunk.class)
 public interface NoiseChunkInvoker {

@@ -49,7 +49,7 @@ public abstract class LevelChunkSectionMixin implements IColumnMasks {
             CallbackInfoReturnable<BlockState> cir) {
         short[] m = this.farlands$colMasks;
         if (m == null) {
-            // 首次写入初始化掩码，即增量维护起点：fill 路径 NoiseFiller setBlockState
+            // 首次写入初始化掩码，即增量维护起点：fill 路径 OverworldNoiseFiller setBlockState
             // 逐格写，初始化后逐格更新，fill 完成掩码 = 实际状态，fillFrom ensure
             // 不 rebuild，因为 rebuild 扫 4096 格会抵消省。
             m = new short[256];

@@ -1,6 +1,6 @@
 package com.inf.farlands;
 
-import com.inf.farlands.terrain.TerrainSystemType;
+import com.inf.farlands.terrain.system.overworld.TerrainSystemType;
 
 import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.neoforge.common.ModConfigSpec;
@@ -10,13 +10,29 @@ public class Config {
 
     // ---- 世界生成 / 地形 ----
 
-    private static final ModConfigSpec.EnumValue<TerrainSystemType> TERRAIN_SYSTEM = BUILDER.comment(
+    private static final ModConfigSpec.EnumValue<TerrainSystemType> OVERWORLD_TERRAIN_SYSTEM = BUILDER.comment(
             "",
-            " Terrain system for world generation: density-chain noise or per-block geometry.",
+            " Terrain system for overworld generation: density-chain noise or per-block geometry.",
             "",
-            " 地形系统：密度链噪声或逐块几何。",
+            " 主世界地形系统：密度链噪声或逐块几何。",
             "")
-            .defineEnum("terrainSystem", TerrainSystemType.BETA_1_7_3);
+            .defineEnum("overworldTerrainSystem", TerrainSystemType.BETA_1_7_3);
+
+    private static final ModConfigSpec.EnumValue<TerrainSystemType> NETHER_TERRAIN_SYSTEM = BUILDER.comment(
+            "",
+            " Terrain system for the nether generation. Currently unused: no nether terrain system yet.",
+            "",
+            " 下界地形系统。当前未使用：尚无下界地形系统。",
+            "")
+            .defineEnum("theNetherTerrainSystem", TerrainSystemType.VOID);
+
+    private static final ModConfigSpec.EnumValue<TerrainSystemType> END_TERRAIN_SYSTEM = BUILDER.comment(
+            "",
+            " Terrain system for the end generation. Currently unused: no end terrain system yet.",
+            "",
+            " 末地地形系统。当前未使用：尚无末地地形系统。",
+            "")
+            .defineEnum("theEndTerrainSystem", TerrainSystemType.VOID);
 
     private static final ModConfigSpec.BooleanValue TOP_FADE_ENABLED = BUILDER.comment(
             "",
@@ -173,6 +189,8 @@ public class Config {
     static final ModConfigSpec SPEC = BUILDER.build();
 
     public static TerrainSystemType terrainSystem = TerrainSystemType.BETA_1_7_3;
+    public static TerrainSystemType netherTerrainSystem = TerrainSystemType.VOID;
+    public static TerrainSystemType endTerrainSystem = TerrainSystemType.VOID;
     public static boolean topFadeEnabled = false;
     public static int worldGenMaxY = Constants.MAX_BLOCK;
     public static int worldGenMinY = -Constants.MAX_BLOCK;
@@ -192,7 +210,9 @@ public class Config {
     public static int maxLightTasksPerTick = 4;
 
     static void onLoad(final ModConfigEvent event) {
-        terrainSystem = TERRAIN_SYSTEM.get();
+        terrainSystem = OVERWORLD_TERRAIN_SYSTEM.get();
+        netherTerrainSystem = NETHER_TERRAIN_SYSTEM.get();
+        endTerrainSystem = END_TERRAIN_SYSTEM.get();
         topFadeEnabled = TOP_FADE_ENABLED.get();
         worldGenMaxY = WORLD_GEN_MAX_Y.get();
         worldGenMinY = WORLD_GEN_MIN_Y.get();

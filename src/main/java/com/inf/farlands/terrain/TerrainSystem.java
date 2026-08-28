@@ -47,7 +47,7 @@ public interface TerrainSystem {
     /** 主世界加载时由 InfFarlands.onOverworldLoad 调用：按 seed 初始化系统噪声。 */
     void onLevelLoad(long seed);
 
-    /** 每次 fill 开始时在 NoiseFiller.fill 入口调用：实现设置自己的 chunk 上下文。预留，当前无调用方。 */
+    /** 每次 fill 开始时在 OverworldNoiseFiller.fill 入口调用：实现设置自己的 chunk 上下文。预留，当前无调用方。 */
     default void onChunkFillStart(ChunkAccess chunk) {
     }
 }

@@ -128,8 +128,8 @@ public final class FarLandsLightQueue {
             }
             long[] arr = keys.toLongArray();
             LongArrays.quickSort(arr, 0, arr.length, (a, b) ->
-                    Integer.compare(com.inf.farlands.terrainPipeline.GenQueue.priorityOf(a),
-                            com.inf.farlands.terrainPipeline.GenQueue.priorityOf(b)));
+                    Integer.compare(com.inf.farlands.terrain.system.pipeline.GenQueue.priorityOf(a),
+                            com.inf.farlands.terrain.system.pipeline.GenQueue.priorityOf(b)));
             for (long k : arr) {
                 pendingWork.enqueue(k);
             }

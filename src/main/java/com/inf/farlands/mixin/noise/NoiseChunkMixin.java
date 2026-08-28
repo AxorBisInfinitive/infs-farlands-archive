@@ -1,7 +1,7 @@
 package com.inf.farlands.mixin.noise;
 
 import com.inf.farlands.terrain.NoiseSystem;
-import com.inf.farlands.terrain.NoiseSystemRegistry;
+import com.inf.farlands.terrain.system.overworld.NoiseSystemRegistry;
 import com.inf.farlands.terrain.TerrainSystem;
 
 import java.lang.reflect.Method;

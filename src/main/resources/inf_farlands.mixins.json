@@ -72,7 +72,7 @@
     "tool.clamp.ServerPlayerMixin",
     "server.PlayerChunkSenderMixin",
     "serialize.LevelChunkSetBlockStateMixin",
-    "terrainPipeline.GenerationChunkHolderMixin",
+    "terrain.pipeline.GenerationChunkHolderMixin",
     "threeInt.Aquifer$NoiseBasedAquiferMixin",
     "threeInt.BlockPos$MutableBlockPosMixin",
     "threeInt.BlockPosMixin",
