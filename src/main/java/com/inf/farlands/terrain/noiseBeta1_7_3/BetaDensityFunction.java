@@ -10,7 +10,6 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
 import net.minecraft.util.KeyDispatchDataCodec;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.DensityFunction;
 
 public class BetaDensityFunction implements DensityFunction.SimpleFunction {
@@ -62,11 +61,12 @@ public class BetaDensityFunction implements DensityFunction.SimpleFunction {
             cachedCy = cy0;
             cachedCz = cz0;
 
-            ChunkAccess chunk = BetaTerrain.getCurrentChunk();
-            if (chunk != null) {
-                Holder<Biome> holder = chunk.getNoiseBiome(
-                        QuartPos.fromBlock(x), QuartPos.fromBlock(63), QuartPos.fromBlock(z));
-                if (holder != null) {
+            // note #85 断链修复：CURRENT_CHUNK 无人 set → temp/hum 恒 0 → 湿润调制失效。
+            // 改用 BetaContext 侧信道（NoiseFiller.fill 入口 set，仿 Noise164Context）——
+            // 按坐标查 biome，语义与原版 chunk.getNoiseBiome(qx, 63q, qz) 一致。
+            Holder<Biome> holder = BetaContext.biomeAt(
+                    QuartPos.fromBlock(x), QuartPos.fromBlock(z));
+            if (holder != null) {
                     Biome.ClimateSettings cs = holder.value().getModifiedClimateSettings();
                     double t = cs.temperature();
                     double h = cs.downfall();
@@ -75,7 +75,6 @@ public class BetaDensityFunction implements DensityFunction.SimpleFunction {
                         cachedHum = h;
                         pointCache.clear(); // biome 变化 → density 依赖 temp/hum 失效；sample 缓存保留
                     }
-                }
             }
 
             cachedCorners[0] = pointDensity(noise, cx0, cy0, cz0);
