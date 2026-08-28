@@ -85,9 +85,11 @@ public final class NoiseFiller {
     /** 填一段 section 的 beta 地形，1 段 = 1 NoiseChunk。调用方保证同 chunk 串行。 */
     public void fill(ServerLevel level, ChunkAccess chunk, int minSectionY, int maxSectionY) {
         RandomState randomState = level.getChunkSource().randomState();
-        // 侧信道：1.6.4 地形系统的 biome 高度场查询（DensityFunction.compute 无 level 引用）。
+        // 侧信道：1.6.4 / 1.16.5 地形系统的 biome 高度场查询（DensityFunction.compute 无 level 引用）。
         // 仿 BetaTerrain.getCurrentChunk 模式，genPool 线程隔离；fill 出口 finally 清。
         com.inf.farlands.terrain.noiseVanilla1_6_4.Noise164Context.set(
+                randomState.sampler(), level.getChunkSource().getGenerator().getBiomeSource());
+        com.inf.farlands.terrain.noiseVanilla1_16_5.Noise1165Context.set(
                 randomState.sampler(), level.getChunkSource().getGenerator().getBiomeSource());
         try {
             NoiseSettings orig = settings.noiseSettings();
@@ -123,6 +125,7 @@ public final class NoiseFiller {
             throw new RuntimeException(e);
         } finally {
             com.inf.farlands.terrain.noiseVanilla1_6_4.Noise164Context.clear();
+            com.inf.farlands.terrain.noiseVanilla1_16_5.Noise1165Context.clear();
         }
     }
 

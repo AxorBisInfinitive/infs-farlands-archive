@@ -41,6 +41,7 @@ public final class NoiseSystemRegistry {
                         case VANILLA -> new VanillaNoiseSystem();
                         case BETA_1_7_3 -> new Beta173NoiseSystem();
                         case VANILLA_1_6_4 -> new com.inf.farlands.terrain.noiseVanilla1_6_4.Noise164System();
+                        case VANILLA_1_16_5 -> new com.inf.farlands.terrain.noiseVanilla1_16_5.Noise1165System();
                         case VOID -> new VoidNoiseSystem();
                         case MENGER_SPONGE -> new MengerSpongeBlockSystem();
                         case SIERPINSKI_PYRAMID -> new SierpinskiPyramidBlockSystem();
