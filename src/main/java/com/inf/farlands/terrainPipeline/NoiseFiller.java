@@ -87,7 +87,7 @@ public final class NoiseFiller {
         RandomState randomState = level.getChunkSource().randomState();
         // 侧信道：1.6.4 地形系统的 biome 高度场查询（DensityFunction.compute 无 level 引用）。
         // 仿 BetaTerrain.getCurrentChunk 模式，genPool 线程隔离；fill 出口 finally 清。
-        com.inf.farlands.terrain.noise1_6_4.Noise164Context.set(
+        com.inf.farlands.terrain.noiseVanilla1_6_4.Noise164Context.set(
                 randomState.sampler(), level.getChunkSource().getGenerator().getBiomeSource());
         try {
             NoiseSettings orig = settings.noiseSettings();
@@ -122,7 +122,7 @@ public final class NoiseFiller {
         } catch (Exception e) {
             throw new RuntimeException(e);
         } finally {
-            com.inf.farlands.terrain.noise1_6_4.Noise164Context.clear();
+            com.inf.farlands.terrain.noiseVanilla1_6_4.Noise164Context.clear();
         }
     }
 

@@ -1,4 +1,4 @@
-package com.inf.farlands.terrain.noise1_6_4;
+package com.inf.farlands.terrain.noiseVanilla1_6_4;
 
 import net.minecraft.core.Holder;
 import net.minecraft.world.level.biome.Biome;

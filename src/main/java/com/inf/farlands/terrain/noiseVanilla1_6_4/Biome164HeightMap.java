@@ -1,4 +1,4 @@
-package com.inf.farlands.terrain.noise1_6_4;
+package com.inf.farlands.terrain.noiseVanilla1_6_4;
 
 import java.util.HashMap;
 import java.util.Map;

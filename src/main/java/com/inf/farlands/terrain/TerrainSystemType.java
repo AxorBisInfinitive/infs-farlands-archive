@@ -8,7 +8,7 @@ public enum TerrainSystemType {
     /** beta 1.7.3 五通道八度噪声：LegacyPerlinNoise 生成边境之地地形。 */
     BETA_1_7_3,
     /** 正式版 1.6.4 地形：4 组 octaves + biome 高度场（minH/maxH 加权）+ 128/63 语义。 */
-    NOISE_1_6_4,
+    VANILLA_1_6_4,
     /** 纯空气：什么都不生成，用于 VOID 虚空世界。 */
     VOID,
     /** 谢尔宾斯基海绵：全局三进制分形，黑曜石实心，任意坐标直接判定。 */
