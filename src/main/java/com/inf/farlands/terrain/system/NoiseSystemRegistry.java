@@ -39,14 +39,14 @@ public final class NoiseSystemRegistry {
     private NoiseSystemRegistry() {
     }
 
-    /** 主世界系统（兼容旧调用名）。 */
-    public static TerrainSystem get() {
+    /** 主世界系统。 */
+    public static TerrainSystem getOverworld() {
         TerrainSystem s = overworld;
         if (s == null) {
             synchronized (NoiseSystemRegistry.class) {
                 s = overworld;
                 if (s == null) {
-                    s = create(Config.terrainSystem);
+                    s = create(Config.overworldTerrainSystem);
                     overworld = s;
                 }
             }
@@ -106,10 +106,10 @@ public final class NoiseSystemRegistry {
     }
 
     public static void onLevelLoad(long seed) {
-        get().onLevelLoad(seed);
+        getOverworld().onLevelLoad(seed);
     }
 
     public static void onChunkFillStart(ChunkAccess chunk) {
-        get().onChunkFillStart(chunk);
+        getOverworld().onChunkFillStart(chunk);
     }
 }

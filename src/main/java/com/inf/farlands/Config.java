@@ -188,7 +188,7 @@ public class Config {
 
     static final ModConfigSpec SPEC = BUILDER.build();
 
-    public static TerrainSystemType terrainSystem = TerrainSystemType.BETA_1_7_3;
+    public static TerrainSystemType overworldTerrainSystem = TerrainSystemType.BETA_1_7_3;
     public static TerrainSystemType netherTerrainSystem = TerrainSystemType.NETHER_VANILLA;
     public static TerrainSystemType endTerrainSystem = TerrainSystemType.END_VANILLA;
     public static boolean topFadeEnabled = false;
@@ -210,7 +210,7 @@ public class Config {
     public static int maxLightTasksPerTick = 4;
 
     static void onLoad(final ModConfigEvent event) {
-        terrainSystem = OVERWORLD_TERRAIN_SYSTEM.get();
+        overworldTerrainSystem = OVERWORLD_TERRAIN_SYSTEM.get();
         netherTerrainSystem = NETHER_TERRAIN_SYSTEM.get();
         endTerrainSystem = END_TERRAIN_SYSTEM.get();
         topFadeEnabled = TOP_FADE_ENABLED.get();

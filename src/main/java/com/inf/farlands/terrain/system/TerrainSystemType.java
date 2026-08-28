@@ -1,6 +1,6 @@
 package com.inf.farlands.terrain.system;
 
-/** 地形系统类型，由 Config.terrainSystem 指定。两类互斥范式：
+/** 地形系统类型，由 Config.overworldTerrainSystem 指定。两类互斥范式：
  * 密度链噪声（VANILLA/BETA_1_7_3/VOID）与逐块几何（MENGER/SIERPINSKI/MAZE/MANDELBULB）。 */
 public enum TerrainSystemType {
     /** vanilla 1.21.1 噪声链：由 worldgen settings 派生，无 surface rules，即管线裸地形。 */

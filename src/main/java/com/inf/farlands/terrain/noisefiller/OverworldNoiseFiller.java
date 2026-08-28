@@ -111,7 +111,7 @@ public final class OverworldNoiseFiller implements NoiseFiller {
 
             int cellCountXZ = 16 / cellW;
             // fluidPicker 按噪声系统取：VOID 用空气 picker，null 用本类默认
-            Aquifer.FluidPicker picker = NoiseSystemRegistry.get().createFluidPicker(settings);
+            Aquifer.FluidPicker picker = NoiseSystemRegistry.getOverworld().createFluidPicker(settings);
             if (picker == null) {
                 picker = this.fluidPicker;
             }
@@ -212,7 +212,7 @@ public final class OverworldNoiseFiller implements NoiseFiller {
                         int rz = blockZ & 15;
                         inv.farlands$updateForZ(blockZ, (double) kz / (double) cw);
                         // 块级填充优先（BlockSystem 逐块几何），否则走密度链（NoiseSystem）
-                        TerrainSystem sys = NoiseSystemRegistry.get();
+                        TerrainSystem sys = NoiseSystemRegistry.getOverworld();
                         BlockState bs = sys instanceof BlockSystem b ? b.fillBlock(blockX, blockY, blockZ) : null;
                         if (bs == null) {
                             bs = inv.farlands$getInterpolatedState();

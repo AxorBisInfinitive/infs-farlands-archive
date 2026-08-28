@@ -35,14 +35,14 @@ public abstract class NoiseChunkMixin {
     }
 
     /** finalDensity 由当前地形系统提供，按维度分派（NoiseFillerContext）。
-     * 主世界由 Config.terrainSystem 选择（NoiseSystem 密度链 / BlockSystem 逐块几何
+     * 主世界由 Config.overworldTerrainSystem 选择（NoiseSystem 密度链 / BlockSystem 逐块几何
      * 占位 zero）；下界/末地走各自维度系统（vanilla 链）。 */
     @Redirect(method = "<init>", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/levelgen/NoiseRouter;finalDensity()Lnet/minecraft/world/level/levelgen/DensityFunction;"))
     private DensityFunction replaceFinalDensity(NoiseRouter router) {
         TerrainSystem sys = switch (com.inf.farlands.terrain.noisefiller.NoiseFillerContext.get()) {
             case NETHER -> com.inf.farlands.terrain.system.NoiseSystemRegistry.getNether();
             case END -> com.inf.farlands.terrain.system.NoiseSystemRegistry.getEnd();
-            case OVERWORLD -> com.inf.farlands.terrain.system.NoiseSystemRegistry.get();
+            case OVERWORLD -> com.inf.farlands.terrain.system.NoiseSystemRegistry.getOverworld();
         };
         return sys instanceof NoiseSystem n ? n.createFinalDensity(router) : DensityFunctions.zero();
     }
@@ -58,7 +58,7 @@ public abstract class NoiseChunkMixin {
         TerrainSystem sys = switch (com.inf.farlands.terrain.noisefiller.NoiseFillerContext.get()) {
             case NETHER -> com.inf.farlands.terrain.system.NoiseSystemRegistry.getNether();
             case END -> com.inf.farlands.terrain.system.NoiseSystemRegistry.getEnd();
-            case OVERWORLD -> com.inf.farlands.terrain.system.NoiseSystemRegistry.get();
+            case OVERWORLD -> com.inf.farlands.terrain.system.NoiseSystemRegistry.getOverworld();
         };
         Aquifer a = sys.createAquifer(chunk, pos, router, random, minY, height, picker);
         if (a != null) {
