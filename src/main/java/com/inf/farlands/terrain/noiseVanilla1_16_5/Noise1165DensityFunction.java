@@ -123,6 +123,13 @@ public final class Noise1165DensityFunction implements DensityFunction.SimpleFun
     /** 角点密度：噪声项 −/＋ 高度场项 + slide。cell 坐标（quart/8-block 单元）。 */
     private double cornerDensity(int cx, int cy, int cz) {
         // ---- 噪声项（sampleAndClampNoise L145-185，手动展开 16 层八度）----
+        // 频率参数（fillNoiseColumn L243-246 传入）：
+        //   var4 = 684.412·xzScale（min/max 的 x/z 频率）
+        //   var6 = 684.412·yScale（min/max 的 y 频率）
+        //   var8 = 684.412·xzScale/xzFactor（main 的 x/z 频率，低 xzFactor 倍）
+        //   var10= 684.412·yScale/yFactor（main 的 y 频率，低 yFactor 倍）
+        // main 分支频率与 min/max 不同（字节码 L182-228 验证）——min/max 用 var4/var6，
+        // main 用 var8/var10，且第 4/5 参 = yFreq/cellY·yFreq（不是同值）。
         double minSum = 0.0D;
         double maxSum = 0.0D;
         double mainSum = 0.0D;
@@ -131,20 +138,24 @@ public final class Noise1165DensityFunction implements DensityFunction.SimpleFun
             double xw = PerlinNoise.wrap((double) cx * XZ_SCALE * 684.412D * freq);
             double yw = PerlinNoise.wrap((double) cy * Y_SCALE * 684.412D * freq);
             double zw = PerlinNoise.wrap((double) cz * XZ_SCALE * 684.412D * freq);
-            // Y 量化步长（ImprovedNoise.noise 第 4/5 参）：yScale*684.412/yFactor * freq
-            double yFreq = Y_SCALE * 684.412D / Y_FACTOR * freq;
+            double yFreq = Y_SCALE * 684.412D * freq; // min/max 的 Y 量化步长 = var6·freq
             ImprovedNoise minOct = this.minLimit.getOctaveNoise(i);
             if (minOct != null) {
-                minSum += minOct.noise(xw, yw, zw, yFreq, yFreq) / freq;
+                minSum += minOct.noise(xw, yw, zw, yFreq, (double) cy * yFreq) / freq;
             }
             ImprovedNoise maxOct = this.maxLimit.getOctaveNoise(i);
             if (maxOct != null) {
-                maxSum += maxOct.noise(xw, yw, zw, yFreq, yFreq) / freq;
+                maxSum += maxOct.noise(xw, yw, zw, yFreq, (double) cy * yFreq) / freq;
             }
             if (i < 8) {
                 ImprovedNoise mainOct = this.main.getOctaveNoise(i);
                 if (mainOct != null) {
-                    mainSum += mainOct.noise(xw, yw, zw, yFreq, yFreq) / freq;
+                    // main：频率低 xzFactor/yFactor 倍（var8/var10），第 4/5 参 = var10·freq/cellY·var10·freq
+                    double mx = PerlinNoise.wrap((double) cx * XZ_SCALE * 684.412D / XZ_FACTOR * freq);
+                    double my = PerlinNoise.wrap((double) cy * Y_SCALE * 684.412D / Y_FACTOR * freq);
+                    double mz = PerlinNoise.wrap((double) cz * XZ_SCALE * 684.412D / XZ_FACTOR * freq);
+                    double myFreq = Y_SCALE * 684.412D / Y_FACTOR * freq;
+                    mainSum += mainOct.noise(mx, my, mz, myFreq, (double) cy * myFreq) / freq;
                 }
             }
             freq /= 2.0D;
