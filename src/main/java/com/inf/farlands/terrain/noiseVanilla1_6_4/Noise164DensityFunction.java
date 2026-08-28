@@ -1,5 +1,6 @@
 package com.inf.farlands.terrain.noiseVanilla1_6_4;
 
+import com.inf.farlands.Config;
 import com.inf.farlands.util.HashUtil;
 
 import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
@@ -124,7 +125,8 @@ public final class Noise164DensityFunction implements DensityFunction.SimpleFunc
         double density = noiseVal - dY;
 
         // ---- 顶部渐变（L327-330，t clamp ≤1 防无限 Y 翻转）----
-        if (blockY > 104.0D) {
+        // Config.topFadeEnabled 开关：默认关（与 beta C11 同源风险隔离，note #81）。
+        if (Config.topFadeEnabled && blockY > 104.0D) {
             double t = (blockY - 104.0D) / 24.0D;
             if (t > 1.0D) {
                 t = 1.0D;

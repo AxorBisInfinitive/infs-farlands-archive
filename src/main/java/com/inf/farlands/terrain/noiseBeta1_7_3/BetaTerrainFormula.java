@@ -1,5 +1,7 @@
 package com.inf.farlands.terrain.noiseBeta1_7_3;
 
+import com.inf.farlands.Config;
+
 public final class BetaTerrainFormula {
 
     private static final double CELL_H = 4.0;
@@ -98,8 +100,9 @@ public final class BetaTerrainFormula {
         double density = height - bias;
 
         // C11：顶部渐变（beta 原版 L292-295 移植，t clamp ≤1 防无限 Y 翻转）。
-        // cy = blockY/8（cell 单位）；渐消带 blockY ∈ (104, 128] → t ∈ (0, 1]。
-        if (cy > TOP_START_CELL) {
+        // Config.topFadeEnabled 开关：默认关（note #81 曾删除本项，恢复后与无限 Y
+        // 翻转风险隔离）；开启时渐消带 blockY ∈ (104, 128] → t ∈ (0, 1]。
+        if (Config.topFadeEnabled && cy > TOP_START_CELL) {
             double t = (cy - TOP_START_CELL) / 3.0;
             if (t > 1.0) {
                 t = 1.0;
