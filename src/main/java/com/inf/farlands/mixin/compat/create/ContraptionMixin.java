@@ -4,12 +4,15 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 
+import com.simibubi.create.content.contraptions.Contraption;
+
 import java.util.Objects;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.HashMapPalette;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
@@ -66,6 +69,9 @@ public abstract class ContraptionMixin {
     private static void compatReadStructureBlockInfo(CompoundTag blockListEntry, HashMapPalette<BlockState> palette,
             CallbackInfoReturnable<StructureBlockInfo> cir) {
         Tag posTag = blockListEntry.get("Pos");
+        // 诊断日志（CTP-READ）：确认列车路径的 Pos 读取，验证后删除
+        com.inf.farlands.InfFarlands.LOGGER.info("CTP-READ posTagId={} raw={}",
+                posTag == null ? -1 : posTag.getId(), posTag == null ? "null" : posTag.toString());
         BlockPos pos;
         if (posTag != null && posTag.getId() == Tag.TAG_INT_ARRAY) {
             // 1.21+ BlockPos NBT 格式：NbtUtils.writeBlockPos 输出 [I;x,y,z]
@@ -81,6 +87,20 @@ public abstract class ContraptionMixin {
         }
         BlockState state = Objects.requireNonNull(palette.valueFor(blockListEntry.getInt("State")));
         CompoundTag data = blockListEntry.contains("Data") ? blockListEntry.getCompound("Data") : null;
+        com.inf.farlands.InfFarlands.LOGGER.info("CTP-READ pos={},{},{}", pos.getX(), pos.getY(), pos.getZ());
         cir.setReturnValue(new StructureBlockInfo(pos, state, data));
+    }
+
+    /** 诊断日志（CTP-FROMNBT）：fromNBT 后 blocks 条目数——列车隐形判定（0 = 序列化没读到），验证后删除。 */
+    @Inject(method = "fromNBT", at = @At("RETURN"))
+    private static void compatFromNbt(Level world, CompoundTag nbt, boolean spawnData,
+            CallbackInfoReturnable<Contraption> cir) {
+        Contraption c = cir.getReturnValue();
+        if (c != null) {
+            com.inf.farlands.InfFarlands.LOGGER.info("CTP-FROMNBT type={} blocks={} bounds={}",
+                    nbt.getString("Type"), c.getBlocks().size(), c.bounds);
+        } else {
+            com.inf.farlands.InfFarlands.LOGGER.info("CTP-FROMNBT null");
+        }
     }
 }

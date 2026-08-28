@@ -49,6 +49,7 @@
     "axisYOverflowFix.TheEndGatewayBlockEntityMixin",
     "compat.create.AssemblyExceptionCompatMixin",
     "compat.create.ContraptionMixin",
+    "compat.create.ContraptionVisualCompatMixin",
     "compat.create.DisplayTargetCompatMixin",
     "compat.sodium.ClonedChunkSectionCacheMixin",
     "compat.sodium.LevelSliceMixin",
@@ -136,7 +137,8 @@
     "worldOverflowFix.WalkNodeEvaluatorMixin",
     "worldOverflowFix.WitherSkullBlockMixin",
     "worldOverflowFix.WorldGenRegionMixin",
-    "FlowingFluidMixin"
+    "FlowingFluidMixin",
+    "compat.create.TrackNodeLocationMixin"
   ],
   "injectors": {
     "defaultRequire": 1
