@@ -2,7 +2,7 @@ package com.inf.farlands.terrain.noisefiller;
 
 import com.inf.farlands.mixin.noise.NoiseChunkInvoker;
 import com.inf.farlands.terrain.BlockSystem;
-import com.inf.farlands.terrain.system.overworld.NoiseSystemRegistry;
+import com.inf.farlands.terrain.system.NoiseSystemRegistry;
 import com.inf.farlands.terrain.TerrainSystem;
 
 import java.lang.reflect.Constructor;

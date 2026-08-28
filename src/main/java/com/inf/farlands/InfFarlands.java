@@ -6,7 +6,7 @@ import com.inf.farlands.window.WindowedChunk;
 import com.inf.farlands.network.FarLandsChunkDataPacket;
 import com.inf.farlands.network.FarLandsLightUpdatePacket;
 import com.inf.farlands.network.FarLandsSectionBlocksUpdatePacket;
-import com.inf.farlands.terrain.system.overworld.NoiseSystemRegistry;
+import com.inf.farlands.terrain.system.NoiseSystemRegistry;
 import com.inf.farlands.terrain.pipeline.FarLandsGenState;
 import com.inf.farlands.terrain.pipeline.GenQueue;
 import com.inf.farlands.tool.clamp.ClampMode;

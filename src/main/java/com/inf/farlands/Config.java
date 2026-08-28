@@ -1,6 +1,6 @@
 package com.inf.farlands;
 
-import com.inf.farlands.terrain.system.overworld.TerrainSystemType;
+import com.inf.farlands.terrain.system.TerrainSystemType;
 
 import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.neoforge.common.ModConfigSpec;

@@ -1,4 +1,4 @@
-package com.inf.farlands.terrain.system.overworld;
+package com.inf.farlands.terrain.system;
 
 import com.inf.farlands.Config;
 import com.inf.farlands.terrain.BlockSystem;

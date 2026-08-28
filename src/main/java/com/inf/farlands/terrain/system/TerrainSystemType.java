@@ -1,4 +1,4 @@
-package com.inf.farlands.terrain.system.overworld;
+package com.inf.farlands.terrain.system;
 
 /** 地形系统类型，由 Config.terrainSystem 指定。两类互斥范式：
  * 密度链噪声（VANILLA/BETA_1_7_3/VOID）与逐块几何（MENGER/SIERPINSKI/MAZE/MANDELBULB）。 */
