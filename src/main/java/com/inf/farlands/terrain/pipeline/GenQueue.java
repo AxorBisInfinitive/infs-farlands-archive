@@ -359,6 +359,12 @@ public final class GenQueue {
                     "PORTAL-PRELOAD exitPos={},{},{} loaded={} forced={} preloaded={} casFail={}",
                     exitPos.getX(), exitPos.getY(), exitPos.getZ(), loaded, forced, preloaded, casFail);
         }
+        // 诊断（PRELOAD-RET）：每次返回打瞬时 consumer/queue 状态——preload 入队后
+        // wakeConsumer 是否成功（active=0→1 = 本次 submit；active 已 1 = 前一个 drainGen
+        // 未结束，CAS 失败无新唤醒）；queue 反映入队后滞留。判定 P2。
+        InfFarlands.LOGGER.info("PRELOAD-RET exitPos={},{},{} active={} queue={}",
+                exitPos.getX(), exitPos.getY(), exitPos.getZ(),
+                consumerActive.get() ? 1 : 0, queueSize());
         return anyPending;
     }
 
@@ -734,6 +740,11 @@ public final class GenQueue {
     public static String consumerState() {
         return "consumerActive=" + (consumerActive.get() ? 1 : 0)
                 + " queue=" + queueSize();
+    }
+
+    /** 诊断（WAIT-START）：consumerActive 瞬时值（0/1），等待第一行用。 */
+    public static int consumerActiveState() {
+        return consumerActive.get() ? 1 : 0;
     }
 
     private static void drainGen() {

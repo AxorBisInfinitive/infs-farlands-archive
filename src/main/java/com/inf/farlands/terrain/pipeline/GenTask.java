@@ -87,10 +87,12 @@ public final class GenTask {
                     // 诊断（GENTASK-START）：无条件打印每段 fill 入口——预加载区无传送门时
                     // PORTAL-DBG 不输出，无法判断 fill 是否被消费执行；本标记区分
                     // "preload 未入队" vs "入队但 GenQueue 未消费" vs "fill 已执行"。
+                    // 目标区附加对象 id + 目标 stage 快照——判定 fill 的对象与 WAIT 查询对象
+                    // 是否同一（对象替换），fill 后 stage 是否真实写入。
                     com.inf.farlands.InfFarlands.LOGGER.info(
-                            "GENTASK-START chunk={},{} seg=[{},{}] preload={}",
+                            "GENTASK-START chunk={},{} seg=[{},{}] preload={} id={}",
                             chunk.getPos().x, chunk.getPos().z, seg[0], seg[1],
-                            preloadSections != null);
+                            preloadSections != null, System.identityHashCode(chunk));
                     // 诊断（PORTAL-DBG）：fill 前后检查该段 section 是否含 NETHER_PORTAL——
                     // 玩家传送进未生成 chunk 时 PortalForcer 先放传送门，GenTask fill 后到覆盖。
                     for (int sy = seg[0]; sy <= seg[1]; sy++) {
@@ -126,9 +128,24 @@ public final class GenTask {
                     }
                     // 诊断（GENTASK-DONE）：fill 完成 + setStage 执行后打印，与 GENTASK-START
                     // 配对——START 有 DONE 无 → fill 卡死/抛异常；配对数量不等 → 任务未走完。
-                    com.inf.farlands.InfFarlands.LOGGER.info(
-                            "GENTASK-DONE chunk={},{} seg=[{},{}]",
-                            chunk.getPos().x, chunk.getPos().z, seg[0], seg[1]);
+                    // 目标区附加 fill 后 stage 快照——确认 fill 是否真的把 seg 内 section 置 GEN。
+                    if (com.inf.farlands.terrain.pipeline.GenQueue.inPortalArea(
+                            chunk.getPos().x, chunk.getPos().z)) {
+                        StringBuilder st = new StringBuilder();
+                        for (int sy = seg[0]; sy <= seg[1]; sy++) {
+                            st.append(sy).append(':')
+                                    .append(com.inf.farlands.terrain.pipeline.FarLandsGenState.getStage(chunk, sy))
+                                    .append(' ');
+                        }
+                        com.inf.farlands.InfFarlands.LOGGER.info(
+                                "GENTASK-DONE chunk={},{} seg=[{},{}] id={} stages={}",
+                                chunk.getPos().x, chunk.getPos().z, seg[0], seg[1],
+                                System.identityHashCode(chunk), st.toString().trim());
+                    } else {
+                        com.inf.farlands.InfFarlands.LOGGER.info(
+                                "GENTASK-DONE chunk={},{} seg=[{},{}]",
+                                chunk.getPos().x, chunk.getPos().z, seg[0], seg[1]);
+                    }
                 }
                 GenQueue.notifyGenerated(chunk); // 光照触发：chunk 级去重，LIGHT_IN_FLIGHT 置位，见 GenQueue
                 for (int[] seg : segments) {

@@ -93,6 +93,11 @@ public abstract class NetherPortalBlockMixin {
             // 诊断（PORTAL-WAIT start）：进入等待。
             InfFarlands.LOGGER.info("PORTAL-WAIT start exitPos={},{},{}",
                     exitPos.getX(), exitPos.getY(), exitPos.getZ());
+            // 诊断（WAIT-START）：等待第一行的瞬时 consumer/queue——判定 preload 的
+            // wakeConsumer CAS 结果（active 已 1 = 前一个 drainGen 未结束无新唤醒）。
+            InfFarlands.LOGGER.info("WAIT-START active={} queue={}",
+                    com.inf.farlands.terrain.pipeline.GenQueue.consumerActiveState(),
+                    GenQueue.queueSize());
             // 诊断（WAIT-PRE）：进入等待时目标中心 chunk 的对象 identity + 目标 section 范围
             // stage——判定 WAIT 前目标区是否已 fill（对象替换：fill 的对象 A 已不在，
             // 查询对象 B 无 stage）。sy 范围 = exitPos.y 的 centerSy±3（此前写死 sy4/sy5 是
