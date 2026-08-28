@@ -124,6 +124,11 @@ public final class GenTask {
                         // fsa 脏标记：fill 在 genPool 线程写 section 内容，CHM 安全
                         ((com.inf.farlands.window.WindowedChunk) chunk).markSectionDirty(sy);
                     }
+                    // 诊断（GENTASK-DONE）：fill 完成 + setStage 执行后打印，与 GENTASK-START
+                    // 配对——START 有 DONE 无 → fill 卡死/抛异常；配对数量不等 → 任务未走完。
+                    com.inf.farlands.InfFarlands.LOGGER.info(
+                            "GENTASK-DONE chunk={},{} seg=[{},{}]",
+                            chunk.getPos().x, chunk.getPos().z, seg[0], seg[1]);
                 }
                 GenQueue.notifyGenerated(chunk); // 光照触发：chunk 级去重，LIGHT_IN_FLIGHT 置位，见 GenQueue
                 for (int[] seg : segments) {

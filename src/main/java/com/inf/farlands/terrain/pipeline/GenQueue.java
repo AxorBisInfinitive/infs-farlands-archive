@@ -212,8 +212,9 @@ public final class GenQueue {
     }
 
     /** 预加载：出生点指定 section 范围入队，绕过 tracking view 过滤，玩家未加入；
-     * 幂等：范围内全已生成，isOrAfter GEN 则不入队。fill 在途 ticket 保加载。 */
-    public static void preload(LevelChunk chunk, int minSy, int maxSy) {
+     * 幂等：范围内全已生成，isOrAfter GEN 则不入队。fill 在途 ticket 保加载。
+     * @return true = 本次成功入队（CAS 成功）；false = 已在途/无 pending（未入队）。 */
+    public static boolean preload(LevelChunk chunk, int minSy, int maxSy) {
         boolean anyPending = false;
         for (int sy = minSy; sy <= maxSy; sy++) {
             if (sy > Constants.MAX_CHUNK - 1 || sy < -Constants.MAX_CHUNK) {
@@ -225,7 +226,7 @@ public final class GenQueue {
             }
         }
         if (!anyPending) {
-            return;
+            return false;
         }
         long key = chunk.getPos().toLong();
         if (CHUNK_IN_FLIGHT.computeIfAbsent(key, k -> new AtomicBoolean()).compareAndSet(false, true)) {
@@ -238,7 +239,9 @@ public final class GenQueue {
                 QUEUE.add(new GenTask(chunk, range));
             }
             wakeConsumer();
+            return true;
         }
+        return false;
     }
 
     /**
@@ -263,6 +266,7 @@ public final class GenQueue {
         int loaded = 0;
         int forced = 0;
         int preloaded = 0;
+        int casFail = 0;
         boolean anyPending = false;
         for (int dx = -3; dx <= 3; dx++) {
             for (int dz = -3; dz <= 3; dz++) {
@@ -279,8 +283,11 @@ public final class GenQueue {
                     }
                     if (pending) {
                         anyPending = true;
-                        preload(lc, minSy, maxSy);
-                        preloaded++;
+                        if (preload(lc, minSy, maxSy)) {
+                            preloaded++;
+                        } else {
+                            casFail++;
+                        }
                     }
                 } else {
                     // 未加载：require=true 强制加载——加 UNKNOWN ticket（lifespan 1，自动过期）
@@ -291,15 +298,19 @@ public final class GenQueue {
                     forced++;
                     ChunkAccess forcedChunk = level.getChunk(exitCx + dx, exitCz + dz, ChunkStatus.FULL, true);
                     if (forcedChunk instanceof LevelChunk forcedLc) {
-                        preload(forcedLc, minSy, maxSy);
-                        preloaded++;
+                        if (preload(forcedLc, minSy, maxSy)) {
+                            preloaded++;
+                        } else {
+                            casFail++;
+                        }
                     }
                 }
             }
         }
         if (++portalPreloadCalls % 5 == 0) {
-            InfFarlands.LOGGER.info("PORTAL-PRELOAD exitPos={},{},{} loaded={} forced={} preloaded={}",
-                    exitPos.getX(), exitPos.getY(), exitPos.getZ(), loaded, forced, preloaded);
+            InfFarlands.LOGGER.info(
+                    "PORTAL-PRELOAD exitPos={},{},{} loaded={} forced={} preloaded={} casFail={}",
+                    exitPos.getX(), exitPos.getY(), exitPos.getZ(), loaded, forced, preloaded, casFail);
         }
         return anyPending;
     }
@@ -342,22 +353,35 @@ public final class GenQueue {
         int chunkNull = 0;
         int unGen = 0;
         int gen = 0;
+        // 诊断（WAIT-IDENTITY）：记录未 GEN chunk 的 identityHashCode——两次采样同一 chunk
+        // identity 变化 = 对象替换（fill 写旧对象、查询新对象，stage 丢失）；不变且 stage 恒
+        // UNPROCESSED = fill 从未写。identity 摘要防日志爆炸，仅未 GEN chunk。
+        StringBuilder identLog = new StringBuilder();
         for (int dx = -3; dx <= 3; dx++) {
             for (int dz = -3; dz <= 3; dz++) {
                 ChunkAccess ca = level.getChunk(exitCx + dx, exitCz + dz, ChunkStatus.FULL, false);
                 if (!(ca instanceof LevelChunk lc)) {
                     chunkNull++;
+                    identLog.append("null,");
                     continue;
                 }
+                boolean chunkHasUnGen = false;
                 for (int sy = minSy; sy <= maxSy; sy++) {
                     if (FarLandsGenState.isOrAfter(lc, sy, FarLandsGenState.GEN)) {
                         gen++;
                     } else {
                         unGen++;
+                        chunkHasUnGen = true;
                     }
+                }
+                if (chunkHasUnGen) {
+                    identLog.append("c").append(lc.getPos().x).append(',').append(lc.getPos().z)
+                            .append('=').append(System.identityHashCode(lc)).append(';');
                 }
             }
         }
+        // 诊断（WAIT-IDENTITY）：未 GEN chunk 的 identity 快照，主线程调用（等待循环内）。
+        com.inf.farlands.InfFarlands.LOGGER.info("WAIT-IDENTITY unGen={} {}", unGen, identLog);
         return new int[] { chunkNull, unGen, gen };
     }
 
@@ -411,7 +435,13 @@ public final class GenQueue {
     static void completeTask(LevelChunk chunk) {
         long key = chunk.getPos().toLong();
         CHUNK_IN_FLIGHT.remove(key);
-        if (hasUnprocessed(chunk)) {
+        boolean unprocessed = hasUnprocessed(chunk);
+        // 诊断（COMPLETE）：completeTask 是否被调 + hasUnprocessed 判定——下界预加载 chunk
+        // 的 section 若在窗口并集内则 unprocessed=true → 连续任务 ticket 保持；否则移除 ticket
+        // → chunk 可卸载。配对 GENTASK-DONE：DONE 有 COMPLETE 无 → 任务没走完（异常路径）。
+        com.inf.farlands.InfFarlands.LOGGER.info(
+                "COMPLETE chunk={},{} hasUnprocessed={}", chunk.getPos().x, chunk.getPos().z, unprocessed);
+        if (unprocessed) {
             if (CHUNK_IN_FLIGHT.computeIfAbsent(key, k -> new AtomicBoolean()).compareAndSet(false, true)) {
                 synchronized (QUEUE) {
                     QUEUE.add(new GenTask(chunk));

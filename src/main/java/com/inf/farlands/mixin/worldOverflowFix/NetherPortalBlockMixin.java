@@ -49,6 +49,14 @@ public abstract class NetherPortalBlockMixin {
     @Inject(method = "entityInside", at = @At("HEAD"))
     private void farlands$preloadPortalAreaOnEnter(
             BlockState state, Level level, BlockPos pos, Entity entity, CallbackInfo ci) {
+        // 诊断（ENTER-FIRST）：无条件首次调用即打印——主世界 A 门提前触发是否发生，
+        // 降频会漏掉 80 tick 内的主世界触发（上一轮 ENTER 只在 fallback 后下界方向出现）。
+        // 打印当前维度（levelDim）而非 target，判定 D1。
+        if (++portalEnterCalls == 1) {
+            InfFarlands.LOGGER.info("ENTER-FIRST levelDim={} entity={} canUsePortal={}",
+                    level.dimension().location(), entity.getType().getDescriptionId(),
+                    entity.canUsePortal(false));
+        }
         if (!(level instanceof ServerLevel serverLevel) || !entity.canUsePortal(false)) {
             return;
         }
@@ -65,9 +73,9 @@ public abstract class NetherPortalBlockMixin {
         boolean ret = GenQueue.preloadPortalArea(targetLevel, exitPos);
         // 诊断（PORTAL-ENTER）：确认提前触发路径与目标区域坐标。entityInside 每 tick
         // 触发（站门内 ~80 tick），降频每 10 次打一条。
-        if (++portalEnterCalls % 10 == 0) {
-            InfFarlands.LOGGER.info("PORTAL-ENTER dim={} exitPos={},{},{} ret={}",
-                    target.location(), exitPos.getX(), exitPos.getY(), exitPos.getZ(), ret);
+        if (portalEnterCalls % 10 == 0) {
+            InfFarlands.LOGGER.info("PORTAL-ENTER levelDim={} exitPos={},{},{} ret={}",
+                    level.dimension().location(), exitPos.getX(), exitPos.getY(), exitPos.getZ(), ret);
         }
     }
 
