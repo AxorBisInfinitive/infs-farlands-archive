@@ -24,7 +24,7 @@ public class Config {
             "",
             " 下界地形系统。当前未使用：尚无下界地形系统。",
             "")
-            .defineEnum("theNetherTerrainSystem", TerrainSystemType.VOID);
+            .defineEnum("theNetherTerrainSystem", TerrainSystemType.NETHER_VANILLA);
 
     private static final ModConfigSpec.EnumValue<TerrainSystemType> END_TERRAIN_SYSTEM = BUILDER.comment(
             "",
@@ -32,7 +32,7 @@ public class Config {
             "",
             " 末地地形系统。当前未使用：尚无末地地形系统。",
             "")
-            .defineEnum("theEndTerrainSystem", TerrainSystemType.VOID);
+            .defineEnum("theEndTerrainSystem", TerrainSystemType.END_VANILLA);
 
     private static final ModConfigSpec.BooleanValue TOP_FADE_ENABLED = BUILDER.comment(
             "",
@@ -189,8 +189,8 @@ public class Config {
     static final ModConfigSpec SPEC = BUILDER.build();
 
     public static TerrainSystemType terrainSystem = TerrainSystemType.BETA_1_7_3;
-    public static TerrainSystemType netherTerrainSystem = TerrainSystemType.VOID;
-    public static TerrainSystemType endTerrainSystem = TerrainSystemType.VOID;
+    public static TerrainSystemType netherTerrainSystem = TerrainSystemType.NETHER_VANILLA;
+    public static TerrainSystemType endTerrainSystem = TerrainSystemType.END_VANILLA;
     public static boolean topFadeEnabled = false;
     public static int worldGenMaxY = Constants.MAX_BLOCK;
     public static int worldGenMinY = -Constants.MAX_BLOCK;

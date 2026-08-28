@@ -40,7 +40,7 @@ import net.minecraft.world.level.levelgen.blending.Blender;
  * 同 chunk 的 fill 必须串行，由调用方 synchronized(chunk) 保证；不同 chunk 并行。
  */
 @SuppressWarnings("null")
-public final class OverworldNoiseFiller {
+public final class OverworldNoiseFiller implements NoiseFiller {
 
     private final NoiseGeneratorSettings settings;
     private final Aquifer.FluidPicker fluidPicker;
@@ -85,6 +85,8 @@ public final class OverworldNoiseFiller {
     /** 填一段 section 的 beta 地形，1 段 = 1 NoiseChunk。调用方保证同 chunk 串行。 */
     public void fill(ServerLevel level, ChunkAccess chunk, int minSectionY, int maxSectionY) {
         RandomState randomState = level.getChunkSource().randomState();
+        // 维度侧信道：NoiseChunkMixin 按此分派 finalDensity/aquifer 到主世界系统
+        NoiseFillerContext.set(NoiseFillerContext.TerrainDimension.OVERWORLD);
         // 侧信道：beta 1.7.3 / 1.6.4 / 1.16.5 地形系统的 biome 高度场/湿润查询
         // （DensityFunction.compute 无 level 引用）。仿 BetaTerrain.getCurrentChunk 模式，
         // genPool 线程隔离；fill 出口 finally 清。
@@ -127,6 +129,7 @@ public final class OverworldNoiseFiller {
         } catch (Exception e) {
             throw new RuntimeException(e);
         } finally {
+            NoiseFillerContext.clear();
             com.inf.farlands.terrain.system.overworld.noiseBeta1_7_3.BetaContext.clear();
             com.inf.farlands.terrain.system.overworld.noiseVanilla1_6_4.Noise164Context.clear();
             com.inf.farlands.terrain.system.overworld.noiseVanilla1_16_5.Noise1165Context.clear();

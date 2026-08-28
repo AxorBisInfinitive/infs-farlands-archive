@@ -34,13 +34,16 @@ public abstract class NoiseChunkMixin {
         }
     }
 
-    /** finalDensity 由当前地形系统提供，具体由 Config.terrainSystem 选择；vanilla 原样放行。
-     * NoiseSystem（密度链）返回系统 finalDensity；BlockSystem（逐块几何）给廉价占位
-     * zero()——fillBlock 短路下密度链永不 compute，消除 vanilla 链白构建（已反编译
-     * 验证 NoiseChunk <init> 仅惰性包装，compute 唯一路径被短路）。 */
+    /** finalDensity 由当前地形系统提供，按维度分派（NoiseFillerContext）。
+     * 主世界由 Config.terrainSystem 选择（NoiseSystem 密度链 / BlockSystem 逐块几何
+     * 占位 zero）；下界/末地走各自维度系统（vanilla 链）。 */
     @Redirect(method = "<init>", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/levelgen/NoiseRouter;finalDensity()Lnet/minecraft/world/level/levelgen/DensityFunction;"))
     private DensityFunction replaceFinalDensity(NoiseRouter router) {
-        TerrainSystem sys = NoiseSystemRegistry.get();
+        TerrainSystem sys = switch (com.inf.farlands.terrain.noisefiller.NoiseFillerContext.get()) {
+            case NETHER -> com.inf.farlands.terrain.system.NoiseSystemRegistry.getNether();
+            case END -> com.inf.farlands.terrain.system.NoiseSystemRegistry.getEnd();
+            case OVERWORLD -> com.inf.farlands.terrain.system.NoiseSystemRegistry.get();
+        };
         return sys instanceof NoiseSystem n ? n.createFinalDensity(router) : DensityFunctions.zero();
     }
 
@@ -52,7 +55,12 @@ public abstract class NoiseChunkMixin {
     @Redirect(method = "<init>", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/levelgen/Aquifer;create(Lnet/minecraft/world/level/levelgen/NoiseChunk;Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/world/level/levelgen/NoiseRouter;Lnet/minecraft/world/level/levelgen/PositionalRandomFactory;IILnet/minecraft/world/level/levelgen/Aquifer$FluidPicker;)Lnet/minecraft/world/level/levelgen/Aquifer;"))
     private Aquifer redirectAquiferCreate(NoiseChunk chunk, ChunkPos pos, NoiseRouter router,
             PositionalRandomFactory random, int minY, int height, Aquifer.FluidPicker picker) {
-        Aquifer a = NoiseSystemRegistry.get().createAquifer(chunk, pos, router, random, minY, height, picker);
+        TerrainSystem sys = switch (com.inf.farlands.terrain.noisefiller.NoiseFillerContext.get()) {
+            case NETHER -> com.inf.farlands.terrain.system.NoiseSystemRegistry.getNether();
+            case END -> com.inf.farlands.terrain.system.NoiseSystemRegistry.getEnd();
+            case OVERWORLD -> com.inf.farlands.terrain.system.NoiseSystemRegistry.get();
+        };
+        Aquifer a = sys.createAquifer(chunk, pos, router, random, minY, height, picker);
         if (a != null) {
             return a;
         }

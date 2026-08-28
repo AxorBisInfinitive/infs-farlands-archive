@@ -11,6 +11,10 @@ public enum TerrainSystemType {
     VANILLA_1_6_4,
     /** 1.7.0~1.16.5 旧生成器谱系巅峰：3D 密度场（fillNoiseColumn）+ depth/scale 高度场 + slide。 */
     VANILLA_1_16_5,
+    /** 下界 vanilla 1.21.1 链：BlendedNoise + slideNetherLike，无 surface（管线裸地形）。 */
+    NETHER_VANILLA,
+    /** 末地 vanilla 1.21.1 链：endIslands + slopedCheese + slideEnd。 */
+    END_VANILLA,
     /** 纯空气：什么都不生成，用于 VOID 虚空世界。 */
     VOID,
     /** 谢尔宾斯基海绵：全局三进制分形，黑曜石实心，任意坐标直接判定。 */

@@ -121,21 +121,49 @@ public final class GenQueue {
     /** 每 chunk 生成在途标志，chunkKey → CAS，同 chunk 至多一个生成任务，防并发写 heightmap。 */
     private static final ConcurrentHashMap<Long, AtomicBoolean> CHUNK_IN_FLIGHT = new ConcurrentHashMap<>();
 
-    /** NoiseFiller 惰性缓存，per JVM 一个，settings/fluidPicker 从第一个 level 拿。 */
-    private static volatile OverworldNoiseFiller noiseFiller;
+    /** 三维度 NoiseFiller 惰性缓存，settings/fluidPicker 从各维度第一个 level 拿。 */
+    private static volatile OverworldNoiseFiller overworldFiller;
+    private static volatile com.inf.farlands.terrain.noisefiller.NetherNoiseFiller netherFiller;
+    private static volatile com.inf.farlands.terrain.noisefiller.EndNoiseFiller endFiller;
 
     private GenQueue() {
     }
 
-    /** 惰性取 NoiseFiller，来自第一个 ServerLevel。 */
-    static OverworldNoiseFiller filler(ServerLevel level) {
-        OverworldNoiseFiller f = noiseFiller;
+    /** 惰性取维度 NoiseFiller，来自该维度第一个 ServerLevel。 */
+    static com.inf.farlands.terrain.noisefiller.NoiseFiller filler(ServerLevel level) {
+        if (level.dimension() == net.minecraft.world.level.Level.NETHER) {
+            com.inf.farlands.terrain.noisefiller.NetherNoiseFiller f = netherFiller;
+            if (f == null) {
+                synchronized (GenQueue.class) {
+                    f = netherFiller;
+                    if (f == null) {
+                        f = com.inf.farlands.terrain.noisefiller.NetherNoiseFiller.of(level);
+                        netherFiller = f;
+                    }
+                }
+            }
+            return f;
+        }
+        if (level.dimension() == net.minecraft.world.level.Level.END) {
+            com.inf.farlands.terrain.noisefiller.EndNoiseFiller f = endFiller;
+            if (f == null) {
+                synchronized (GenQueue.class) {
+                    f = endFiller;
+                    if (f == null) {
+                        f = com.inf.farlands.terrain.noisefiller.EndNoiseFiller.of(level);
+                        endFiller = f;
+                    }
+                }
+            }
+            return f;
+        }
+        OverworldNoiseFiller f = overworldFiller;
         if (f == null) {
             synchronized (GenQueue.class) {
-                f = noiseFiller;
+                f = overworldFiller;
                 if (f == null) {
                     f = OverworldNoiseFiller.of(level);
-                    noiseFiller = f;
+                    overworldFiller = f;
                 }
             }
         }
