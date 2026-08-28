@@ -11,6 +11,13 @@ public final class BetaTerrainFormula {
     // ±256 block，山可顶到 384 格世界顶。
     private static final double heightScale = 1.0 / 512.0;
 
+    // C11（恢复，note #81 曾删除）：beta 原版顶部渐变（func_4061_a L292-295）——
+    // var33 > var6-4 → t=(var33-(var6-4))/3 → density·(1-t) + (-10)·t。beta 原版
+    // var33 ∈ [0,17)（128 高世界）→ t 天然 ≤1；无限 Y 下 cy 无上限 → t>1 时 (1-t)
+    // 为负、density 大负值翻正 → 实心方块（#81 光照黑根因）。恢复时 clamp t ≤1：
+    // 渐消带 = 世界顶 3 cell（blockY 104~128），之上纯公式自然空气（与 1.6.4 移植一致）。
+    private static final double TOP_START_CELL = Y_CELLS - 4.0; // 13
+
     private BetaTerrainFormula() {
     }
 
@@ -89,6 +96,16 @@ public final class BetaTerrainFormula {
         }
 
         double density = height - bias;
+
+        // C11：顶部渐变（beta 原版 L292-295 移植，t clamp ≤1 防无限 Y 翻转）。
+        // cy = blockY/8（cell 单位）；渐消带 blockY ∈ (104, 128] → t ∈ (0, 1]。
+        if (cy > TOP_START_CELL) {
+            double t = (cy - TOP_START_CELL) / 3.0;
+            if (t > 1.0) {
+                t = 1.0;
+            }
+            density = density * (1.0 - t) + (-10.0) * t;
+        }
 
         return density;
     }
