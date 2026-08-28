@@ -12,7 +12,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.chunk.LevelChunkSection;
 
 /**
  * chunk 级生成任务，状态转换批：一个任务 = 一个 chunk，execute 时收集玩家窗口
@@ -76,14 +75,6 @@ public final class GenTask {
     }
 
     public void execute() {
-        // 诊断（EXEC-ENTER）：execute 第一行无条件早打——GENTASK-START 在 collectSegments
-        // 之后，若 execute 卡在 collectSegments（窗口遍历/fill 前）则无 START 日志但占 worker；
-        // EXEC-ENTER 有 + START 无 = 卡在收集段（B 方向 worker 被占）；EXEC-ENTER 无 =
-        // execute 从未开始（drainGen 未 poll 到，A 方向）。
-        com.inf.farlands.InfFarlands.LOGGER.info(
-                "EXEC-ENTER chunk={},{} preload={} id={}",
-                chunk.getPos().x, chunk.getPos().z, preloadSections != null,
-                System.identityHashCode(chunk));
         try {
             Level level = chunk.getLevel();
             if (!(level instanceof ServerLevel serverLevel)) {
@@ -92,26 +83,6 @@ public final class GenTask {
             List<int[]> segments = collectSegments();
             if (!segments.isEmpty()) {
                 for (int[] seg : segments) {
-                    // 诊断（GENTASK-START）：无条件打印每段 fill 入口——预加载区无传送门时
-                    // PORTAL-DBG 不输出，无法判断 fill 是否被消费执行；本标记区分
-                    // "preload 未入队" vs "入队但 GenQueue 未消费" vs "fill 已执行"。
-                    // 目标区附加对象 id + 目标 stage 快照——判定 fill 的对象与 WAIT 查询对象
-                    // 是否同一（对象替换），fill 后 stage 是否真实写入。
-                    com.inf.farlands.InfFarlands.LOGGER.info(
-                            "GENTASK-START chunk={},{} seg=[{},{}] preload={} id={}",
-                            chunk.getPos().x, chunk.getPos().z, seg[0], seg[1],
-                            preloadSections != null, System.identityHashCode(chunk));
-                    // 诊断（PORTAL-DBG）：fill 前后检查该段 section 是否含 NETHER_PORTAL——
-                    // 玩家传送进未生成 chunk 时 PortalForcer 先放传送门，GenTask fill 后到覆盖。
-                    for (int sy = seg[0]; sy <= seg[1]; sy++) {
-                        LevelChunkSection s = ((com.inf.farlands.window.WindowedChunk) chunk)
-                                .windowedAllSections().get(sy);
-                        if (s != null && s.maybeHas(state -> state.is(net.minecraft.world.level.block.Blocks.NETHER_PORTAL))) {
-                            com.inf.farlands.InfFarlands.LOGGER.info(
-                                    "PORTAL-DBG FILL-BEFORE chunk={},{} sy={} portal=true",
-                                    chunk.getPos().x, chunk.getPos().z, sy);
-                        }
-                    }
                     try {
                         GenQueue.filler(serverLevel).fill(serverLevel, chunk, seg[0], seg[1]);
                     } catch (Exception e) {
@@ -121,38 +92,9 @@ public final class GenTask {
                         throw e;
                     }
                     for (int sy = seg[0]; sy <= seg[1]; sy++) {
-                        LevelChunkSection s = ((com.inf.farlands.window.WindowedChunk) chunk)
-                                .windowedAllSections().get(sy);
-                        if (s != null && s.maybeHas(state -> state.is(net.minecraft.world.level.block.Blocks.NETHER_PORTAL))) {
-                            com.inf.farlands.InfFarlands.LOGGER.info(
-                                    "PORTAL-DBG FILL-AFTER chunk={},{} sy={} portal=true",
-                                    chunk.getPos().x, chunk.getPos().z, sy);
-                        }
-                    }
-                    for (int sy = seg[0]; sy <= seg[1]; sy++) {
                         FarLandsGenState.setStage(chunk, sy, FarLandsGenState.GEN);
                         // fsa 脏标记：fill 在 genPool 线程写 section 内容，CHM 安全
                         ((com.inf.farlands.window.WindowedChunk) chunk).markSectionDirty(sy);
-                    }
-                    // 诊断（GENTASK-DONE）：fill 完成 + setStage 执行后打印，与 GENTASK-START
-                    // 配对——START 有 DONE 无 → fill 卡死/抛异常；配对数量不等 → 任务未走完。
-                    // 目标区附加 fill 后 stage 快照——确认 fill 是否真的把 seg 内 section 置 GEN。
-                    if (com.inf.farlands.terrain.pipeline.GenQueue.inPortalArea(
-                            chunk.getPos().x, chunk.getPos().z)) {
-                        StringBuilder st = new StringBuilder();
-                        for (int sy = seg[0]; sy <= seg[1]; sy++) {
-                            st.append(sy).append(':')
-                                    .append(com.inf.farlands.terrain.pipeline.FarLandsGenState.getStage(chunk, sy))
-                                    .append(' ');
-                        }
-                        com.inf.farlands.InfFarlands.LOGGER.info(
-                                "GENTASK-DONE chunk={},{} seg=[{},{}] id={} stages={}",
-                                chunk.getPos().x, chunk.getPos().z, seg[0], seg[1],
-                                System.identityHashCode(chunk), st.toString().trim());
-                    } else {
-                        com.inf.farlands.InfFarlands.LOGGER.info(
-                                "GENTASK-DONE chunk={},{} seg=[{},{}]",
-                                chunk.getPos().x, chunk.getPos().z, seg[0], seg[1]);
                     }
                 }
                 GenQueue.notifyGenerated(chunk); // 光照触发：chunk 级去重，LIGHT_IN_FLIGHT 置位，见 GenQueue
@@ -181,24 +123,15 @@ public final class GenTask {
         int[] curMin = {0};
         int[] curMax = {-1};
         boolean[] open = {false};
-        // 诊断（SKIP）：统计问题区域（x∈[-10,-4], z∈[-2,4]）chunk 被跳过的 section 及原因——
-        // 窗口任务 seg gap 1..7 的根因：isReading（fsa 读回在途）/ isOrAfter（状态已 GEN）/
-        // clamp（超范围）。
-        int[] skipClamp = {0};
-        int[] skipGen = {0};
-        int[] skipReading = {0};
         java.util.function.IntConsumer consider = sy -> {
             if (sy > Constants.MAX_CHUNK - 1 || sy < -Constants.MAX_CHUNK) {
-                skipClamp[0]++;
                 return;
             }
             if (FarLandsGenState.isOrAfter(chunk, sy, FarLandsGenState.GEN)) {
-                skipGen[0]++;
                 return;
             }
             if (preloadSections == null
                     && com.inf.farlands.serialize.SectionIO.isReading(chunk.getPos().toLong(), sy)) {
-                skipReading[0]++;
                 return; // 窗口模式：读回在途跳过；预加载模式不跳，isOrAfter 兜底
             }
             if (open[0] && sy == curMax[0] + 1) {
@@ -218,15 +151,6 @@ public final class GenTask {
             }
         } else {
             EntitySectionWindow.forEachSectionInAnyWindow(consider);
-        }
-        // 诊断（SKIP）：只打印当前传送门目标区域 + 有跳过（非全跳过 = 正常路径）
-        int cx = chunk.getPos().x;
-        int cz = chunk.getPos().z;
-        if (com.inf.farlands.terrain.pipeline.GenQueue.inPortalArea(cx, cz)
-                && (skipClamp[0] > 0 || skipGen[0] > 0 || skipReading[0] > 0)) {
-            com.inf.farlands.InfFarlands.LOGGER.info(
-                    "SKIP chunk={},{} clamp={} gen={} reading={}",
-                    cx, cz, skipClamp[0], skipGen[0], skipReading[0]);
         }
         if (open[0]) {
             segments.add(new int[]{curMin[0], curMax[0]});
