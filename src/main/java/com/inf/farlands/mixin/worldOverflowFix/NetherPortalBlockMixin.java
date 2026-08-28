@@ -22,21 +22,22 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * 传送门目标区域预加载：进门前预加载 + 传送前等待生成 + prime 最终 heightmap。
+ * 传送门目标区域预加载（尽力而为）：进门前预加载 + 传送时 prime 最终 heightmap。
  *
  * 背景：PortalForcer.createPortal 在未生成 chunk（短路空壳）上运行时 heightmap 为空 →
- * 位置搜索失败 → fallback y≥70 空中门，或与 GenTask fill 赛跑被覆盖。本 mixin 保证
- * createPortal 执行时目标区域地形已生成、MOTION_BLOCKING 已 prime。
+ * 位置搜索失败 → fallback y≥70 空中门，或与 GenTask fill 赛跑被覆盖。本 mixin 尽量保证
+ * createPortal 执行时目标区域地形已生成。
  *
  * 注入点 1：entityInside HEAD——玩家踏入传送门瞬间即预加载目标维度 7×7×7
  * （GenQueue.preloadPortalArea 幂等），提前 portalTime 积累期（80 tick ≈ 4s）开始生成。
- * 注入点 2：getExitPortal HEAD——目标区域未生成完 → 主线程短阻塞等待（30s 上限，
- * 仿 MinecraftServerMixin.preloadSpawnArea 的 sleep 轮询模式，fill 在 genPool 线程
- * 异步推进不依赖主线程）；等待结束后 prime MOTION_BLOCKING 等 4 种最终 heightmap
- * （fill 只更新 WORLD_SURFACE_WG/OCEAN_FLOOR_WG，createPortal 的 getHeight(MOTION_BLOCKING)
- * 恒错 → 空中门）。**不返回 null**：超时兜底继续原逻辑（可能位置错但能传送），
- * 避免"返回 null → handlePortal 已设 300 tick 冷却 → 冷却被 setAsInsidePortal 每 tick
- * 刷新 → portalProcess 过期 → 永不重试"的死锁。
+ * 注入点 2：getExitPortal HEAD——幂等触发 preloadPortalArea + prime MOTION_BLOCKING 等
+ * 4 种最终 heightmap（fill 只更新 WORLD_SURFACE_WG/OCEAN_FLOOR_WG，createPortal 的
+ * getHeight(MOTION_BLOCKING) 恒错 → 空中门）。
+ *
+ * 设计：不 sleep（主线程冻结 → fill 依赖主线程卡死 → 30s fallback 死锁）、不门控
+ * （portalAreaPending 受 GenQueue 调度影响 → 可能永不放行）。玩家站门 4s（vanilla
+ * portalTime 积累）后直接传送，预加载在积累期内尽力完成（实测 fill 极快）——
+ * 完成则门位置正确，未完成则可能空中门（原 bug 权衡接受）。
  */
 @Mixin(NetherPortalBlock.class)
 public abstract class NetherPortalBlockMixin {

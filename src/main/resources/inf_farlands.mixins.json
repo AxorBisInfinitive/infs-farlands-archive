@@ -121,7 +121,6 @@
     "worldOverflowFix.MineshaftStructureMixin",
     "worldOverflowFix.NaturalSpawnerMixin",
     "worldOverflowFix.NetherPortalBlockMixin",
-    "worldOverflowFix.PortalProcessorMixin",
     "worldOverflowFix.NoiseBasedChunkGeneratorMixin",
     "worldOverflowFix.PathNavigationMixin",
     "worldOverflowFix.PistonBaseBlockMixin",
