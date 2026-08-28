@@ -127,8 +127,9 @@ public abstract class NetherPortalBlockMixin {
                 if (now - lastReport >= 2000) {
                     lastReport = now;
                     int[] s = GenQueue.portalAreaStats(level, exitPos);
-                    InfFarlands.LOGGER.info("PORTAL-WAIT t={}ms chunkNull={} unGen={} gen={} {}",
-                            now - start, s[0], s[1], s[2], GenQueue.consumerState());
+                    InfFarlands.LOGGER.info("PORTAL-WAIT t={}ms chunkNull={} unGen={} gen={} {} {}",
+                            now - start, s[0], s[1], s[2], GenQueue.consumerState(),
+                            GenQueue.poolState());
                 }
                 try {
                     Thread.sleep(2);

@@ -76,6 +76,14 @@ public final class GenTask {
     }
 
     public void execute() {
+        // 诊断（EXEC-ENTER）：execute 第一行无条件早打——GENTASK-START 在 collectSegments
+        // 之后，若 execute 卡在 collectSegments（窗口遍历/fill 前）则无 START 日志但占 worker；
+        // EXEC-ENTER 有 + START 无 = 卡在收集段（B 方向 worker 被占）；EXEC-ENTER 无 =
+        // execute 从未开始（drainGen 未 poll 到，A 方向）。
+        com.inf.farlands.InfFarlands.LOGGER.info(
+                "EXEC-ENTER chunk={},{} preload={} id={}",
+                chunk.getPos().x, chunk.getPos().z, preloadSections != null,
+                System.identityHashCode(chunk));
         try {
             Level level = chunk.getLevel();
             if (!(level instanceof ServerLevel serverLevel)) {

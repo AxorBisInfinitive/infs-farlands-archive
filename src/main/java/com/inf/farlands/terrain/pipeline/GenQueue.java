@@ -747,6 +747,16 @@ public final class GenQueue {
         return consumerActive.get() ? 1 : 0;
     }
 
+    /** 诊断（POOL-STATE）：genPool 活跃线程与排队任务数——判定 WAIT 期间任务滞留机制：
+     * poolActive=4 恒 = worker 被 execute 占满（drainGen 排队等线程，B 方向）；
+     * poolActive=0 + poolQueued=0 = drainGen 从未被 submit（A 方向）。 */
+    public static String poolState() {
+        if (POOL instanceof java.util.concurrent.ThreadPoolExecutor tpe) {
+            return "poolActive=" + tpe.getActiveCount() + " poolQueued=" + tpe.getQueue().size();
+        }
+        return "poolActive=?";
+    }
+
     private static void drainGen() {
         int startSize;
         synchronized (QUEUE) {
