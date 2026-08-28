@@ -194,10 +194,10 @@ public final class GenTask {
         } else {
             EntitySectionWindow.forEachSectionInAnyWindow(consider);
         }
-        // 诊断（SKIP）：只打印问题区域 + 有跳过（非全跳过 = 正常路径）
+        // 诊断（SKIP）：只打印当前传送门目标区域 + 有跳过（非全跳过 = 正常路径）
         int cx = chunk.getPos().x;
         int cz = chunk.getPos().z;
-        if (cx >= -10 && cx <= -4 && cz >= -2 && cz <= 4
+        if (com.inf.farlands.terrain.pipeline.GenQueue.inPortalArea(cx, cz)
                 && (skipClamp[0] > 0 || skipGen[0] > 0 || skipReading[0] > 0)) {
             com.inf.farlands.InfFarlands.LOGGER.info(
                     "SKIP chunk={},{} clamp={} gen={} reading={}",

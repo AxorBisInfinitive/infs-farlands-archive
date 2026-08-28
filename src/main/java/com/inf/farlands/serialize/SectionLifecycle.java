@@ -509,7 +509,7 @@ public final class SectionLifecycle {
     private static void diagReadback(LevelChunk lc, List<Integer> windowSy, String state) {
         int cx = lc.getPos().x;
         int cz = lc.getPos().z;
-        if (cx < -10 || cx > -4 || cz < -2 || cz > 4) {
+        if (!com.inf.farlands.terrain.pipeline.GenQueue.inPortalArea(cx, cz)) {
             return;
         }
         com.inf.farlands.InfFarlands.LOGGER.info(

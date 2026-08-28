@@ -96,6 +96,29 @@ public final class GenQueue {
     /** 每 chunk 生成在途标志，chunkKey → CAS，同 chunk 至多一个生成任务，防并发写 heightmap。 */
     private static final ConcurrentHashMap<Long, AtomicBoolean> CHUNK_IN_FLIGHT = new ConcurrentHashMap<>();
 
+    // ---- 诊断：当前传送门目标区域（动态，替代硬编码）----
+    // preloadPortalArea 每次调用时更新；diagInflight/SKIP/READBACK 的过滤条件用它——
+    // 日志点所在方法无 exitPos 参数，只能经静态区域判断 chunk 是否属于当前传送门目标。
+    // volatile：主线程写（preloadPortalArea），genPool 线程读（日志点），足够。
+
+    private static volatile int portalCx;
+    private static volatile int portalCz;
+    private static volatile boolean portalActive;
+
+    /** preloadPortalArea 入口更新当前传送门目标区域（中心 chunk）。 */
+    private static void setPortalArea(int exitCx, int exitCz) {
+        portalCx = exitCx;
+        portalCz = exitCz;
+        portalActive = true;
+    }
+
+    /** 该 chunk 是否在当前传送门目标区内（中心 ±3，即 7×7）。 */
+    public static boolean inPortalArea(int cx, int cz) {
+        return portalActive
+                && cx >= portalCx - 3 && cx <= portalCx + 3
+                && cz >= portalCz - 3 && cz <= portalCz + 3;
+    }
+
     /** 三维度 NoiseFiller 惰性缓存，settings/fluidPicker 从各维度第一个 level 拿。 */
     private static volatile OverworldNoiseFiller overworldFiller;
     private static volatile com.inf.farlands.terrain.noisefiller.TheNetherNoiseFiller netherFiller;
@@ -176,7 +199,7 @@ public final class GenQueue {
     private static void diagInflight(String op, LevelChunk chunk, boolean cas) {
         int cx = chunk.getPos().x;
         int cz = chunk.getPos().z;
-        if (cx < -10 || cx > -4 || cz < -2 || cz > 4) {
+        if (!inPortalArea(cx, cz)) {
             return;
         }
         AtomicBoolean f = CHUNK_IN_FLIGHT.get(chunk.getPos().toLong());
@@ -277,6 +300,7 @@ public final class GenQueue {
     public static boolean preloadPortalArea(ServerLevel level, BlockPos exitPos) {
         int exitCx = SectionPos.blockToSectionCoord(exitPos.getX());
         int exitCz = SectionPos.blockToSectionCoord(exitPos.getZ());
+        setPortalArea(exitCx, exitCz); // 诊断：刷新当前传送门目标区域（动态过滤用）
         int centerSy = SectionPos.blockToSectionCoord(exitPos.getY());
         int minSy = Math.max(centerSy - 3, -Constants.MAX_CHUNK);
         int maxSy = Math.min(centerSy + 3, Constants.MAX_CHUNK - 1);
