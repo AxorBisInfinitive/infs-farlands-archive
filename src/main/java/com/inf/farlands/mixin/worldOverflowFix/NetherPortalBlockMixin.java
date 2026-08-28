@@ -1,5 +1,6 @@
 package com.inf.farlands.mixin.worldOverflowFix;
 
+import com.inf.farlands.InfFarlands;
 import com.inf.farlands.terrain.pipeline.GenQueue;
 
 import net.minecraft.core.BlockPos;
@@ -14,6 +15,7 @@ import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.portal.DimensionTransition;
 
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -39,6 +41,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(NetherPortalBlock.class)
 public abstract class NetherPortalBlockMixin {
 
+    /** 诊断（PORTAL-ENTER）：entityInside 提前触发调用计数，降频日志用。 */
+    @Unique
+    private static int portalEnterCalls;
+
     /** 实体踏入传送门方块：立即预加载目标维度区域（幂等，portalTime 积累期 4s 提前生成）。 */
     @Inject(method = "entityInside", at = @At("HEAD"))
     private void farlands$preloadPortalAreaOnEnter(
@@ -56,7 +62,13 @@ public abstract class NetherPortalBlockMixin {
         double d0 = DimensionType.getTeleportationScale(level.dimensionType(), targetLevel.dimensionType());
         BlockPos exitPos = targetLevel.getWorldBorder().clampToBounds(
                 entity.getX() * d0, entity.getY(), entity.getZ() * d0);
-        GenQueue.preloadPortalArea(targetLevel, exitPos);
+        boolean ret = GenQueue.preloadPortalArea(targetLevel, exitPos);
+        // 诊断（PORTAL-ENTER）：确认提前触发路径与目标区域坐标。entityInside 每 tick
+        // 触发（站门内 ~80 tick），降频每 10 次打一条。
+        if (++portalEnterCalls % 10 == 0) {
+            InfFarlands.LOGGER.info("PORTAL-ENTER dim={} exitPos={},{},{} ret={}",
+                    target.location(), exitPos.getX(), exitPos.getY(), exitPos.getZ(), ret);
+        }
     }
 
     @Inject(method = "getExitPortal", at = @At("HEAD"))
@@ -67,8 +79,22 @@ public abstract class NetherPortalBlockMixin {
         if (GenQueue.preloadPortalArea(level, exitPos)) {
             // 主线程短阻塞等待生成完成（fill 在 genPool 线程异步推进，不依赖主线程）。
             // 超时 30s 兜底：继续原逻辑（createPortal 可能位置错但能传送），不返回 null。
-            long deadline = System.currentTimeMillis() + 30_000;
+            long start = System.currentTimeMillis();
+            long deadline = start + 30_000;
+            long lastReport = start;
+            // 诊断（PORTAL-WAIT start）：进入等待。
+            InfFarlands.LOGGER.info("PORTAL-WAIT start exitPos={},{},{}",
+                    exitPos.getX(), exitPos.getY(), exitPos.getZ());
             while (System.currentTimeMillis() < deadline && GenQueue.portalAreaPending(level, exitPos)) {
+                // 诊断（PORTAL-WAIT t=）：每 2s 打就绪度分布，定位 pending 原因
+                // （chunkNull=未加载 / unGen=未 GEN / gen=已 GEN）。
+                long now = System.currentTimeMillis();
+                if (now - lastReport >= 2000) {
+                    lastReport = now;
+                    int[] s = GenQueue.portalAreaStats(level, exitPos);
+                    InfFarlands.LOGGER.info("PORTAL-WAIT t={}ms chunkNull={} unGen={} gen={}",
+                            now - start, s[0], s[1], s[2]);
+                }
                 try {
                     Thread.sleep(2);
                 } catch (InterruptedException e) {
@@ -76,6 +102,10 @@ public abstract class NetherPortalBlockMixin {
                     break;
                 }
             }
+            long waited = System.currentTimeMillis() - start;
+            // 诊断（PORTAL-WAIT end）：退出时总等待时长与是否超时。
+            InfFarlands.LOGGER.info("PORTAL-WAIT end waitedMs={} timedOut={}",
+                    waited, waited >= 30_000);
         }
         // prime 最终 heightmap：createPortal 的 getHeight(MOTION_BLOCKING) 依赖，
         // fill 只更新 WG 系 heightmap。已有门路径（findClosestPortalPosition 命中）

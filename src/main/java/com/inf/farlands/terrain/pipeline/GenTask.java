@@ -84,6 +84,13 @@ public final class GenTask {
             List<int[]> segments = collectSegments();
             if (!segments.isEmpty()) {
                 for (int[] seg : segments) {
+                    // 诊断（GENTASK-START）：无条件打印每段 fill 入口——预加载区无传送门时
+                    // PORTAL-DBG 不输出，无法判断 fill 是否被消费执行；本标记区分
+                    // "preload 未入队" vs "入队但 GenQueue 未消费" vs "fill 已执行"。
+                    com.inf.farlands.InfFarlands.LOGGER.info(
+                            "GENTASK-START chunk={},{} seg=[{},{}] preload={}",
+                            chunk.getPos().x, chunk.getPos().z, seg[0], seg[1],
+                            preloadSections != null);
                     // 诊断（PORTAL-DBG）：fill 前后检查该段 section 是否含 NETHER_PORTAL——
                     // 玩家传送进未生成 chunk 时 PortalForcer 先放传送门，GenTask fill 后到覆盖。
                     for (int sy = seg[0]; sy <= seg[1]; sy++) {

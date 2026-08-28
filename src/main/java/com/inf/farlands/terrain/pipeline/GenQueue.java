@@ -257,11 +257,18 @@ public final class GenQueue {
         int centerSy = SectionPos.blockToSectionCoord(exitPos.getY());
         int minSy = Math.max(centerSy - 3, -Constants.MAX_CHUNK);
         int maxSy = Math.min(centerSy + 3, Constants.MAX_CHUNK - 1);
+        // 诊断（PORTAL-PRELOAD）：分支统计——49 chunk 中已加载/强制加载/入队数，
+        // 降频每 5 次调用打一次。区分 H2（forced>0 且 preloaded=0 → getChunk(FULL,true)
+        // 未返回 LevelChunk）vs H3（forced>0 且 preloaded>0 → 入队了，问题在消费侧）。
+        int loaded = 0;
+        int forced = 0;
+        int preloaded = 0;
         boolean anyPending = false;
         for (int dx = -3; dx <= 3; dx++) {
             for (int dz = -3; dz <= 3; dz++) {
                 ChunkAccess ca = level.getChunk(exitCx + dx, exitCz + dz, ChunkStatus.FULL, false);
                 if (ca instanceof LevelChunk lc) {
+                    loaded++;
                     // 幂等检查 + 入队（preload 内部 isOrAfter GEN 已幂等）
                     boolean pending = false;
                     for (int sy = minSy; sy <= maxSy; sy++) {
@@ -273,6 +280,7 @@ public final class GenQueue {
                     if (pending) {
                         anyPending = true;
                         preload(lc, minSy, maxSy);
+                        preloaded++;
                     }
                 } else {
                     // 未加载：require=true 强制加载——加 UNKNOWN ticket（lifespan 1，自动过期）
@@ -280,15 +288,24 @@ public final class GenQueue {
                     // （短路空壳立即返回，主线程不阻塞）。修"getChunk(FULL,false) 返回 null
                     // 且不触发加载 → 永远 pending → 永远不传送"死循环。
                     anyPending = true;
-                    ChunkAccess forced = level.getChunk(exitCx + dx, exitCz + dz, ChunkStatus.FULL, true);
-                    if (forced instanceof LevelChunk forcedLc) {
+                    forced++;
+                    ChunkAccess forcedChunk = level.getChunk(exitCx + dx, exitCz + dz, ChunkStatus.FULL, true);
+                    if (forcedChunk instanceof LevelChunk forcedLc) {
                         preload(forcedLc, minSy, maxSy);
+                        preloaded++;
                     }
                 }
             }
         }
+        if (++portalPreloadCalls % 5 == 0) {
+            InfFarlands.LOGGER.info("PORTAL-PRELOAD exitPos={},{},{} loaded={} forced={} preloaded={}",
+                    exitPos.getX(), exitPos.getY(), exitPos.getZ(), loaded, forced, preloaded);
+        }
         return anyPending;
     }
+
+    /** 诊断（PORTAL-PRELOAD）：preloadPortalArea 调用计数，降频日志用。 */
+    private static int portalPreloadCalls;
 
     /** 传送门目标区域纯检查：7×7×7 section 是否全部已生成（GEN）。不触发任何加载/入队。 */
     public static boolean portalAreaPending(ServerLevel level, BlockPos exitPos) {
@@ -311,6 +328,37 @@ public final class GenQueue {
             }
         }
         return false;
+    }
+
+    /** 诊断（PORTAL-WAIT）：7×7×7 区域就绪度统计——chunkNull=未加载 chunk 数、
+     * unGen=未 GEN section 数、gen=已 GEN section 数。等待循环每 2s 打印，
+     * 区分 H4（fill 完成但对象不一致）、H5（fill 从未完成）、H6（范围不一致）。 */
+    public static int[] portalAreaStats(ServerLevel level, BlockPos exitPos) {
+        int exitCx = SectionPos.blockToSectionCoord(exitPos.getX());
+        int exitCz = SectionPos.blockToSectionCoord(exitPos.getZ());
+        int centerSy = SectionPos.blockToSectionCoord(exitPos.getY());
+        int minSy = Math.max(centerSy - 3, -Constants.MAX_CHUNK);
+        int maxSy = Math.min(centerSy + 3, Constants.MAX_CHUNK - 1);
+        int chunkNull = 0;
+        int unGen = 0;
+        int gen = 0;
+        for (int dx = -3; dx <= 3; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
+                ChunkAccess ca = level.getChunk(exitCx + dx, exitCz + dz, ChunkStatus.FULL, false);
+                if (!(ca instanceof LevelChunk lc)) {
+                    chunkNull++;
+                    continue;
+                }
+                for (int sy = minSy; sy <= maxSy; sy++) {
+                    if (FarLandsGenState.isOrAfter(lc, sy, FarLandsGenState.GEN)) {
+                        gen++;
+                    } else {
+                        unGen++;
+                    }
+                }
+            }
+        }
+        return new int[] { chunkNull, unGen, gen };
     }
 
     /**
