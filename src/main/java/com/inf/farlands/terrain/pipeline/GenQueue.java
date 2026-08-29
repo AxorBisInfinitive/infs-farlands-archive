@@ -17,6 +17,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -164,6 +165,71 @@ public final class GenQueue {
         com.inf.farlands.serialize.SectionIO.runOnMainThread(
                 () -> sl.getChunkSource().removeRegionTicket(GEN_WORK_TICKET, chunk.getPos(), 0, Unit.INSTANCE),
                 sl);
+    }
+
+    // ---- decorate 邻域保加载 ticket ----
+    // 根因（NPE 实证）：neighborsReady=true 与 decorate 执行之间有时窗，decorate 慢（秒级）期间
+    // 玩家加入后 PRELOAD_TICKET 移除 → 目标 ±1 邻居（预加载 9×9 范围外，由 onCarversDone 补发拉入）
+    // 被卸载 → FarLandsGenRegion.getChunk 返回 null → getHeight NPE。
+    // 独立 type：与 GEN_WORK_TICKET 计数隔离——邻居自身 fill 在途的 removeGenTicket 不得误减。
+    // 引用计数（Set 去重语义）：两个 decorate 任务同以 B 为邻居时，ticket Set 只有 1 个元素——
+    // 裸 add/remove 会让先结束者的 remove 提前移除 B 的保活；count==1 加 / ==0 移，与
+    // FarLandsLightQueue.workRefs 同型。
+
+    /** decorate 执行期间保持目标 ±1 邻居加载的 ticket，radius 0 → FULL。 */
+    public static final TicketType<Unit> DECORATE_NEIGHBOR_TICKET =
+            TicketType.create("inf_farlands_decorate_neighbor", (a, b) -> 0, 0);
+
+    /** 邻居 ticket 引用计数：chunkKey → 当前以该 chunk 为邻居的 decorate 任务数。 */
+    private static final ConcurrentHashMap<Long, AtomicInteger> NEIGHBOR_REF_COUNTS = new ConcurrentHashMap<>();
+
+    /** decorate 开始：目标 ±1 的 8 个邻居加保加载 ticket。genPool 线程调用，经 runOnMainThread
+     * 回主线程（DistanceManager.tickets 主线程独占）。返回前 count 已原子 +1，异步 add 顺序
+     * 与 remove 同 executor FIFO 保证。 */
+    public static void addDecorateNeighborTickets(ServerLevel level, int cx, int cz) {
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                if (dx == 0 && dz == 0) {
+                    continue; // 目标自身已有 GEN_WORK_TICKET 保活
+                }
+                long key = ChunkPos.asLong(cx + dx, cz + dz);
+                if (NEIGHBOR_REF_COUNTS.computeIfAbsent(key, k -> new AtomicInteger()).incrementAndGet() != 1) {
+                    continue; // 已有其他 decorate 保活，引用计数 +1 即可
+                }
+                final int nx = cx + dx;
+                final int nz = cz + dz;
+                com.inf.farlands.serialize.SectionIO.runOnMainThread(
+                        () -> level.getChunkSource().addRegionTicket(
+                                DECORATE_NEIGHBOR_TICKET, new ChunkPos(nx, nz), 0, Unit.INSTANCE),
+                        level);
+            }
+        }
+    }
+
+    /** decorate 结束：目标 ±1 的 8 个邻居释放保加载 ticket。与 add 对称，count 归零才 remove。 */
+    public static void removeDecorateNeighborTickets(ServerLevel level, int cx, int cz) {
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                if (dx == 0 && dz == 0) {
+                    continue;
+                }
+                long key = ChunkPos.asLong(cx + dx, cz + dz);
+                AtomicInteger ref = NEIGHBOR_REF_COUNTS.get(key);
+                if (ref == null) {
+                    continue;
+                }
+                int v = ref.decrementAndGet();
+                if (v <= 0) {
+                    NEIGHBOR_REF_COUNTS.remove(key);
+                    final int nx = cx + dx;
+                    final int nz = cz + dz;
+                    com.inf.farlands.serialize.SectionIO.runOnMainThread(
+                            () -> level.getChunkSource().removeRegionTicket(
+                                    DECORATE_NEIGHBOR_TICKET, new ChunkPos(nx, nz), 0, Unit.INSTANCE),
+                            level);
+                }
+            }
+        }
     }
 
     /** Y 触发：主线程上的单 section 请求。幂等：已生成不入队；入队粒度 = chunk 级任务。 */

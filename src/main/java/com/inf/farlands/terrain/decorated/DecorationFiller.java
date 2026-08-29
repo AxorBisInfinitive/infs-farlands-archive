@@ -157,7 +157,16 @@ public final class DecorationFiller {
         if (!ready) {
             return new int[0]; // 邻域未就绪 → 跳过（补发通道重试）
         }
-        systemFor(level).applyDecorations(level, chunk);
+        // 邻域保加载：neighborsReady=true 与 applyDecorations 执行之间有时窗，decorate 慢
+        // （秒级）期间玩家加入后 PRELOAD_TICKET 移除 → 范围外邻居被卸载 → FarLandsGenRegion
+        // getChunk 返回 null → getHeight NPE（17:00:19 实证）。±1 邻居加 DECORATE_NEIGHBOR
+        // ticket（引用计数），try-finally 对称释放。
+        com.inf.farlands.terrain.pipeline.GenQueue.addDecorateNeighborTickets(level, chunk.getPos().x, chunk.getPos().z);
+        try {
+            systemFor(level).applyDecorations(level, chunk);
+        } finally {
+            com.inf.farlands.terrain.pipeline.GenQueue.removeDecorateNeighborTickets(level, chunk.getPos().x, chunk.getPos().z);
+        }
         // 状态推进 + 标脏：feature 写方块（树/矿/花），必须标脏（读回 section 未标脏，
         // 不标则写盘丢地物；fill/surface/carvers 已标脏的重复标无害）。
         List<Integer> list = new ArrayList<>();
