@@ -102,6 +102,7 @@
     "worldOverflowFix.BeaconBlockEntityMixin",
     "worldOverflowFix.BoundingBoxMixin",
     "worldOverflowFix.BrushableBlockMixin",
+    "worldOverflowFix.BulkSectionAccessMixin",
     "worldOverflowFix.ChunkGeneratorMixin",
     "worldOverflowFix.ClientPacketListenerMixin",
     "worldOverflowFix.CloneCommandsMixin",

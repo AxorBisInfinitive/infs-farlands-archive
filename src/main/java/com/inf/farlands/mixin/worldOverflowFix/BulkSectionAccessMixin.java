@@ -1,11 +1,14 @@
 package com.inf.farlands.mixin.worldOverflowFix;
 
+import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.chunk.BulkSectionAccess;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * OreFeature（BulkSectionAccess 批量写）的 ThreadingDetector 检测绕过。
@@ -29,6 +32,21 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  */
 @Mixin(BulkSectionAccess.class)
 public abstract class BulkSectionAccessMixin {
+
+    /** 实证：类初始化一次——打类加载器归属（TransformingClassLoader 定义 vs 父加载器）。 */
+    @Inject(method = "<clinit>", at = @At("HEAD"))
+    private static void onClassInit(CallbackInfo ci) {
+        com.inf.farlands.InfFarlands.LOGGER.info("BSA-CLINIT loader={}",
+                BulkSectionAccess.class.getClassLoader());
+    }
+
+    /** 实证：每次 new 打一次（无玩家时）——对比 NEW-BSA 次数 vs Mixing 次数。 */
+    @Inject(method = "<init>", at = @At("HEAD"))
+    private static void onNew(LevelAccessor level, CallbackInfo ci) {
+        if (level instanceof net.minecraft.server.level.ServerLevel sl && sl.players().isEmpty()) {
+            com.inf.farlands.InfFarlands.LOGGER.info("NEW-BSA");
+        }
+    }
 
     /** 绕过 acquire：不记录 ThreadingDetector 线程（与无锁直写模型统一）。 */
     @Redirect(method = "getSection",
