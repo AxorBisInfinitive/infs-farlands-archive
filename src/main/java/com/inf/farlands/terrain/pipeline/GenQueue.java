@@ -256,7 +256,7 @@ public final class GenQueue {
         return false;
     }
 
-    /** execute 完成回调：清在途 + 再检查窗口并集内未 GEN，覆盖 execute 期间新入队 section。
+    /** execute 完成回调：清在途 + 再检查窗口并集内未 NOISE，覆盖 execute 期间新入队 section。
      * 连续任务 → ticket 保持，下一批 fill 仍在途；无未处理 → genPool 线程释放 fill ticket。
      * 在途条目 remove 而非 set(false)：任务结束后条目不永存，防随探索单调增长。 */
     static void completeTask(LevelChunk chunk) {
@@ -276,7 +276,7 @@ public final class GenQueue {
         }
     }
 
-    /** 该 chunk 在窗口并集内是否仍有未 GEN section，clamp 段顶防溢出。 */
+    /** 该 chunk 在窗口并集内是否仍有未 NOISE section，clamp 段顶防溢出。 */
     private static boolean hasUnprocessed(LevelChunk chunk) {
         boolean[] found = new boolean[1];
         EntitySectionWindow.forEachSectionInAnyWindow(sy -> {
@@ -347,7 +347,8 @@ public final class GenQueue {
         }
     }
 
-    /** 扫描单个 chunk：已加载 LevelChunk + 窗口并集内有未 GEN section → enqueueChunk，幂等。 */
+    /** 扫描单个 chunk：已加载 LevelChunk + 窗口并集内有未 NOISE section 或 surface 待处理
+     * （已 NOISE 未 SURFACE，读回迁移/失败残留）→ enqueueChunk，幂等。 */
     private static boolean scanChunk(ServerLevel level, int cx, int cz) {
         ChunkAccess ca = level.getChunk(cx, cz, ChunkStatus.FULL, false);
         if (!(ca instanceof LevelChunk lc)) {
@@ -358,8 +359,8 @@ public final class GenQueue {
         if (inflight != null && inflight.get()) {
             return false; // 在途：等当前任务完成，completeTask 会再检查
         }
-        if (!hasUnprocessed(lc)) {
-            return false; // 窗口并集内全已生成
+        if (!hasUnprocessed(lc) && !com.inf.farlands.terrain.surfaceFiller.SurfaceFiller.hasSurfacePending(lc)) {
+            return false; // 窗口并集内全已生成且无 surface 待处理
         }
         enqueueChunk(lc); // CAS + ticket + QUEUE，幂等
         return true;

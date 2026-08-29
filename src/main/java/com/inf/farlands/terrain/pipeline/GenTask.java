@@ -25,7 +25,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
  * 并发：同 chunk 至多一个任务在途，GenQueue.CHUNK_IN_FLIGHT CAS 去重，因此
  * fill 无并发写 heightmap，无需 synchronized(chunk)；不同 chunk 并行，4 worker。
  *
- * 执行后 GenQueue.completeTask 清在途 + 再检查窗口并集内未 GEN，覆盖 execute 期间
+ * 执行后 GenQueue.completeTask 清在途 + 再检查窗口并集内未 NOISE，覆盖 execute 期间
  * 新入队的 section，保证窗口并集内未生成最终被清空。
  */
 public final class GenTask {
@@ -97,24 +97,27 @@ public final class GenTask {
                         ((com.inf.farlands.window.WindowedChunk) chunk).markSectionDirty(sy);
                     }
                 }
-                // SURFACE 阶段：fill 完成后应用 vanilla 地表规则（草皮/泥土/石头分层，chunk 级列扫描，
-                // 幂等——tryApply 只替换 stone）。在光照前（notifyGenerated）——地表先于光照。
-                try {
-                    com.inf.farlands.terrain.surfaceFiller.SurfaceFiller.run(serverLevel, chunk);
-                } catch (Exception e) {
-                    // 诊断：同 fill 异常处理——异常被 FutureTask 静默吞掉会反复入队，记日志后抛
-                    com.inf.farlands.InfFarlands.LOGGER.error(
-                            "GENTASK surface ex chunk={},{} {}", chunk.getPos().x, chunk.getPos().z, e.toString());
-                    throw e;
-                }
+            }
+            // SURFACE 阶段独立于 segments（补触发/失败重试入口）：fill 后紧跟（heightmap 依赖，
+            // 同 chunk 串行），也覆盖读回 stage=NOISE 与 surface 失败残留。失败不抛——section
+            // 停留 NOISE 由 scanAndEnqueue 补触发重试；不触发光照——promoteAllGenToLighted
+            // 会把 NOISE 升 LIGHTED，抹掉 surface 待处理标志。
+            int[] surfaced = new int[0];
+            try {
+                surfaced = com.inf.farlands.terrain.surfaceFiller.SurfaceFiller.applySurfaceIfNeeded(
+                        serverLevel, chunk);
+            } catch (Exception e) {
+                // 诊断：surface 失败静默保留 NOISE 态，由补触发重试
+                com.inf.farlands.InfFarlands.LOGGER.error(
+                        "GENTASK surface ex chunk={},{} {}", chunk.getPos().x, chunk.getPos().z, e.toString());
+            }
+            if (surfaced.length > 0) {
                 GenQueue.notifyGenerated(chunk); // 光照触发：chunk 级去重，LIGHT_IN_FLIGHT 置位，见 GenQueue
-                for (int[] seg : segments) {
-                    for (int sy = seg[0]; sy <= seg[1]; sy++) {
-                        // fill 直接写 section 无 vanilla 广播 → 补入发送队列，下 tick flush 发 §5 包。
-                        // 移到 notifyGenerated 后：flush 检查 LIGHT_IN_FLIGHT 必 true → 留队列等光照
-                        // 完成 → §5 带正确光照：方块+光照同到，防客户端 0 层黑。
-                        InfFarlands.enqueueSectionSend(chunk, sy);
-                    }
+                for (int sy : surfaced) {
+                    // fill/surface 直接写 section 无 vanilla 广播 → 补入发送队列，下 tick flush 发 §5 包。
+                    // 移到 notifyGenerated 后：flush 检查 LIGHT_IN_FLIGHT 必 true → 留队列等光照
+                    // 完成 → §5 带正确光照：方块+光照同到，防客户端 0 层黑。
+                    InfFarlands.enqueueSectionSend(chunk, sy);
                 }
             }
         } finally {
