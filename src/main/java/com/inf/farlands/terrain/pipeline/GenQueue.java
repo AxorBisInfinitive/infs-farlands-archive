@@ -399,6 +399,15 @@ public final class GenQueue {
         return light != null && light.get();
     }
 
+    /** 该 chunk 是否有生成任务（GenTask）在途——含 fill/surface/carvers/decorate 阶段。
+     * 与 isChunkBusy 的区别：不含 LIGHT_IN_FLIGHT——§5 发送用它（decorate 期间全留防
+     * OreFeature acquire 并发），但光照在途保留原 §5 语义（读回 section 放行，#78）。 */
+    public static boolean isGenInFlight(LevelChunk chunk) {
+        long key = chunk.getPos().toLong();
+        AtomicBoolean gen = CHUNK_IN_FLIGHT.get(key);
+        return gen != null && gen.get();
+    }
+
     /** 报告某 section 已变 GEN → 触发光照，该 chunk 无在途光照时一次。 */
     public static void notifyGenerated(LevelChunk chunk) {
         long key = chunk.getPos().toLong();

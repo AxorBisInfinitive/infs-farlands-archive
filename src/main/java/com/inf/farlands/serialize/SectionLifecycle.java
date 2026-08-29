@@ -286,6 +286,13 @@ public final class SectionLifecycle {
             if (u == null) {
                 break;
             }
+            if (GenQueue.isChunkBusy(u.chunk())) {
+                // 生成/光照在途：编码跳过（含 decorate 的 OreFeature acquire 并发——encode 走
+                // PalettedContainer codec encode/pack，同样 acquire），放回队头保留下轮；
+                // 标脏保留，不丢数据。
+                pendingEncode.addFirst(u);
+                break;
+            }
             byte[] entry = encodeNow(u.chunk(), u.sectionY());
             if (entry == null) {
                 continue; // encode 失败：丢弃，dirty 保留，下次触发重入队
