@@ -51,46 +51,15 @@ import org.spongepowered.asm.mixin.Unique;
 @Mixin(SurfaceSystem.class)
 public abstract class SurfaceSystemMixin {
 
-    // ---- @Shadow：SurfaceSystem 私有成员（buildSurface 复制体内使用）----
+    // ---- @Shadow：SurfaceSystem 私有成员（buildSurface 复制体内实际使用的）----
 
     @Shadow
     private BlockState defaultBlock;
 
     @Shadow
-    private int seaLevel;
-
-    @Shadow
-    private static BlockState WHITE_TERRACOTTA;
-    @Shadow
-    private static BlockState ORANGE_TERRACOTTA;
-    @Shadow
-    private static BlockState TERRACOTTA;
-    @Shadow
-    private static BlockState YELLOW_TERRACOTTA;
-    @Shadow
-    private static BlockState BROWN_TERRACOTTA;
-    @Shadow
-    private static BlockState RED_TERRACOTTA;
-    @Shadow
-    private static BlockState LIGHT_GRAY_TERRACOTTA;
-    @Shadow
-    private static BlockState PACKED_ICE;
-    @Shadow
-    private static BlockState SNOW_BLOCK;
-
-    @Shadow
-    protected abstract int getSurfaceDepth(int x, int z);
-
-    @Shadow
-    protected abstract double getSurfaceSecondary(int x, int z);
-
-    @Shadow
-    private static boolean isStone(BlockState state) {
+    private boolean isStone(BlockState state) {
         return false;
     }
-
-    @Shadow
-    protected abstract BlockState getBand(int x, int y, int z);
 
     @Shadow
     protected abstract void erodedBadlandsExtension(BlockColumn blockColumn, int x, int z, int height, LevelHeightAccessor level);
