@@ -42,6 +42,14 @@ public class Config {
             "")
             .define("topFadeEnabled", false);
 
+    private static final ModConfigSpec.BooleanValue BOTTOM_FADE_ENABLED = BUILDER.comment(
+            "",
+            " Enable the bottom fade terms in terrain density formulas.",
+            "",
+            " 地形密度公式的底部渐消项开关。",
+            "")
+            .define("bottomFadeEnabled", false);
+
     private static final ModConfigSpec.IntValue WORLD_GEN_MAX_Y = BUILDER.comment(
             "",
             " Maximum absolute Y for world generation.",
@@ -192,6 +200,7 @@ public class Config {
     public static TerrainSystemType netherTerrainSystem = TerrainSystemType.VANILLA_THE_NETHER;
     public static TerrainSystemType endTerrainSystem = TerrainSystemType.VANILLA_THE_END;
     public static boolean topFadeEnabled = false;
+    public static boolean bottomFadeEnabled = false;
     public static int worldGenMaxY = Constants.MAX_BLOCK;
     public static int worldGenMinY = -Constants.MAX_BLOCK;
     public static boolean disableFluidSpread = true;
@@ -214,6 +223,7 @@ public class Config {
         netherTerrainSystem = NETHER_TERRAIN_SYSTEM.get();
         endTerrainSystem = END_TERRAIN_SYSTEM.get();
         topFadeEnabled = TOP_FADE_ENABLED.get();
+        bottomFadeEnabled = BOTTOM_FADE_ENABLED.get();
         worldGenMaxY = WORLD_GEN_MAX_Y.get();
         worldGenMinY = WORLD_GEN_MIN_Y.get();
         disableFluidSpread = DISABLE_FLUID_SPREAD.get();

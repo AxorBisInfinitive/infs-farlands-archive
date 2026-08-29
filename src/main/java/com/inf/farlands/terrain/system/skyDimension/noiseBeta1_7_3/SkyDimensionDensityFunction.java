@@ -1,5 +1,6 @@
 package com.inf.farlands.terrain.system.skyDimension.noiseBeta1_7_3;
 
+import com.inf.farlands.Config;
 import com.inf.farlands.util.HashUtil;
 
 import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
@@ -100,16 +101,18 @@ public final class SkyDimensionDensityFunction implements DensityFunction.Simple
         double upper = noise.sample(1, cx, cy, cz) / 512.0;
         double d = lower + (upper - lower) * blendF - 8.0;
 
-        // 顶部渐消（L245-248）：cy > 1 → t=(cy−1)/31，clamp ≤1（无限 Y 防翻转）
-        if (cy > 1) {
+        // 顶部渐消（L245-248）：cy > 1 → t=(cy−1)/31，clamp ≤1（无限 Y 防翻转）。
+        // Config.topFadeEnabled 统一开关（#100：beta C11 / 1.6.4 / 1.16.5 同款）；默认关 → 岛向上无限
+        if (Config.topFadeEnabled && cy > 1) {
             double t = (cy - 1) / 31.0;
             if (t > 1.0) {
                 t = 1.0;
             }
             d = d * (1.0 - t) + (-30.0) * t;
         }
-        // 底部渐消（L250-254）：cy < 8 → t=(8−cy)/7，clamp ≤1
-        if (cy < 8) {
+        // 底部渐消（L250-254）：cy < 8 → t=(8−cy)/7，clamp ≤1。
+        // Config.bottomFadeEnabled 天域专属（其他系统无底部渐消）；默认关 → 岛向下无限
+        if (Config.bottomFadeEnabled && cy < 8) {
             double t = (8 - cy) / 7.0;
             if (t > 1.0) {
                 t = 1.0;
