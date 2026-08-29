@@ -96,7 +96,12 @@ public final class DecorationFiller {
             if (sy > Constants.MAX_CHUNK - 1 || sy < -Constants.MAX_CHUNK) {
                 continue;
             }
-            if (!FarLandsGenState.isOrAfter(neighbor, sy, FarLandsGenState.CARVERS)) {
+            int stage = FarLandsGenState.getStage(neighbor, sy);
+            if (stage < FarLandsGenState.NOISE) {
+                continue; // 未生成（懒创建空 section，stage=UNPROCESSED/BIOMES）——不是 decorate
+                          // 的依赖：feature placement 目标检查失败天然不写入，跳过
+            }
+            if (stage < FarLandsGenState.CARVERS) {
                 if (noPlayer) {
                     com.inf.farlands.InfFarlands.LOGGER.info(
                             "NCDONE neighbor={},{} fail=stage<CARVERS keys={} stages={}",

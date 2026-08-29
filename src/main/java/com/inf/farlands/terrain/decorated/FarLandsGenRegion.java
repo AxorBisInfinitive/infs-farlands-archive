@@ -43,6 +43,7 @@ import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkSource;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.entity.EntityTypeTest;
@@ -176,7 +177,18 @@ public class FarLandsGenRegion implements WorldGenLevel {
             return false;
         }
         ChunkAccess chunkaccess = this.getChunk(pos);
-        BlockState blockstate = chunkaccess.setBlockState(pos, state, false);
+        // 直写 section 5 参无锁（useLocks=false → getAndSetUnchecked）：LevelChunk.setBlockState
+        // 3 参内部走 4 参 useLocks=true（PalettedContainer.getAndSet acquire）——genPool 线程与
+        // 主线程 §5 section.write 并发写同一 section → Accessing PalettedContainer from multiple
+        // threads（#114c 同款）。对齐 fill 的无锁直写模式；标脏由 DecorationFiller 升 DECORATED
+        // 时 markSectionDirty 覆盖（绕过 LevelChunkSetBlockStateMixin 的标脏点）。
+        LevelChunkSection section = chunkaccess.getSection(
+                chunkaccess.getSectionIndexFromSectionY(pos.getY() >> 4));
+        int rx = pos.getX() & 15;
+        int ry = pos.getY() & 15;
+        int rz = pos.getZ() & 15;
+        BlockState blockstate = section.getBlockState(rx, ry, rz);
+        section.setBlockState(rx, ry, rz, state, false);
         if (blockstate != null) {
             this.level.onBlockStateChange(pos, blockstate, state);
         }
