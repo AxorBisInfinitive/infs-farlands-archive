@@ -753,24 +753,15 @@ clearSectionCache(); // M3 任务入口
 
     public void propagateLightSources(ChunkPos pos) {
         synchronized (queueLock) {
-            propagateLightSourcesLocked(pos);
+            propagateLightSourcesLocked(pos, false);
         }
     }
 
-    /** 重播前清空该 chunk 全部 sky 层（set 0 保留层——防 getLightValue 无层兜底 15，#72 教训）。
-     * 邻居 fillFrom 后侧面遮挡变化——sky 光水平传播 15 格 ≈ chunk 宽，受影响是整 chunk：
-     * 清空后全量播种（读当前邻居实际状态）等价于按当前状态重新播种，旧的多余侧面光清除。 */
-    public void resetSkyLayers(ChunkPos pos) {
-        var lc = getChunk(pos.x, pos.z);
-        if (!(lc instanceof WindowedChunk wc)) {
-            return;
-        }
-        for (Integer sy : wc.windowedAllSections().keySet()) {
-            long secKey = HashUtil.hashSection((long) pos.x, (long) sy, (long) pos.z);
-            DataLayer dl = storage.get(secKey);
-            if (dl != null) {
-                dl.fill(0);
-            }
+    /** 重播专用，即 R1：只播 XZ 边界列，rx/rz in {0,15}——邻居 fillFrom 后方向位修正
+     * 只影响边界列，内部列邻居是本 chunk 内部，未变；边界列传播自然扩散内部。 */
+    public void propagateLightSourcesBoundary(ChunkPos pos) {
+        synchronized (queueLock) {
+            propagateLightSourcesLocked(pos, true);
         }
     }
 
@@ -812,7 +803,7 @@ clearSectionCache(); // M3 任务入口
         FarLandsLightEngine.registerSkyWaiter(ChunkPos.asLong(cx + 1, cz), selfKey);
     }
 
-    private void propagateLightSourcesLocked(ChunkPos pos) {
+    private void propagateLightSourcesLocked(ChunkPos pos, boolean boundaryOnly) {
         int cx = pos.x, cz = pos.z;
 
         var lc = getChunk(cx, cz);
@@ -868,6 +859,10 @@ clearSectionCache(); // M3 任务入口
 
                 for (int rx = 0; rx < 16; rx++) {
                     for (int rz = 0; rz < 16; rz++) {
+                        // R1：重播只播边界列，方向位修正只影响边界，内部列邻居是本 chunk
+                        if (boundaryOnly && rx != 0 && rx != 15 && rz != 0 && rz != 15) {
+                            continue;
+                        }
                         int lowest0 = s0.getLowestSourceY(rx, rz);
                         if (lowest0 == Integer.MIN_VALUE) {
                             // 露天列即 fillFrom 从最高到最低非空 section 该列无遮挡，真露天：
