@@ -17,6 +17,8 @@ import net.minecraft.util.RandomSource;
  * 构造消费 7 组（16,16,8,4,4,10,16）：sand/stone 占位保随机流（仿 BetaTerrainNoise A2 教训），
  * 有效通道 = [0,1,2,5,6]。频率 ×2 只作用于 XZ（var8），Y 不变（var10）——与主世界 beta
  * 的 684.412 全同频不同，不能复用 BetaTerrainNoise。
+ * 通道 3（temp）仅构造占位：b1.7.3 的湿润调制 var25/tempFactor 是死代码（var27 只喂 var36
+ * 死链），密度计算不采样 temp——SkyDimensionDensityFunction 不再调用 sample(3,...)。
  */
 public final class SkyDimensionNoise {
 
