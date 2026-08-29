@@ -38,7 +38,7 @@ public final class BiomeSystemRegistry {
     }
 
     /** 下界群系系统。 */
-    public static BiomeSystem getNether() {
+    public static BiomeSystem getTheNether() {
         BiomeSystem s = nether;
         if (s == null) {
             synchronized (BiomeSystemRegistry.class) {
@@ -53,7 +53,7 @@ public final class BiomeSystemRegistry {
     }
 
     /** 末地群系系统。 */
-    public static BiomeSystem getEnd() {
+    public static BiomeSystem getTheEnd() {
         BiomeSystem s = end;
         if (s == null) {
             synchronized (BiomeSystemRegistry.class) {

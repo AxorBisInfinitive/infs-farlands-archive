@@ -55,7 +55,7 @@ public final class NoiseSystemRegistry {
     }
 
     /** 下界系统。 */
-    public static TerrainSystem getNether() {
+    public static TerrainSystem getTheNether() {
         TerrainSystem s = nether;
         if (s == null) {
             synchronized (NoiseSystemRegistry.class) {
@@ -70,7 +70,7 @@ public final class NoiseSystemRegistry {
     }
 
     /** 末地系统。 */
-    public static TerrainSystem getEnd() {
+    public static TerrainSystem getTheEnd() {
         TerrainSystem s = end;
         if (s == null) {
             synchronized (NoiseSystemRegistry.class) {

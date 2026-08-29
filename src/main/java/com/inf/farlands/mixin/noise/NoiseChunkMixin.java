@@ -40,8 +40,8 @@ public abstract class NoiseChunkMixin {
     @Redirect(method = "<init>", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/levelgen/NoiseRouter;finalDensity()Lnet/minecraft/world/level/levelgen/DensityFunction;"))
     private DensityFunction replaceFinalDensity(NoiseRouter router) {
         TerrainSystem sys = switch (com.inf.farlands.terrain.sectionFiller.SectionFillerContext.get()) {
-            case NETHER -> com.inf.farlands.terrain.system.NoiseSystemRegistry.getNether();
-            case END -> com.inf.farlands.terrain.system.NoiseSystemRegistry.getEnd();
+            case NETHER -> com.inf.farlands.terrain.system.NoiseSystemRegistry.getTheNether();
+            case END -> com.inf.farlands.terrain.system.NoiseSystemRegistry.getTheEnd();
             case OVERWORLD -> com.inf.farlands.terrain.system.NoiseSystemRegistry.getOverworld();
         };
         return sys instanceof NoiseSystem n ? n.createFinalDensity(router) : DensityFunctions.zero();
@@ -56,8 +56,8 @@ public abstract class NoiseChunkMixin {
     private Aquifer redirectAquiferCreate(NoiseChunk chunk, ChunkPos pos, NoiseRouter router,
             PositionalRandomFactory random, int minY, int height, Aquifer.FluidPicker picker) {
         TerrainSystem sys = switch (com.inf.farlands.terrain.sectionFiller.SectionFillerContext.get()) {
-            case NETHER -> com.inf.farlands.terrain.system.NoiseSystemRegistry.getNether();
-            case END -> com.inf.farlands.terrain.system.NoiseSystemRegistry.getEnd();
+            case NETHER -> com.inf.farlands.terrain.system.NoiseSystemRegistry.getTheNether();
+            case END -> com.inf.farlands.terrain.system.NoiseSystemRegistry.getTheEnd();
             case OVERWORLD -> com.inf.farlands.terrain.system.NoiseSystemRegistry.getOverworld();
         };
         Aquifer a = sys.createAquifer(chunk, pos, router, random, minY, height, picker);

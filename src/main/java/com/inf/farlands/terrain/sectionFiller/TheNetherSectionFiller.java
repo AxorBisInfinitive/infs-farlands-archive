@@ -34,11 +34,11 @@ public final class TheNetherSectionFiller extends AbstractSectionFiller {
 
     @Override
     protected TerrainSystem terrainSystem() {
-        return NoiseSystemRegistry.getNether();
+        return NoiseSystemRegistry.getTheNether();
     }
 
     @Override
     protected void fillBiomes(ServerLevel level, ChunkAccess chunk, int minSectionY, int maxSectionY) {
-        BiomeSystemRegistry.getNether().fillBiomes(level, chunk, minSectionY, maxSectionY);
+        BiomeSystemRegistry.getTheNether().fillBiomes(level, chunk, minSectionY, maxSectionY);
     }
 }

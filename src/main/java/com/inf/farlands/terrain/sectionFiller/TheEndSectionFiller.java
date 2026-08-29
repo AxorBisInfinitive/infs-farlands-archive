@@ -34,11 +34,11 @@ public final class TheEndSectionFiller extends AbstractSectionFiller {
 
     @Override
     protected TerrainSystem terrainSystem() {
-        return NoiseSystemRegistry.getEnd();
+        return NoiseSystemRegistry.getTheEnd();
     }
 
     @Override
     protected void fillBiomes(ServerLevel level, ChunkAccess chunk, int minSectionY, int maxSectionY) {
-        BiomeSystemRegistry.getEnd().fillBiomes(level, chunk, minSectionY, maxSectionY);
+        BiomeSystemRegistry.getTheEnd().fillBiomes(level, chunk, minSectionY, maxSectionY);
     }
 }
