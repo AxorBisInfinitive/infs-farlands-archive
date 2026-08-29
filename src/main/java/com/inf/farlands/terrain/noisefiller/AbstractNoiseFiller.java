@@ -96,6 +96,31 @@ public abstract class AbstractNoiseFiller implements NoiseFiller {
         }
     }
 
+    /**
+     * SURFACE 阶段：构建维度范围 NoiseChunk（全高 settings.noiseSettings()，非 fill 的窗口段）。
+     * 与 fill 同款构造模式（CTOR_NOISE_CHUNK），fluidPicker 用默认（lava/water）——SURFACE 只用
+     * initialDensity（preliminarySurfaceLevel），fluidPicker/aquifer 不影响。
+     * 调用方须已 set NoiseFillerContext（NoiseChunkMixin @Redirect finalDensity/aquifer 按维度分派）。
+     */
+    public static NoiseChunk createDimensionNoiseChunk(ServerLevel level, ChunkAccess chunk) {
+        try {
+            NoiseBasedChunkGenerator gen = (NoiseBasedChunkGenerator) level.getChunkSource().getGenerator();
+            NoiseGeneratorSettings settings = gen.generatorSettings().value();
+            NoiseSettings orig = settings.noiseSettings();
+            RandomState randomState = level.getChunkSource().randomState();
+            Beardifier beardifier = Beardifier.forStructuresInChunk(level.structureManager(), chunk.getPos());
+            int cellW = QuartPos.toBlock(orig.noiseSizeHorizontal());
+            int cellCountXZ = 16 / cellW;
+            return CTOR_NOISE_CHUNK.newInstance(
+                    cellCountXZ, randomState,
+                    chunk.getPos().getMinBlockX(), chunk.getPos().getMinBlockZ(),
+                    orig, beardifier, settings,
+                    createFluidPicker(settings), Blender.empty());
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
     /** 填一段 section 的地形，1 段 = 1 NoiseChunk。调用方保证同 chunk 串行。 */
     @Override
     public void fill(ServerLevel level, ChunkAccess chunk, int minSectionY, int maxSectionY) {
@@ -105,8 +130,7 @@ public abstract class AbstractNoiseFiller implements NoiseFiller {
         // 维度 biome 侧信道：DensityFunction.compute 无 level 引用，fill 入口设、出口清
         setContext(randomState, level);
         try {
-            NoiseSettings orig = settings.noiseSettings();
-            // 网格分派：NoiseSystem 可自定义 noiseSize（天域 8×4 cell），null = 维度 settings 默认
+            NoiseSettings orig = settings.noiseSettings();            // 网格分派：NoiseSystem 可自定义 noiseSize（天域 8×4 cell），null = 维度 settings 默认
             int[] ns = null;
             if (terrainSystem() instanceof com.inf.farlands.terrain.NoiseSystem n) {
                 ns = n.noiseSize();

@@ -97,6 +97,16 @@ public final class GenTask {
                         ((com.inf.farlands.window.WindowedChunk) chunk).markSectionDirty(sy);
                     }
                 }
+                // SURFACE 阶段：fill 完成后应用 vanilla 地表规则（草皮/泥土/石头分层，chunk 级列扫描，
+                // 幂等——tryApply 只替换 stone）。在光照前（notifyGenerated）——地表先于光照。
+                try {
+                    com.inf.farlands.terrain.surfaceFiller.SurfaceFiller.run(serverLevel, chunk);
+                } catch (Exception e) {
+                    // 诊断：同 fill 异常处理——异常被 FutureTask 静默吞掉会反复入队，记日志后抛
+                    com.inf.farlands.InfFarlands.LOGGER.error(
+                            "GENTASK surface ex chunk={},{} {}", chunk.getPos().x, chunk.getPos().z, e.toString());
+                    throw e;
+                }
                 GenQueue.notifyGenerated(chunk); // 光照触发：chunk 级去重，LIGHT_IN_FLIGHT 置位，见 GenQueue
                 for (int[] seg : segments) {
                     for (int sy = seg[0]; sy <= seg[1]; sy++) {

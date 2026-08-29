@@ -128,6 +128,7 @@
     "worldOverflowFix.RenderSectionSetOriginMixin",
     "worldOverflowFix.ScatteredFeaturePieceMixin",
     "worldOverflowFix.StructureBlockEntityMixin",
+    "worldOverflowFix.SurfaceSystemMixin",
     "worldOverflowFix.VineBlockMixin",
     "worldOverflowFix.VoxelShapeMixin",
     "worldOverflowFix.WalkNodeEvaluatorMixin",
