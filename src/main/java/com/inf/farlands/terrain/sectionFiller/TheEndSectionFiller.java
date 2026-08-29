@@ -1,9 +1,11 @@
 package com.inf.farlands.terrain.sectionFiller;
 
 import com.inf.farlands.terrain.TerrainSystem;
+import com.inf.farlands.terrain.system.BiomeSystemRegistry;
 import com.inf.farlands.terrain.system.NoiseSystemRegistry;
 
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 
@@ -33,5 +35,10 @@ public final class TheEndSectionFiller extends AbstractSectionFiller {
     @Override
     protected TerrainSystem terrainSystem() {
         return NoiseSystemRegistry.getEnd();
+    }
+
+    @Override
+    protected void fillBiomes(ServerLevel level, ChunkAccess chunk, int minSectionY, int maxSectionY) {
+        BiomeSystemRegistry.getEnd().fillBiomes(level, chunk, minSectionY, maxSectionY);
     }
 }

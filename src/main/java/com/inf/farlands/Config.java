@@ -43,6 +43,22 @@ public class Config {
             "")
             .defineEnum("overworldBiomeSystem", BiomeSystemType.VANILLA_OVERWORLD);
 
+    private static final ModConfigSpec.EnumValue<BiomeSystemType> NETHER_BIOME_SYSTEM = BUILDER.comment(
+            "",
+            " Biome system for the nether biomes.",
+            "",
+            " 下界群系系统。",
+            "")
+            .defineEnum("theNetherBiomeSystem", BiomeSystemType.VANILLA_THE_NETHER);
+
+    private static final ModConfigSpec.EnumValue<BiomeSystemType> END_BIOME_SYSTEM = BUILDER.comment(
+            "",
+            " Biome system for the end biomes.",
+            "",
+            " 末地群系系统。",
+            "")
+            .defineEnum("theEndBiomeSystem", BiomeSystemType.VANILLA_THE_END);
+
     private static final ModConfigSpec.BooleanValue TOP_FADE_ENABLED = BUILDER.comment(
             "",
             " Enable the top fade terms in terrain density formulas.",
@@ -206,6 +222,8 @@ public class Config {
     static final ModConfigSpec SPEC = BUILDER.build();
 
     public static BiomeSystemType overworldBiomeSystem = BiomeSystemType.VANILLA_OVERWORLD;
+    public static BiomeSystemType netherBiomeSystem = BiomeSystemType.VANILLA_THE_NETHER;
+    public static BiomeSystemType endBiomeSystem = BiomeSystemType.VANILLA_THE_END;
     public static TerrainSystemType overworldTerrainSystem = TerrainSystemType.BETA_1_7_3_OVERWORLD;
     public static TerrainSystemType netherTerrainSystem = TerrainSystemType.VANILLA_THE_NETHER;
     public static TerrainSystemType endTerrainSystem = TerrainSystemType.VANILLA_THE_END;
@@ -230,6 +248,8 @@ public class Config {
 
     static void onLoad(final ModConfigEvent event) {
         overworldBiomeSystem = OVERWORLD_BIOME_SYSTEM.get();
+        netherBiomeSystem = NETHER_BIOME_SYSTEM.get();
+        endBiomeSystem = END_BIOME_SYSTEM.get();
         overworldTerrainSystem = OVERWORLD_TERRAIN_SYSTEM.get();
         netherTerrainSystem = NETHER_TERRAIN_SYSTEM.get();
         endTerrainSystem = END_TERRAIN_SYSTEM.get();
