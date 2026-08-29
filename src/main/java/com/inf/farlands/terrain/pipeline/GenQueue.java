@@ -403,6 +403,9 @@ public final class GenQueue {
     public static void notifyGenerated(LevelChunk chunk) {
         long key = chunk.getPos().toLong();
         if (LIGHT_IN_FLIGHT.computeIfAbsent(key, k -> new AtomicBoolean()).compareAndSet(false, true)) {
+            if (chunk.getLevel() instanceof ServerLevel sl && sl.players().isEmpty()) {
+                InfFarlands.LOGGER.info("NOTIFY chunk={},{}", chunk.getPos().x, chunk.getPos().z);
+            }
             triggerLight(chunk);
         }
     }
@@ -418,6 +421,10 @@ public final class GenQueue {
     private static void triggerLight(LevelChunk chunk) {
         long key = chunk.getPos().toLong();
         Level level = chunk.getLevel();
+        boolean noPlayer = level instanceof ServerLevel sl && sl.players().isEmpty();
+        if (noPlayer) {
+            InfFarlands.LOGGER.info("TRIGGER-START chunk={},{}", chunk.getPos().x, chunk.getPos().z);
+        }
         if (level instanceof ServerLevel serverLevel
                 && serverLevel.getChunkSource().getLightEngine() instanceof ThreadedLevelLightEngine lightEngine) {
             try {
@@ -432,9 +439,16 @@ public final class GenQueue {
                 // fillFrom 完成 → 触发播种时登记等待本 chunk 的邻居重播，修正边界方向位
                 fle.onChunkSkySourcesReady(chunk.getPos());
             }
+            if (noPlayer) {
+                InfFarlands.LOGGER.info("TRIGGER-SUBMIT chunk={},{}", chunk.getPos().x, chunk.getPos().z);
+            }
             lightEngine.lightChunk(chunk, false).whenComplete((c, t) -> {
                 if (t == null) {
                     FarLandsGenState.promoteAllGenToLighted(chunk);
+                    if (noPlayer) {
+                        InfFarlands.LOGGER.info("PROMOTE chunk={},{}",
+                                chunk.getPos().x, chunk.getPos().z);
+                    }
                     // A+B：光照完成 → 该 chunk 脏 section 入队 PERSIST，lightPool 线程 add，
                     // pendingEncode 线程安全——fill+光照已完成，数据完整，不再落盘半成品/旧光照；
                     // 卸载时在途的 chunk 也由此兜底写盘，数据在强引用 chunk 内存，完整。

@@ -151,9 +151,10 @@ public final class GenTask {
                 decorated = com.inf.farlands.terrain.decorated.DecorationFiller.applyDecorationsIfNeeded(
                         serverLevel, chunk);
             } catch (Exception e) {
-                // 诊断：decorate 失败静默保留 CARVERS 态，由补发重试
+                // 诊断：decorate 失败静默保留 CARVERS 态，由补发重试；打完整栈定位
+                // PalettedContainer acquire 来源（2A 直写后仍跨线程）
                 com.inf.farlands.InfFarlands.LOGGER.error(
-                        "GENTASK decorate ex chunk={},{} {}", chunk.getPos().x, chunk.getPos().z, e.toString());
+                        "GENTASK decorate ex chunk={},{}", chunk.getPos().x, chunk.getPos().z, e);
             }
             // 光照触发条件 = decorate 完成（decorate 是光照前最后阶段——feature 方块在光照
             // 播种前就位，vanilla FEATURES 在 LIGHT 前）：decorated 覆盖新 fill 的 section
