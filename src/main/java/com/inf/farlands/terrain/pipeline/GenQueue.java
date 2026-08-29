@@ -202,10 +202,17 @@ public final class GenQueue {
 
     /** 无条件入队（CAS + ticket + QUEUE）。补发用（邻域 CARVERS 完成/预加载）：目标已加载且
      * 已生成（decorate 待补），非 Beardifier 洪水场景——预加载时无玩家，isNearPlayer 恒 false
-     * 会挡掉补发 → decorate 永不重试 → 光照不触发 → 预加载卡 0%。 */
+     * 会挡掉补发 → decorate 永不重试 → 光照不触发 → 预加载卡 0%。诊断：仅无玩家时打
+     * ENQ-UNF（CAS 结果）——区分"入队未发生"（runOnMainThread 未执行）vs"CAS 失败"
+     * vs"入队成功但未被消费"（配合 DRAIN 日志）。 */
     public static void enqueueChunkUnfiltered(LevelChunk chunk) {
         long key = chunk.getPos().toLong();
-        if (CHUNK_IN_FLIGHT.computeIfAbsent(key, k -> new AtomicBoolean()).compareAndSet(false, true)) {
+        boolean cas = CHUNK_IN_FLIGHT.computeIfAbsent(key, k -> new AtomicBoolean()).compareAndSet(false, true);
+        if (chunk.getLevel() instanceof ServerLevel sl && sl.players().isEmpty()) {
+            InfFarlands.LOGGER.info("ENQ-UNF chunk={},{} cas={}",
+                    chunk.getPos().x, chunk.getPos().z, cas);
+        }
+        if (cas) {
             addGenTicket(chunk); // fill 在途保加载，防卸载 → light 播种错对象竞态
             synchronized (QUEUE) {
                 QUEUE.add(new GenTask(chunk));
@@ -507,6 +514,7 @@ public final class GenQueue {
     private static void drainGen() {
         try {
             int budget = Config.maxGenTasksPerTick;
+            int consumed = 0;
             for (int i = 0; i < budget; i++) {
                 GenTask task;
                 synchronized (QUEUE) {
@@ -515,7 +523,12 @@ public final class GenQueue {
                 if (task == null) {
                     break;
                 }
+                consumed++;
                 POOL.submit(task::execute); // 任务并发执行，4 worker
+            }
+            // 诊断：每次唤醒打 1 行——remaining>0 且无后续消费 = 队列滞留（consumerActive 竞态）
+            synchronized (QUEUE) {
+                InfFarlands.LOGGER.info("DRAIN consumed={} remaining={}", consumed, QUEUE.size());
             }
         } catch (RejectedExecutionException e) {
             // 池关闭时剩余任务丢弃，daemon 不主动关，理论不触发

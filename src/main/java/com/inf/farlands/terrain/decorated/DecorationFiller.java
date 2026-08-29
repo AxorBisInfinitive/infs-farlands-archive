@@ -188,6 +188,10 @@ public final class DecorationFiller {
                 ChunkAccess ca = level.getChunk(tx, tz, ChunkStatus.FULL, false);
                 if (ca instanceof LevelChunk target && hasDecoratePending(target)) {
                     targets++;
+                    if (level.players().isEmpty()) {
+                        com.inf.farlands.InfFarlands.LOGGER.info(
+                                "ONC-SUBMIT target={},{}", tx, tz);
+                    }
                     // 用无条件入队（enqueueChunk 的 isNearPlayer 在预加载无玩家时恒 false →
                     // 补发断链 → decorate 永不重试 → 光照不触发 → 预加载卡 0%）
                     SectionIO.runOnMainThread(() -> GenQueue.enqueueChunkUnfiltered(target), level);

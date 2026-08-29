@@ -80,6 +80,14 @@ public final class GenTask {
             if (!(level instanceof ServerLevel serverLevel)) {
                 return;
             }
+            // 诊断：任务执行入口——区分"任务未被 worker 消费"（无本日志）vs"执行但 decorate 前
+            // 异常退出"（有本日志无 DECORATE）。仅无玩家时打（预加载场景，防玩家生成期刷屏）。
+            if (serverLevel.players().isEmpty()) {
+                com.inf.farlands.InfFarlands.LOGGER.info(
+                        "GENTASK-EXEC chunk={},{} mode={}",
+                        chunk.getPos().x, chunk.getPos().z,
+                        preloadSections != null ? "preload" : "window");
+            }
             List<int[]> segments = collectSegments();
             if (preloadSections != null) {
                 com.inf.farlands.InfFarlands.LOGGER.info("GENTASK-RUN preload chunk={},{} segments={}",
