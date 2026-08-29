@@ -1,12 +1,14 @@
 package com.inf.farlands.terrain.noisefiller;
 
 import com.inf.farlands.terrain.TerrainSystem;
+import com.inf.farlands.terrain.system.BiomeSystemRegistry;
 import com.inf.farlands.terrain.system.NoiseSystemRegistry;
 import com.inf.farlands.terrain.system.overworld.noiseBeta1_7_3.BetaContext;
 import com.inf.farlands.terrain.system.overworld.noiseVanilla1_6_4.Noise164Context;
 import com.inf.farlands.terrain.system.overworld.noiseVanilla1_16_5.Noise1165Context;
 
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.RandomState;
@@ -49,6 +51,11 @@ public final class OverworldNoiseFiller extends AbstractNoiseFiller {
         BetaContext.set(randomState.sampler(), level.getChunkSource().getGenerator().getBiomeSource());
         Noise164Context.set(randomState.sampler(), level.getChunkSource().getGenerator().getBiomeSource());
         Noise1165Context.set(randomState.sampler(), level.getChunkSource().getGenerator().getBiomeSource());
+    }
+
+    @Override
+    protected void fillBiomes(ServerLevel level, ChunkAccess chunk, int minSectionY, int maxSectionY) {
+        BiomeSystemRegistry.getOverworld().fillBiomes(level, chunk, minSectionY, maxSectionY);
     }
 
     @Override

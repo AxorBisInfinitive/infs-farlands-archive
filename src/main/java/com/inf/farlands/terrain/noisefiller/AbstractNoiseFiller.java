@@ -71,6 +71,11 @@ public abstract class AbstractNoiseFiller implements NoiseFiller {
     protected void clearContext() {
     }
 
+    /** 群系填充钩子：默认不填；主世界 override 接 BiomeSystemRegistry（下界/末地暂不填）。
+     * 在 fill 地形前调用——biome 是独立阶段（vanilla BIOMES 先于 NOISE），不依赖地形内容。 */
+    protected void fillBiomes(ServerLevel level, ChunkAccess chunk, int minSectionY, int maxSectionY) {
+    }
+
     private static Aquifer.FluidPicker createFluidPicker(NoiseGeneratorSettings settings) {
         Aquifer.FluidStatus lava = new Aquifer.FluidStatus(-54, Blocks.LAVA.defaultBlockState());
         int seaLevel = settings.seaLevel();
@@ -106,6 +111,9 @@ public abstract class AbstractNoiseFiller implements NoiseFiller {
         // 维度 biome 侧信道：DensityFunction.compute 无 level 引用，fill 入口设、出口清
         setContext(randomState, level);
         try {
+            // biome 阶段：fill 地形前填该段 section 的 biome（对齐 vanilla BIOMES 先于 NOISE，
+            // biome 独立于地形内容；默认空钩子，主世界 override 接 BiomeSystemRegistry）
+            fillBiomes(level, chunk, minSectionY, maxSectionY);
             NoiseSettings orig = settings.noiseSettings();
             // 网格分派：NoiseSystem 可自定义 noiseSize（天域 8×4 cell），null = 维度 settings 默认
             int[] ns = null;

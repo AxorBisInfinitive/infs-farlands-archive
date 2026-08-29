@@ -1,5 +1,6 @@
 package com.inf.farlands;
 
+import com.inf.farlands.terrain.system.BiomeSystemType;
 import com.inf.farlands.terrain.system.TerrainSystemType;
 
 import net.neoforged.fml.event.config.ModConfigEvent;
@@ -33,6 +34,14 @@ public class Config {
             " 末地地形系统。",
             "")
             .defineEnum("theEndTerrainSystem", TerrainSystemType.VANILLA_THE_END);
+
+    private static final ModConfigSpec.EnumValue<BiomeSystemType> OVERWORLD_BIOME_SYSTEM = BUILDER.comment(
+            "",
+            " Biome system for overworld biomes.",
+            "",
+            " 主世界群系系统。",
+            "")
+            .defineEnum("overworldBiomeSystem", BiomeSystemType.VANILLA_OVERWORLD);
 
     private static final ModConfigSpec.BooleanValue TOP_FADE_ENABLED = BUILDER.comment(
             "",
@@ -196,6 +205,7 @@ public class Config {
 
     static final ModConfigSpec SPEC = BUILDER.build();
 
+    public static BiomeSystemType overworldBiomeSystem = BiomeSystemType.VANILLA_OVERWORLD;
     public static TerrainSystemType overworldTerrainSystem = TerrainSystemType.BETA_1_7_3_OVERWORLD;
     public static TerrainSystemType netherTerrainSystem = TerrainSystemType.VANILLA_THE_NETHER;
     public static TerrainSystemType endTerrainSystem = TerrainSystemType.VANILLA_THE_END;
@@ -219,6 +229,7 @@ public class Config {
     public static int maxLightTasksPerTick = 4;
 
     static void onLoad(final ModConfigEvent event) {
+        overworldBiomeSystem = OVERWORLD_BIOME_SYSTEM.get();
         overworldTerrainSystem = OVERWORLD_TERRAIN_SYSTEM.get();
         netherTerrainSystem = NETHER_TERRAIN_SYSTEM.get();
         endTerrainSystem = END_TERRAIN_SYSTEM.get();
