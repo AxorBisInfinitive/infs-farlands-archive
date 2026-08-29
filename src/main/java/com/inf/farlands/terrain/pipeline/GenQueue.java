@@ -274,11 +274,14 @@ public final class GenQueue {
 
     /** execute 完成回调：清在途 + 再检查窗口并集内未 NOISE，覆盖 execute 期间新入队 section。
      * 连续任务 → ticket 保持，下一批 fill 仍在途；无未处理 → genPool 线程释放 fill ticket。
-     * 在途条目 remove 而非 set(false)：任务结束后条目不永存，防随探索单调增长。 */
-    static void completeTask(LevelChunk chunk) {
+     * 在途条目 remove 而非 set(false)：任务结束后条目不永存，防随探索单调增长。
+     * retry = 写段锁失败（DecorateTaskLock）：surface/carvers/decorate 未执行，section 停留
+     * 原态，必须重新入队重试——hasUnprocessed 只查 NOISE，锁失败时 fill 已完成（NOISE 已升）
+     * 会误判为无未处理 → 漏重试 → 该 chunk 永远不生成。retry 时无条件重新入队，ticket 保持。 */
+    static void completeTask(LevelChunk chunk, boolean retry) {
         long key = chunk.getPos().toLong();
         CHUNK_IN_FLIGHT.remove(key);
-        if (hasUnprocessed(chunk)) {
+        if (retry || hasUnprocessed(chunk)) {
             if (CHUNK_IN_FLIGHT.computeIfAbsent(key, k -> new AtomicBoolean()).compareAndSet(false, true)) {
                 synchronized (QUEUE) {
                     QUEUE.add(new GenTask(chunk));
