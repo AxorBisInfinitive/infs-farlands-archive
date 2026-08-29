@@ -227,6 +227,8 @@ public final class GenQueue {
                 break;
             }
         }
+        com.inf.farlands.InfFarlands.LOGGER.info("PRELOAD chunk={},{} sy=[{},{}] pending={}",
+                chunk.getPos().x, chunk.getPos().z, minSy, maxSy, anyPending);
         if (!anyPending) {
             return;
         }

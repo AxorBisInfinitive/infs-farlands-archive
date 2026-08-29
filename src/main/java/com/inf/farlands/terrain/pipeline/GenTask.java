@@ -81,6 +81,10 @@ public final class GenTask {
                 return;
             }
             List<int[]> segments = collectSegments();
+            if (preloadSections != null) {
+                com.inf.farlands.InfFarlands.LOGGER.info("GENTASK-RUN preload chunk={},{} segments={}",
+                        chunk.getPos().x, chunk.getPos().z, segments.size());
+            }
             if (!segments.isEmpty()) {
                 for (int[] seg : segments) {
                     try {
@@ -146,6 +150,11 @@ public final class GenTask {
             // 光照触发条件 = decorate 完成（decorate 是光照前最后阶段——feature 方块在光照
             // 播种前就位，vanilla FEATURES 在 LIGHT 前）：decorated 覆盖新 fill 的 section
             // （fill→surface→carvers→decorate 升段链），发送/光照都只依赖 decorated。
+            if (preloadSections != null) {
+                com.inf.farlands.InfFarlands.LOGGER.info(
+                        "GENTASK-RUN preload chunk={},{} surfaced={} carved={} decorated={}",
+                        chunk.getPos().x, chunk.getPos().z, 0, carved.length, decorated.length);
+            }
             if (decorated.length > 0) {
                 GenQueue.notifyGenerated(chunk); // 光照触发：chunk 级去重，LIGHT_IN_FLIGHT 置位，见 GenQueue
                 for (int sy : decorated) {

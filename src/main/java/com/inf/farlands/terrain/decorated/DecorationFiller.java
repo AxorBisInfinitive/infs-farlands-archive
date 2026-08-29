@@ -60,7 +60,7 @@ public final class DecorationFiller {
 
     /** 邻域就绪：目标 chunk ±NEIGHBOR_RADIUS 的 9 个 chunk 均已加载且窗口并集内已生成
      * section 全 ≥ CARVERS（vanilla"邻域 chunk 已 CARVERS"的 per-section 落地）。
-     * 未加载/无生成 → 不 ready（等补发）。 */
+     * 未加载/无生成 → 不 ready（等补发）。诊断：未就绪时打 NEIGHBOR 标记缺失邻域。 */
     public static boolean neighborsReady(LevelChunk chunk) {
         ServerLevel level = (ServerLevel) chunk.getLevel();
         ChunkPos cp = chunk.getPos();
@@ -68,9 +68,15 @@ public final class DecorationFiller {
             for (int dz = -NEIGHBOR_RADIUS; dz <= NEIGHBOR_RADIUS; dz++) {
                 ChunkAccess ca = level.getChunk(cp.x + dx, cp.z + dz, ChunkStatus.FULL, false);
                 if (!(ca instanceof LevelChunk neighbor)) {
+                    com.inf.farlands.InfFarlands.LOGGER.info(
+                            "NEIGHBOR chunk={},{} missing neighbor {},{},{}",
+                            cp.x, cp.z, cp.x + dx, cp.z + dz, "not-loaded");
                     return false; // 未加载 → 等 ticket 驱动
                 }
                 if (!neighborCarversDone(neighbor)) {
+                    com.inf.farlands.InfFarlands.LOGGER.info(
+                            "NEIGHBOR chunk={},{} neighbor {},{},{} not-carvers",
+                            cp.x, cp.z, cp.x + dx, cp.z + dz, "stage<CARVERS");
                     return false;
                 }
             }
@@ -96,10 +102,14 @@ public final class DecorationFiller {
     /** 编排：自身 pending + 邻域就绪才跑（维度系统应用 + 升 DECORATED + 标脏）。
      * 返回本次升 DECORATED 的 sectionY 数组。 */
     public static int[] applyDecorationsIfNeeded(ServerLevel level, LevelChunk chunk) {
-        if (!hasDecoratePending(chunk)) {
+        boolean pending = hasDecoratePending(chunk);
+        boolean ready = pending && neighborsReady(chunk);
+        com.inf.farlands.InfFarlands.LOGGER.info("DECORATE chunk={},{} pending={} neighborsReady={}",
+                chunk.getPos().x, chunk.getPos().z, pending, ready);
+        if (!pending) {
             return new int[0];
         }
-        if (!neighborsReady(chunk)) {
+        if (!ready) {
             return new int[0]; // 邻域未就绪 → 跳过（补发通道重试）
         }
         systemFor(level).applyDecorations(level, chunk);
@@ -127,6 +137,7 @@ public final class DecorationFiller {
      * 的 addGenTicket 需主线程（非线程安全），genPool 线程经 runOnMainThread 包装。 */
     public static void onCarversDone(ServerLevel level, LevelChunk chunk) {
         ChunkPos cp = chunk.getPos();
+        int targets = 0;
         for (int dx = -NEIGHBOR_RADIUS; dx <= NEIGHBOR_RADIUS; dx++) {
             for (int dz = -NEIGHBOR_RADIUS; dz <= NEIGHBOR_RADIUS; dz++) {
                 if (dx == 0 && dz == 0) {
@@ -136,12 +147,15 @@ public final class DecorationFiller {
                 int tz = cp.z + dz;
                 ChunkAccess ca = level.getChunk(tx, tz, ChunkStatus.FULL, false);
                 if (ca instanceof LevelChunk target && hasDecoratePending(target)) {
+                    targets++;
                     // 用无条件入队（enqueueChunk 的 isNearPlayer 在预加载无玩家时恒 false →
                     // 补发断链 → decorate 永不重试 → 光照不触发 → 预加载卡 0%）
                     SectionIO.runOnMainThread(() -> GenQueue.enqueueChunkUnfiltered(target), level);
                 }
             }
         }
+        com.inf.farlands.InfFarlands.LOGGER.info("ONCARVERS chunk={},{} targets={}",
+                cp.x, cp.z, targets);
     }
 
     /** 按 vanilla 维度 id 分派（Level.NETHER/END 是 ResourceKey 非枚举，不能用 switch）。 */
