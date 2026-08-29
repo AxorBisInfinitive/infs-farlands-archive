@@ -1,4 +1,4 @@
-package com.inf.farlands.terrain.noisefiller;
+package com.inf.farlands.terrain.sectionFiller;
 
 import com.inf.farlands.terrain.TerrainSystem;
 import com.inf.farlands.terrain.system.NoiseSystemRegistry;
@@ -8,26 +8,26 @@ import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 
 /**
- * 末地地形填充器：维度系统 = Config.endTerrainSystem（默认 VANILLA_THE_END，
- * vanilla 链裸地形）。逻辑全部继承 {@link AbstractNoiseFiller}；无维度 biome
+ * 末地 section 填充器：维度系统 = Config.endTerrainSystem（默认 VANILLA_THE_END，
+ * vanilla 链裸地形）。逻辑全部继承 {@link AbstractSectionFiller}；无维度 biome
  * 侧信道（末地 vanilla 链无 biome 高度场）。
  */
 @SuppressWarnings("null")
-public final class TheEndNoiseFiller extends AbstractNoiseFiller {
+public final class TheEndSectionFiller extends AbstractSectionFiller {
 
-    private TheEndNoiseFiller(NoiseGeneratorSettings settings) {
+    private TheEndSectionFiller(NoiseGeneratorSettings settings) {
         super(settings);
     }
 
     /** 从 generator 构造，由 GenQueue 惰性缓存持有。 */
-    public static TheEndNoiseFiller of(ServerLevel level) {
+    public static TheEndSectionFiller of(ServerLevel level) {
         NoiseBasedChunkGenerator gen = (NoiseBasedChunkGenerator) level.getChunkSource().getGenerator();
-        return new TheEndNoiseFiller(gen.generatorSettings().value());
+        return new TheEndSectionFiller(gen.generatorSettings().value());
     }
 
     @Override
-    protected NoiseFillerContext.TerrainDimension dimension() {
-        return NoiseFillerContext.TerrainDimension.END;
+    protected SectionFillerContext.TerrainDimension dimension() {
+        return SectionFillerContext.TerrainDimension.END;
     }
 
     @Override

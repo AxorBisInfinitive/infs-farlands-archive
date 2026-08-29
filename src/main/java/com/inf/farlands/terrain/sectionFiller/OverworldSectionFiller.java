@@ -1,4 +1,4 @@
-package com.inf.farlands.terrain.noisefiller;
+package com.inf.farlands.terrain.sectionFiller;
 
 import com.inf.farlands.terrain.TerrainSystem;
 import com.inf.farlands.terrain.system.BiomeSystemRegistry;
@@ -14,28 +14,29 @@ import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.RandomState;
 
 /**
- * 主世界地形填充器：维度系统 = Config.overworldTerrainSystem。
+ * 主世界 section 填充器：维度系统 = Config.overworldTerrainSystem。
  *
  * 主世界特有：beta/1.6.4/1.16.5 地形系统的 biome 高度场/湿润查询侧信道
- * （BetaContext/Noise164Context/Noise1165Context），fill 入口 set、出口 clear。
- * 其余逻辑全部继承 {@link AbstractNoiseFiller}。
+ * （BetaContext/Noise164Context/Noise1165Context），fill 入口 set、出口 clear；
+ * 群系填充（fillBiomes）接 BiomeSystemRegistry。
+ * 其余逻辑全部继承 {@link AbstractSectionFiller}。
  */
 @SuppressWarnings("null")
-public final class OverworldNoiseFiller extends AbstractNoiseFiller {
+public final class OverworldSectionFiller extends AbstractSectionFiller {
 
-    private OverworldNoiseFiller(NoiseGeneratorSettings settings) {
+    private OverworldSectionFiller(NoiseGeneratorSettings settings) {
         super(settings);
     }
 
     /** 从 generator 构造，由 GenQueue 惰性缓存持有。 */
-    public static OverworldNoiseFiller of(ServerLevel level) {
+    public static OverworldSectionFiller of(ServerLevel level) {
         NoiseBasedChunkGenerator gen = (NoiseBasedChunkGenerator) level.getChunkSource().getGenerator();
-        return new OverworldNoiseFiller(gen.generatorSettings().value());
+        return new OverworldSectionFiller(gen.generatorSettings().value());
     }
 
     @Override
-    protected NoiseFillerContext.TerrainDimension dimension() {
-        return NoiseFillerContext.TerrainDimension.OVERWORLD;
+    protected SectionFillerContext.TerrainDimension dimension() {
+        return SectionFillerContext.TerrainDimension.OVERWORLD;
     }
 
     @Override

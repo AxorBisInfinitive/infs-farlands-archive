@@ -1,4 +1,4 @@
-package com.inf.farlands.terrain.noisefiller;
+package com.inf.farlands.terrain.sectionFiller;
 
 import com.inf.farlands.mixin.noise.NoiseChunkInvoker;
 import com.inf.farlands.terrain.BlockSystem;
@@ -28,7 +28,7 @@ import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.blending.Blender;
 
 /**
- * 维度地形填充器抽象基类：按维度（主世界/下界/末地）填充一段 section。
+ * 维度 section 填充器抽象基类：按维度（主世界/下界/末地）填充一段 section。
  *
  * 三个实现共享同一 NoiseChunk 管线（1 section = 1 NoiseChunk），差异仅在：
  * 维度 Context 侧信道（setContext/clearContext）、维度系统分派（terrainSystem）、
@@ -46,18 +46,18 @@ import net.minecraft.world.level.levelgen.blending.Blender;
  * 同 chunk 的 fill 必须串行，由调用方保证；不同 chunk 并行。
  */
 @SuppressWarnings("null")
-public abstract class AbstractNoiseFiller implements NoiseFiller {
+public abstract class AbstractSectionFiller implements SectionFiller {
 
     protected final NoiseGeneratorSettings settings;
     protected final Aquifer.FluidPicker fluidPicker;
 
-    protected AbstractNoiseFiller(NoiseGeneratorSettings settings) {
+    protected AbstractSectionFiller(NoiseGeneratorSettings settings) {
         this.settings = settings;
         this.fluidPicker = createFluidPicker(settings);
     }
 
     /** 当前填充维度：NoiseChunkMixin 的 finalDensity/aquifer 注入按此分派。 */
-    protected abstract NoiseFillerContext.TerrainDimension dimension();
+    protected abstract SectionFillerContext.TerrainDimension dimension();
 
     /** 当前维度地形系统：finalDensity/aquifer/fluidPicker/BlockSystem 分派来源。 */
     protected abstract TerrainSystem terrainSystem();
@@ -93,7 +93,6 @@ public abstract class AbstractNoiseFiller implements NoiseFiller {
                     int.class, RandomState.class, int.class, int.class,
                     NoiseSettings.class, DensityFunctions.BeardifierOrMarker.class,
                     NoiseGeneratorSettings.class, Aquifer.FluidPicker.class, Blender.class);
-            CTOR_NOISE_CHUNK.setAccessible(true);
             CTOR_NOISE_SETTINGS = NoiseSettings.class.getDeclaredConstructor(
                     int.class, int.class, int.class, int.class);
             CTOR_NOISE_SETTINGS.setAccessible(true);
@@ -107,7 +106,7 @@ public abstract class AbstractNoiseFiller implements NoiseFiller {
     public void fill(ServerLevel level, ChunkAccess chunk, int minSectionY, int maxSectionY) {
         RandomState randomState = level.getChunkSource().randomState();
         // 维度侧信道：NoiseChunkMixin 按此分派 finalDensity/aquifer 到对应维度系统
-        NoiseFillerContext.set(dimension());
+        SectionFillerContext.set(dimension());
         // 维度 biome 侧信道：DensityFunction.compute 无 level 引用，fill 入口设、出口清
         setContext(randomState, level);
         try {
@@ -152,7 +151,7 @@ public abstract class AbstractNoiseFiller implements NoiseFiller {
             throw new RuntimeException(e);
         } finally {
             clearContext();
-            NoiseFillerContext.clear();
+            SectionFillerContext.clear();
         }
     }
 

@@ -9,7 +9,7 @@ import com.inf.farlands.terrain.system.overworld.biomeVanilla.VanillaBiomeSystem
  *
  * 当前只实现主世界（Config.overworldBiomeSystem，默认 VANILLA_OVERWORLD）；
  * 下界/末地暂不填 biome（对应 filler 未接入 fillBiomes 钩子），未来扩展时加 getNether/getEnd。
- * 线程安全：volatile + 双重检查锁——OverworldNoiseFiller.fill 在 genPool 线程读，
+ * 线程安全：volatile + 双重检查锁——OverworldSectionFiller.fill 在 genPool 线程读，
  * 首次创建在首个 fill 时；vanilla 实现无状态，单例共享安全。
  */
 public final class BiomeSystemRegistry {

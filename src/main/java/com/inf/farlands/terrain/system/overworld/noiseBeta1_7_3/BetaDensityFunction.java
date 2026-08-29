@@ -62,7 +62,7 @@ public class BetaDensityFunction implements DensityFunction.SimpleFunction {
             cachedCz = cz0;
 
             // note #85 断链修复：CURRENT_CHUNK 无人 set → temp/hum 恒 0 → 湿润调制失效。
-            // 改用 BetaContext 侧信道（OverworldNoiseFiller.fill 入口 set，仿 Noise164Context）——
+            // 改用 BetaContext 侧信道（OverworldSectionFiller.fill 入口 set，仿 Noise164Context）——
             // 按坐标查 biome，语义与原版 chunk.getNoiseBiome(qx, 63q, qz) 一致。
             Holder<Biome> holder = BetaContext.biomeAt(
                     QuartPos.fromBlock(x), QuartPos.fromBlock(z));

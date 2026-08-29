@@ -13,7 +13,7 @@ import net.minecraft.world.level.levelgen.PositionalRandomFactory;
  * 逐块几何地形系统：fillBlock 每格直接判定，绕过密度链。
  *
  * 分形/迷宫/Mandelbulb 等确定性几何——与种子无关，非噪声采样。
- * OverworldNoiseFiller 分派：fillBlock 恒非 null → 密度链（getInterpolatedState）永不执行，
+ * OverworldSectionFiller 分派：fillBlock 恒非 null → 密度链（getInterpolatedState）永不执行，
  * 因此本类无 createFinalDensity；NoiseChunk 构造的 finalDensity 由调用方给廉价占位。
  */
 public interface BlockSystem extends TerrainSystem {
