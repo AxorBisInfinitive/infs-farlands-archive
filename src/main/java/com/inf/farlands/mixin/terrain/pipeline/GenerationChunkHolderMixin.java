@@ -155,7 +155,7 @@ public abstract class GenerationChunkHolderMixin {
                     Util.backgroundExecutor())
                     .thenAccept(v -> com.inf.farlands.serialize.SectionIO.runOnMainThread(() -> {
                         // fsa 读回：先查磁盘窗口内 section，异步 → 有则读回恢复，数据+光照+stage+补发；
-                        // 完成后再 enqueueChunk——collectSegments 的 isOrAfter(GEN) 自动跳过已读回的；
+                        // 完成后再 enqueueChunk——collectSegments 的 isOrAfter(NOISE) 自动跳过已读回的；
                         // 磁盘无的 section 正常入生成队列。
                         com.inf.farlands.serialize.SectionLifecycle.loadChunkSections(levelchunk,
                                 () -> GenQueue.enqueueChunk(levelchunk));

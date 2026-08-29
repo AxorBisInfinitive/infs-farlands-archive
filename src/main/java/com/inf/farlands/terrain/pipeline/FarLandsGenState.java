@@ -20,7 +20,7 @@ import net.neoforged.neoforge.registries.NeoForgeRegistries;
 /**
  * per-section 生成状态机，XYZ 同结构，状态挂在 section 立方体上。
  *
- * 顺序单值：UNPROCESSED → GEN → LIGHTED。未来扩展 SURFACE/DECORATED 为更大的 int 值。
+ * 顺序单值：UNPROCESSED → NOISE → LIGHTED。未来扩展 SURFACE/DECORATED 为更大的 int 值。
  * 存储：NeoForge attachment，ChunkAccess 已实现 IAttachmentHolder，
  * 用 ConcurrentHashMap<sectionY, stage> 保存状态。无 key 时 getOrDefault 返回 UNPROCESSED。
  * 持久化：自定义 IAttachmentSerializer 直写 NBT，格式为 list of {y, stage}。Mojang 通用
@@ -36,13 +36,13 @@ import net.neoforged.neoforge.registries.NeoForgeRegistries;
 public final class FarLandsGenState {
 
     // ---- per-section 状态：顺序单值 ----
-    // 值顺序即依赖顺序：biome（BIOMES）→ 地形（GEN）→ 地表（SURFACE）→ 光照（LIGHTED）。
+    // 值顺序即依赖顺序：biome（BIOMES）→ 地形（NOISE）→ 地表（SURFACE）→ 光照（LIGHTED）。
     // 迁移注意：SURFACE 插入后 LIGHTED 3→4——旧 fsa 的 stage=3(LIGHTED) 读回解释为 SURFACE →
-    // 重跑地表 + 光照播种一次（幂等，数据不丢）；更早的 BIOMES 迁移（GEN 1→2、LIGHTED 2→3）同理。
+    // 重跑地表 + 光照播种一次（幂等，数据不丢）；更早的 BIOMES 迁移（NOISE 1→2、LIGHTED 2→3）同理。
 
     public static final int UNPROCESSED = 0;
     public static final int BIOMES = 1;
-    public static final int GEN = 2;
+    public static final int NOISE = 2;
     public static final int SURFACE = 3;
     public static final int LIGHTED = 4;
 
@@ -114,15 +114,15 @@ public final class FarLandsGenState {
         return chunk.getData(SECTION_STATE).getOrDefault(sectionY, UNPROCESSED);
     }
 
-    /** 光照完成回调：该 chunk 全部 GEN/SURFACE 升 LIGHTED（光照覆盖全 chunk，含已地表处理），CHM.replaceAll 线程安全。 */
+    /** 光照完成回调：该 chunk 全部 NOISE/SURFACE 升 LIGHTED（光照覆盖全 chunk，含已地表处理），CHM.replaceAll 线程安全。 */
     public static void promoteAllGenToLighted(ChunkAccess chunk) {
-        chunk.getData(SECTION_STATE).replaceAll((k, v) -> (v == GEN || v == SURFACE) ? LIGHTED : v);
+        chunk.getData(SECTION_STATE).replaceAll((k, v) -> (v == NOISE || v == SURFACE) ? LIGHTED : v);
     }
 
-    /** 该 chunk 是否还有 GEN 未 LIGHTED 的 section；光照完成后再检查，驱动下一批。 */
+    /** 该 chunk 是否还有 NOISE 未 LIGHTED 的 section；光照完成后再检查，驱动下一批。 */
     public static boolean hasAnyGen(ChunkAccess chunk) {
         for (int v : chunk.getData(SECTION_STATE).values()) {
-            if (v == GEN) {
+            if (v == NOISE) {
                 return true;
             }
         }

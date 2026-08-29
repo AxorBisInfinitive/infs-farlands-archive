@@ -92,7 +92,7 @@ public final class GenTask {
                         throw e;
                     }
                     for (int sy = seg[0]; sy <= seg[1]; sy++) {
-                        FarLandsGenState.setStage(chunk, sy, FarLandsGenState.GEN);
+                        FarLandsGenState.setStage(chunk, sy, FarLandsGenState.NOISE);
                         // fsa 脏标记：fill 在 genPool 线程写 section 内容，CHM 安全
                         ((com.inf.farlands.window.WindowedChunk) chunk).markSectionDirty(sy);
                     }
@@ -125,7 +125,7 @@ public final class GenTask {
     }
 
     /** 收集该 chunk 的待生成 section 连续段，来源为窗口并集或预加载指定集合。
-     * 过滤已生成 isOrAfter GEN 的 section 与可玩范围，clamp 段顶防 cellStartBlockY 溢出。
+     * 过滤已生成 isOrAfter NOISE 的 section 与可玩范围，clamp 段顶防 cellStartBlockY 溢出。
      * 窗口模式额外跳过读回在途 isReading 的 section，读回完成回调会入队。
      * 预加载模式不跳，isOrAfter 兜底加 applyDecoded 幂等覆盖，语义安全。 */
     private List<int[]> collectSegments() {
@@ -137,7 +137,7 @@ public final class GenTask {
             if (sy > Constants.MAX_CHUNK - 1 || sy < -Constants.MAX_CHUNK) {
                 return;
             }
-            if (FarLandsGenState.isOrAfter(chunk, sy, FarLandsGenState.GEN)) {
+            if (FarLandsGenState.isOrAfter(chunk, sy, FarLandsGenState.NOISE)) {
                 return;
             }
             if (preloadSections == null

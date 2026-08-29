@@ -38,9 +38,9 @@ import net.minecraft.world.level.chunk.status.ChunkStatus;
  * 每次唤醒 submit ≤ {@link Config#maxGenTasksPerTick}，宽松防风暴。唤醒源 =
  * onServerTick 的 tick() 与入队的 enqueue。submit 后任务在池并发执行。
  *
- * 光照衔接按 chunk 级去重：GenTask 只推进 GEN，随后 notifyGenerated 触发一次
+ * 光照衔接按 chunk 级去重：GenTask 只推进 NOISE，随后 notifyGenerated 触发一次
  * fillFrom + lightChunk。每 chunk 每批次一次，CAS 在途标志去重，不再每 section
- * 重复播种。光照完成回调：promoteAllGenToLighted 全 GEN→LIGHTED，播种覆盖
+ * 重复播种。光照完成回调：promoteAllGenToLighted 全 NOISE→LIGHTED，播种覆盖
  * 全 chunk，然后释放在途，hasAnyGen 再检查驱动下一批。
  */
 @SuppressWarnings("null")
@@ -168,7 +168,7 @@ public final class GenQueue {
 
     /** Y 触发：主线程上的单 section 请求。幂等：已生成不入队；入队粒度 = chunk 级任务。 */
     public static void enqueue(LevelChunk chunk, int sectionY) {
-        if (FarLandsGenState.isOrAfter(chunk, sectionY, FarLandsGenState.GEN)) {
+        if (FarLandsGenState.isOrAfter(chunk, sectionY, FarLandsGenState.NOISE)) {
             return;
         }
         // fsa 读回在途：该 section 正在从磁盘恢复——完成回调会再调 enqueue，由 isOrAfter 跳过
@@ -215,7 +215,7 @@ public final class GenQueue {
             if (sy > Constants.MAX_CHUNK - 1 || sy < -Constants.MAX_CHUNK) {
                 continue;
             }
-            if (!FarLandsGenState.isOrAfter(chunk, sy, FarLandsGenState.GEN)) {
+            if (!FarLandsGenState.isOrAfter(chunk, sy, FarLandsGenState.NOISE)) {
                 anyPending = true;
                 break;
             }
@@ -283,7 +283,7 @@ public final class GenQueue {
             if (sy > Constants.MAX_CHUNK - 1 || sy < -Constants.MAX_CHUNK) {
                 return;
             }
-            if (!FarLandsGenState.isOrAfter(chunk, sy, FarLandsGenState.GEN)) {
+            if (!FarLandsGenState.isOrAfter(chunk, sy, FarLandsGenState.NOISE)) {
                 found[0] = true;
             }
         });
@@ -432,7 +432,7 @@ public final class GenQueue {
                 }
                 LIGHT_IN_FLIGHT.remove(key);
                 if (FarLandsGenState.hasAnyGen(chunk)) {
-                    notifyGenerated(chunk); // 光照期间新 GEN 未被播种覆盖 → 下一批
+                    notifyGenerated(chunk); // 光照期间新 NOISE 未被播种覆盖 → 下一批
                 }
             });
         } else {

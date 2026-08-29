@@ -41,7 +41,7 @@ public final class SurfaceFiller {
     private SurfaceFiller() {
     }
 
-    /** fill 完成后：chunk 级地表规则应用（16×16 列，从 WG 高度图顶向下 maxCapIter）+ 已 GEN section 升 SURFACE。 */
+    /** fill 完成后：chunk 级地表规则应用（16×16 列，从 WG 高度图顶向下 maxCapIter）+ 已 NOISE section 升 SURFACE。 */
     public static void run(ServerLevel level, LevelChunk chunk) {
         RandomState random = level.getChunkSource().randomState();
         NoiseBasedChunkGenerator gen = (NoiseBasedChunkGenerator) level.getChunkSource().getGenerator();
@@ -66,9 +66,9 @@ public final class SurfaceFiller {
         } finally {
             NoiseFillerContext.clear();
         }
-        // 状态推进：该 chunk 已 GEN 未 SURFACE 的 section 升 SURFACE（光照前）
+        // 状态推进：该 chunk 已 NOISE 未 SURFACE 的 section 升 SURFACE（光照前）
         for (Integer sy : ((WindowedChunk) chunk).windowedAllSections().keySet()) {
-            if (FarLandsGenState.isOrAfter(chunk, sy, FarLandsGenState.GEN)
+            if (FarLandsGenState.isOrAfter(chunk, sy, FarLandsGenState.NOISE)
                     && !FarLandsGenState.isOrAfter(chunk, sy, FarLandsGenState.SURFACE)) {
                 FarLandsGenState.setStage(chunk, sy, FarLandsGenState.SURFACE);
             }
