@@ -1,6 +1,7 @@
 package com.inf.farlands.mixin.worldOverflowFix;
 
 import com.inf.farlands.Config;
+import com.inf.farlands.window.WindowedChunk;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
@@ -17,6 +18,7 @@ import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.BlockColumn;
 import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.NoiseChunk;
 import net.minecraft.world.level.levelgen.RandomState;
@@ -148,9 +150,16 @@ public abstract class SurfaceSystemMixin {
             @Override
             public void setBlock(int p_190008_, BlockState p_190009_) {
                 if (p_190008_ >= scanRange[0] && p_190008_ <= scanRange[1]) {
-                    chunk.setBlockState(blockpos$mutableblockpos.setY(p_190008_), p_190009_, false);
-                    if (!p_190009_.getFluidState().isEmpty()) {
-                        chunk.markPosForPostprocessing(blockpos$mutableblockpos);
+                    // 无锁直写 section（useLocks=false，getAndSetUnchecked）——对齐 fill：
+                    // chunk.setBlockState 走 4 参重载（useLocks=true → PalettedContainer.acquire），
+                    // 与主线程 §5 section.write 并发 → "Accessing PalettedContainer from multiple
+                    // threads" CTD（fill 一直无锁所以安全，SURFACE 引入带锁写即竞争）。
+                    LevelChunkSection section = ((WindowedChunk) chunk).windowedAllSections().get(p_190008_ >> 4);
+                    if (section != null) {
+                        section.setBlockState(p_190008_ & 15, p_190008_ & 15, p_190008_ & 15, p_190009_, false);
+                        if (!p_190009_.getFluidState().isEmpty()) {
+                            chunk.markPosForPostprocessing(blockpos$mutableblockpos);
+                        }
                     }
                 }
             }
