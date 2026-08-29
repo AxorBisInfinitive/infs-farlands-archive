@@ -141,6 +141,9 @@ public abstract class SurfaceSystemMixin {
         int j = chunkpos.getMinBlockZ();
         // 扫描区间 [min, max]，匿名类数组捕获（l2/l1 每列不同，匿名类不能捕获循环变量）
         final int[] scanRange = new int[2];
+        // 列坐标 [i1, j1] 同样数组捕获——x/z 用列坐标，仅 y 用 p_190008_（此前笔误三参全取
+        // p_190008_ & 15，所有写入堆到同一相对列，surface 全乱）
+        final int[] colCoord = new int[2];
         BlockColumn blockcolumn = new BlockColumn() {
             @Override
             public BlockState getBlock(int p_190006_) {
@@ -156,9 +159,12 @@ public abstract class SurfaceSystemMixin {
                     // threads" CTD（fill 一直无锁所以安全，SURFACE 引入带锁写即竞争）。
                     LevelChunkSection section = ((WindowedChunk) chunk).windowedAllSections().get(p_190008_ >> 4);
                     if (section != null) {
-                        section.setBlockState(p_190008_ & 15, p_190008_ & 15, p_190008_ & 15, p_190009_, false);
+                        section.setBlockState(
+                                colCoord[0] & 15, p_190008_ & 15, colCoord[1] & 15, p_190009_, false);
                         if (!p_190009_.getFluidState().isEmpty()) {
-                            chunk.markPosForPostprocessing(blockpos$mutableblockpos);
+                            // 原版 chunk.setBlockState(blockpos.setY(p), ...) 内部 setY——直写 section
+                            // 后 markPos 需补 setY（blockpos 的 y 是上次 getBlock 残留）
+                            chunk.markPosForPostprocessing(blockpos$mutableblockpos.setY(p_190008_));
                         }
                     }
                 }
@@ -180,6 +186,8 @@ public abstract class SurfaceSystemMixin {
                 int i1 = i + k;
                 int j1 = j + l;
                 int k1 = chunk.getHeight(Heightmap.Types.WORLD_SURFACE_WG, k, l) + 1;
+                colCoord[0] = i1;
+                colCoord[1] = j1;
                 blockpos$mutableblockpos.setX(i1).setZ(j1);
                 Holder<Biome> holder = biomeManager.getBiome(blockpos$mutableblockpos1.set(i1, useLegacyRandomSource ? 0 : k1, j1));
                 if (holder.is(Biomes.ERODED_BADLANDS)) {
