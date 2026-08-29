@@ -29,6 +29,7 @@ import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.chunk.ImposterProtoChunk;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.LightChunk;
 import net.minecraft.world.level.chunk.LightChunkGetter;
@@ -117,16 +118,27 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
         return true;
     }
 
-    /** 播种任务，lightChunk 与邻居 fillFrom 触发的边界修正重播共用。 */
+    /** 播种任务，lightChunk 与邻居 fillFrom 触发的整 chunk 重播共用。 */
     private void enqueueLightSeeding(ChunkPos pos) {
         FarLandsLightQueue.ChunkWork tasks = queue.queueChunkLighting(pos, () -> {
-            // R1-A：重播只播 sky 边界列增量，因邻居 fillFrom 后方向位修正——block 光来自
-            // 方块发光、不受邻居 fillFrom 影响，跳过 block 播种/传播；边界列传播自然扩散内部。
             FarLandsSkyLightEngine sky = getSkyForTask();
             try {
                 if (skyEngine != null) {
-                    sky.propagateLightSourcesBoundary(pos);
+                    // 邻居 fillFrom 后整 chunk 重播：sky 光水平传播 15 格 ≈ chunk 宽，侧面遮挡
+                    // 变化影响整 chunk——清空 sky 层 + 全量播种（读当前邻居实际状态）+ 传播，
+                    // 等价于按当前状态重新播种（旧的多余侧面光清除）。
+                    // 曾用边界列重播（propagateLightSourcesBoundary）——只修边界列，内部 15 格
+                    // 传播区残留旧光 → 整 chunk 亮（用户实测"chunk1 亮 chunk2 黑"）。
+                    sky.resetSkyLayers(pos);
+                    sky.propagateLightSources(pos);
                     sky.runPropagation();
+                    // 重播完成主动广播：affectedSections → onLightUpdate → sectionLightChanged
+                    // 依赖 chunk 达 ENTITY_TICKING（#82 同款）——重播无 triggerLight whenComplete
+                    // 兜底，未 TICKING 时增量不发 → 客户端不更新。
+                    if (chunkSource.getLevel() instanceof ServerLevel sl
+                            && chunkSource.getChunkForLighting(pos.x, pos.z) instanceof LevelChunk lc) {
+                        mainExecutor().execute(() -> InfFarlands.broadcastChunkLight(sl, lc));
+                    }
                 }
             } finally {
                 releaseSky(sky);
