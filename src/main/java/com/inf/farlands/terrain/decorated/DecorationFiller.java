@@ -9,6 +9,7 @@ import com.inf.farlands.terrain.system.DecorationSystemRegistry;
 import com.inf.farlands.window.WindowedChunk;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import net.minecraft.server.level.ServerLevel;
@@ -84,19 +85,58 @@ public final class DecorationFiller {
         return true;
     }
 
-    /** 邻域 chunk 是否"已生成且全 ≥ CARVERS"：窗口并集内有 section（已生成）且全部 ≥ CARVERS。 */
+    /** 邻域 chunk 是否"已生成且全 ≥ CARVERS"：窗口并集内有 section（已生成）且全部 ≥ CARVERS。
+     * 诊断：判定 false 时打 NCDONE（neighbor 坐标 + keySet 全量 sy + 各 stage + 失败分支）——
+     * 区分"allSections 被清空"（keys 缺 section / keySet-empty）与"stage 未升 CARVERS"
+     * （stages 有值 < 4）。仅无玩家时打（预加载场景专用，防玩家生成期刷屏）。 */
     private static boolean neighborCarversDone(LevelChunk neighbor) {
         boolean any = false;
+        boolean noPlayer = neighbor.getLevel() instanceof ServerLevel sl && sl.players().isEmpty();
         for (Integer sy : ((WindowedChunk) neighbor).windowedAllSections().keySet()) {
             if (sy > Constants.MAX_CHUNK - 1 || sy < -Constants.MAX_CHUNK) {
                 continue;
             }
             if (!FarLandsGenState.isOrAfter(neighbor, sy, FarLandsGenState.CARVERS)) {
+                if (noPlayer) {
+                    com.inf.farlands.InfFarlands.LOGGER.info(
+                            "NCDONE neighbor={},{} fail=stage<CARVERS keys={} stages={}",
+                            neighbor.getPos().x, neighbor.getPos().z,
+                            neighborKeys(neighbor), neighborStages(neighbor));
+                }
                 return false;
             }
             any = true;
         }
+        if (!any && noPlayer) {
+            com.inf.farlands.InfFarlands.LOGGER.info(
+                    "NCDONE neighbor={},{} fail=keySet-empty keys={} stages={}",
+                    neighbor.getPos().x, neighbor.getPos().z,
+                    neighborKeys(neighbor), neighborStages(neighbor));
+        }
         return any;
+    }
+
+    /** 诊断：allSections keySet 的 sy 列表（升序）。 */
+    private static String neighborKeys(LevelChunk neighbor) {
+        List<Integer> list = new ArrayList<>(((WindowedChunk) neighbor).windowedAllSections().keySet());
+        Collections.sort(list);
+        return list.toString();
+    }
+
+    /** 诊断：各 sy 的 stage（与 neighborKeys 同序）。 */
+    private static String neighborStages(LevelChunk neighbor) {
+        StringBuilder sb = new StringBuilder("[");
+        List<Integer> list = new ArrayList<>(((WindowedChunk) neighbor).windowedAllSections().keySet());
+        Collections.sort(list);
+        boolean first = true;
+        for (Integer sy : list) {
+            if (!first) {
+                sb.append(',');
+            }
+            sb.append(FarLandsGenState.getStage(neighbor, sy));
+            first = false;
+        }
+        return sb.append(']').toString();
     }
 
     /** 编排：自身 pending + 邻域就绪才跑（维度系统应用 + 升 DECORATED + 标脏）。
