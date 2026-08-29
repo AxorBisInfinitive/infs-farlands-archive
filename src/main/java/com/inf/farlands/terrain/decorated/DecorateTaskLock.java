@@ -3,6 +3,7 @@ package com.inf.farlands.terrain.decorated;
 import com.inf.farlands.util.Long2ObjectStripedMap;
 
 import java.util.Arrays;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import net.minecraft.world.level.ChunkPos;
@@ -31,6 +32,12 @@ public final class DecorateTaskLock {
 
     private static final Long2ObjectStripedMap<AtomicBoolean> LOCKS =
             new Long2ObjectStripedMap<>(1 << 8);
+
+    /** 锁失败时间戳：chunkKey → 最近一次 tryLock 失败的 System.currentTimeMillis()。
+     * 补发通道（completeTask retry / preload / scanChunk）据此冷却——锁被邻居持续持有时
+     * 重试必失败，立即重试形成风暴（GENTASK-EXEC 258 万次/42s 实证）。条目有界（预加载
+     * 81 chunk + 玩家视距），isOnCooldown 顺带清过期条目防无界增长。 */
+    private static final ConcurrentHashMap<Long, Long> LAST_FAIL = new ConcurrentHashMap<>();
 
     /**
      * key 缓冲 ThreadLocal 复用：tryLock 在多个 genPool worker 并发调用（每任务一线程），
@@ -64,8 +71,22 @@ public final class DecorateTaskLock {
                         held.set(false);
                     }
                 }
+                LAST_FAIL.put(ChunkPos.asLong(chunkX, chunkZ), System.currentTimeMillis());
                 return false;
             }
+        }
+        return true;
+    }
+
+    /** 该 chunk 是否处于锁失败冷却期（距上次 tryLock 失败 &lt; cooldownMs）。 */
+    public static boolean isOnCooldown(int chunkX, int chunkZ, long cooldownMs) {
+        Long t = LAST_FAIL.get(ChunkPos.asLong(chunkX, chunkZ));
+        if (t == null) {
+            return false;
+        }
+        if (System.currentTimeMillis() - t >= cooldownMs) {
+            LAST_FAIL.remove(ChunkPos.asLong(chunkX, chunkZ)); // 过期清理，防条目无界增长
+            return false;
         }
         return true;
     }

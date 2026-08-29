@@ -222,7 +222,10 @@ public final class GenQueue {
     }
 
     /** 预加载：出生点指定 section 范围入队，绕过 tracking view 过滤，玩家未加入；
-     * 幂等：范围内全已生成，isOrAfter GEN 则不入队。fill 在途 ticket 保加载。 */
+     * 幂等：范围内全已生成，isOrAfter GEN 则不入队。fill 在途 ticket 保加载。
+     * 写段待处理（surface/carvers/decorate pending）也视为 pending——锁失败重试的补发
+     * 通道：preloadSpawnArea 每轮调本方法（~0.54ms/轮），fill 已完成（NOISE 已升）的
+     * chunk 靠这里重新入队补写段。锁失败冷却期跳过（防风暴）。 */
     public static void preload(LevelChunk chunk, int minSy, int maxSy) {
         boolean anyPending = false;
         for (int sy = minSy; sy <= maxSy; sy++) {
@@ -234,8 +237,21 @@ public final class GenQueue {
                 break;
             }
         }
-        com.inf.farlands.InfFarlands.LOGGER.info("PRELOAD chunk={},{} sy=[{},{}] pending={}",
-                chunk.getPos().x, chunk.getPos().z, minSy, maxSy, anyPending);
+        if (!anyPending) {
+            // 写段待处理：surface/carvers/decorate 未完成（锁失败/失败残留）→ 仍视为 pending
+            anyPending = com.inf.farlands.terrain.surfaceFiller.SurfaceFiller.hasSurfacePending(chunk)
+                    || com.inf.farlands.terrain.carverFiller.CarverFiller.hasCarversPending(chunk)
+                    || com.inf.farlands.terrain.decorated.DecorationFiller.hasDecoratePending(chunk);
+        }
+        // 锁失败冷却：该 chunk 距上次 decorate 锁失败 <1s → 跳过本轮，等下一轮（降频防风暴）
+        if (anyPending && com.inf.farlands.terrain.decorated.DecorateTaskLock.isOnCooldown(
+                chunk.getPos().x, chunk.getPos().z, 1000)) {
+            return;
+        }
+        if (anyPending) {
+            com.inf.farlands.InfFarlands.LOGGER.info("PRELOAD chunk={},{} sy=[{},{}] pending=true",
+                    chunk.getPos().x, chunk.getPos().z, minSy, maxSy);
+        }
         if (!anyPending) {
             return;
         }
@@ -277,11 +293,15 @@ public final class GenQueue {
      * 在途条目 remove 而非 set(false)：任务结束后条目不永存，防随探索单调增长。
      * retry = 写段锁失败（DecorateTaskLock）：surface/carvers/decorate 未执行，section 停留
      * 原态，必须重新入队重试——hasUnprocessed 只查 NOISE，锁失败时 fill 已完成（NOISE 已升）
-     * 会误判为无未处理 → 漏重试 → 该 chunk 永远不生成。retry 时无条件重新入队，ticket 保持。 */
+     * 会误判为无未处理 → 漏重试 → 该 chunk 永远不生成。retry 时重新入队，但受锁失败冷却
+     * 约束：冷却期不入队（防立即重试风暴，GENTASK-EXEC 258 万次/42s 实证）——补发由
+     * preload()/scanAndEnqueue 的写段 pending 检查 + 冷却驱动。 */
     static void completeTask(LevelChunk chunk, boolean retry) {
         long key = chunk.getPos().toLong();
         CHUNK_IN_FLIGHT.remove(key);
-        if (retry || hasUnprocessed(chunk)) {
+        boolean cooled = retry && com.inf.farlands.terrain.decorated.DecorateTaskLock.isOnCooldown(
+                chunk.getPos().x, chunk.getPos().z, 1000);
+        if ((retry && !cooled) || hasUnprocessed(chunk)) {
             if (CHUNK_IN_FLIGHT.computeIfAbsent(key, k -> new AtomicBoolean()).compareAndSet(false, true)) {
                 synchronized (QUEUE) {
                     QUEUE.add(new GenTask(chunk));
@@ -384,6 +404,12 @@ public final class GenQueue {
                 && !com.inf.farlands.terrain.carverFiller.CarverFiller.hasCarversPending(lc)
                 && !com.inf.farlands.terrain.decorated.DecorationFiller.hasDecoratePending(lc)) {
             return false; // 窗口并集内全已生成且无 surface/carvers/decorate 待处理
+        }
+        // 锁失败冷却：写段待处理（多为锁失败残留）且距上次 decorate 锁失败 <1s → 跳过，
+        // 与 completeTask/preload 同频降重试风暴
+        if (com.inf.farlands.terrain.decorated.DecorateTaskLock.isOnCooldown(
+                cx, cz, 1000)) {
+            return false;
         }
         enqueueChunk(lc); // CAS + ticket + QUEUE，幂等
         return true;
@@ -552,9 +578,12 @@ public final class GenQueue {
                 consumed++;
                 POOL.submit(task::execute); // 任务并发执行，4 worker
             }
-            // 诊断：每次唤醒打 1 行——remaining>0 且无后续消费 = 队列滞留（consumerActive 竞态）
+            // 诊断：仅 remaining>0 时打（队列滞留 = consumerActive 竞态）——remaining=0 是
+            // 正常消费完，每唤醒都打会刷屏（5 万次/42s 实证）
             synchronized (QUEUE) {
-                InfFarlands.LOGGER.info("DRAIN consumed={} remaining={}", consumed, QUEUE.size());
+                if (!QUEUE.isEmpty()) {
+                    InfFarlands.LOGGER.info("DRAIN consumed={} remaining={}", consumed, QUEUE.size());
+                }
             }
         } catch (RejectedExecutionException e) {
             // 池关闭时剩余任务丢弃，daemon 不主动关，理论不触发

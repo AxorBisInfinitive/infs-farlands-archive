@@ -40,6 +40,12 @@ public final class GenTask {
      * 而跳过——completeTask 需重新入队重试（fill 已 NOISE 不重跑）。 */
     private boolean lockFailed;
 
+    /** GENTASK-EXEC 日志限频：chunkKey → 上次打印时间戳，≥5s 才再打。锁失败重试风暴下
+     * 258 万次/42s 实证——每次 execute 都打会刷屏拖死主线程。 */
+    private static final java.util.concurrent.ConcurrentHashMap<Long, Long> EXEC_LOG_TIMES =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    private static final long EXEC_LOG_INTERVAL_MS = 5000;
+
     public GenTask(LevelChunk chunk) {
         this(chunk, null);
     }
@@ -84,12 +90,19 @@ public final class GenTask {
                 return;
             }
             // 诊断：任务执行入口——区分"任务未被 worker 消费"（无本日志）vs"执行但 decorate 前
-            // 异常退出"（有本日志无 DECORATE）。仅无玩家时打（预加载场景，防玩家生成期刷屏）。
+            // 异常退出"（有本日志无 DECORATE）。仅无玩家时打（预加载场景，防玩家生成期刷屏），
+            // 且每 chunk 限频 5s——锁失败重试风暴下每次执行都打会刷屏（258 万次/42s 实证）。
             if (serverLevel.players().isEmpty()) {
-                com.inf.farlands.InfFarlands.LOGGER.info(
-                        "GENTASK-EXEC chunk={},{} mode={}",
-                        chunk.getPos().x, chunk.getPos().z,
-                        preloadSections != null ? "preload" : "window");
+                long now = System.currentTimeMillis();
+                long key0 = chunk.getPos().toLong();
+                Long last = EXEC_LOG_TIMES.get(key0);
+                if (last == null || now - last >= EXEC_LOG_INTERVAL_MS) {
+                    EXEC_LOG_TIMES.put(key0, now);
+                    com.inf.farlands.InfFarlands.LOGGER.info(
+                            "GENTASK-EXEC chunk={},{} mode={}",
+                            chunk.getPos().x, chunk.getPos().z,
+                            preloadSections != null ? "preload" : "window");
+                }
             }
             List<int[]> segments = collectSegments();
             if (preloadSections != null) {
