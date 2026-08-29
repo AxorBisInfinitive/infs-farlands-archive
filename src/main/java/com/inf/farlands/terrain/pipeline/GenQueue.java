@@ -197,6 +197,13 @@ public final class GenQueue {
         if (!isNearPlayer(chunk)) {
             return; // 视距外：不入队，远处语义=未生成
         }
+        enqueueChunkUnfiltered(chunk);
+    }
+
+    /** 无条件入队（CAS + ticket + QUEUE）。补发用（邻域 CARVERS 完成/预加载）：目标已加载且
+     * 已生成（decorate 待补），非 Beardifier 洪水场景——预加载时无玩家，isNearPlayer 恒 false
+     * 会挡掉补发 → decorate 永不重试 → 光照不触发 → 预加载卡 0%。 */
+    public static void enqueueChunkUnfiltered(LevelChunk chunk) {
         long key = chunk.getPos().toLong();
         if (CHUNK_IN_FLIGHT.computeIfAbsent(key, k -> new AtomicBoolean()).compareAndSet(false, true)) {
             addGenTicket(chunk); // fill 在途保加载，防卸载 → light 播种错对象竞态

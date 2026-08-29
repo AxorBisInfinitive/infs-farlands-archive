@@ -79,10 +79,13 @@ public class MinecraftServerMixin {
     }
 
     /**
-     * 预加载出生点 7×7×7：XZ ±3 chunk × Y ±3 section，中心出生点 y——阻塞等待完成，
-     * Preparing start region 进度可见。不恢复 START 常驻：ticket 保留到第一个玩家
-     * 加入，InfFarlands.onPlayerJoin 移除，视距 ticket 接管——chunk 不卸载不重载，
-     * 避免卸载-重载读回/写盘竞态，预加载退化 + 掉虚空；玩家离开后仍按需卸载落盘。
+     * 预加载出生点 9×9×7：XZ ±4 chunk × Y ±3 section（中心出生点 y）——阻塞等待完成，
+     * Preparing start region 进度可见。中心 7×7（±3）为完成检查对象（49 chunk 全 LIGHTED）；
+     * 外圈 ±4 的 32 chunk 为 decorate 支撑（DECORATED 严格等邻域 ±1——中心 7×7 的 decorate
+     * 需要邻域 ±4 就绪；外圈自身不参与完成检查，玩家到附近由视距 ticket 接管补完）。
+     * 不恢复 START 常驻：ticket 保留到第一个玩家加入，InfFarlands.onPlayerJoin 移除，
+     * 视距 ticket 接管——chunk 不卸载不重载，避免卸载-重载读回/写盘竞态，预加载退化 +
+     * 掉虚空；玩家离开后仍按需卸载落盘。
      *
      * 驱动链：ticket → chunk 调度依赖 ServerChunkCache.tick 的
      * runDistanceManagerUpdates，prepareLevels 期间主循环未开始 → 手动调 cache.tick 驱动；
@@ -98,11 +101,13 @@ public class MinecraftServerMixin {
         int minSy = Math.max(spawnSy - 3, -Constants.MAX_CHUNK);
         int maxSy = Math.min(spawnSy + 3, Constants.MAX_CHUNK - 1);
         ServerChunkCache cache = level.getChunkSource();
+        // 完成检查只算中心 7×7（49 chunk × 7 section）
         int total = (maxSy - minSy + 1) * 49;
         long deadline = Util.getNanos() + 60_000_000_000L; // 超时 60s 兜底，不阻塞进世界
 
-        for (int dx = -3; dx <= 3; dx++) {
-            for (int dz = -3; dz <= 3; dz++) {
+        // ticket + 预加载注册：±4（81 chunk）——外圈为中心 decorate 的邻域支撑
+        for (int dx = -4; dx <= 4; dx++) {
+            for (int dz = -4; dz <= 4; dz++) {
                 ChunkPos cp = new ChunkPos(spawnCx + dx, spawnCz + dz);
                 cache.addRegionTicket(InfFarlands.PRELOAD_TICKET, cp, 0, Unit.INSTANCE);
                 InfFarlands.registerPreloadChunk(cp); // 玩家加入后由 onPlayerJoin 移除
@@ -114,13 +119,16 @@ public class MinecraftServerMixin {
             cache.tick(() -> false, false); // 手动驱动 ticket → chunk 调度 runDistanceManagerUpdates
             this.waitUntilNextTick(); // 驱动短路链 mainThreadExecutor thenApplyAsync → 空壳 + fsa 读回
             ready = 0;
-            for (int dx = -3; dx <= 3; dx++) {
-                for (int dz = -3; dz <= 3; dz++) {
+            for (int dx = -4; dx <= 4; dx++) {
+                for (int dz = -4; dz <= 4; dz++) {
                     ChunkAccess ca = cache.getChunk(spawnCx + dx, spawnCz + dz, ChunkStatus.FULL, false);
                     if (!(ca instanceof LevelChunk lc)) {
                         continue; // 未加载：ticket 驱动中，下轮
                     }
                     GenQueue.preload(lc, minSy, maxSy);
+                    if (Math.abs(dx) > 3 || Math.abs(dz) > 3) {
+                        continue; // 外圈支撑：不参与完成检查（玩家到附近由视距接管补完）
+                    }
                     boolean allDone = true;
                     for (int sy = minSy; sy <= maxSy; sy++) {
                         if (FarLandsGenState.isOrAfter(lc, sy, FarLandsGenState.LIGHTED)) {
@@ -143,7 +151,7 @@ public class MinecraftServerMixin {
             this.nextTickTimeNanos = Util.getNanos() + PREPARE_LEVELS_DEFAULT_DELAY_NANOS;
             this.waitUntilNextTick();
         }
-        LOGGER.info("Preload spawn 7x7x7 done: {}/{} {}", ready, total, ready < total ? "TIMEOUT" : "");
+        LOGGER.info("Preload spawn 9x9 (center 7x7) done: {}/{} {}", ready, total, ready < total ? "TIMEOUT" : "");
     }
 
     @Overwrite
