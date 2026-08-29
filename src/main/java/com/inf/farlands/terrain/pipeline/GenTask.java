@@ -125,14 +125,33 @@ public final class GenTask {
                 com.inf.farlands.InfFarlands.LOGGER.error(
                         "GENTASK carvers ex chunk={},{} {}", chunk.getPos().x, chunk.getPos().z, e.toString());
             }
-            // 光照触发条件 = carvers 完成（carvers 是光照前最后阶段）：carved 覆盖新 fill 的
-            // section（fill→surface→carvers 升段链），发送/光照都只依赖 carved。
+            // CARVERS 完成 → 补发通道 1：以本 chunk 为邻域的目标（±1）有 decorate 待处理的
+            // 重新入队——本 chunk 的 decorate 由其邻域 CARVERS 完成时补发，自身由下方阶段处理
             if (carved.length > 0) {
+                com.inf.farlands.terrain.decorated.DecorationFiller.onCarversDone(serverLevel, chunk);
+            }
+            // DECORATED 阶段：严格等邻域（±1 全 CARVERS，对齐 vanilla FEATURES 依赖）——
+            // 未就绪跳过（补发双通道重试：onCarversDone + scanAndEnqueue）。失败不抛——
+            // section 停留 CARVERS 由补发重试；不触发光照——promoteAllGenToLighted 会把
+            // CARVERS 升 LIGHTED，抹掉 DECORATED 待处理标志。
+            int[] decorated = new int[0];
+            try {
+                decorated = com.inf.farlands.terrain.decorated.DecorationFiller.applyDecorationsIfNeeded(
+                        serverLevel, chunk);
+            } catch (Exception e) {
+                // 诊断：decorate 失败静默保留 CARVERS 态，由补发重试
+                com.inf.farlands.InfFarlands.LOGGER.error(
+                        "GENTASK decorate ex chunk={},{} {}", chunk.getPos().x, chunk.getPos().z, e.toString());
+            }
+            // 光照触发条件 = decorate 完成（decorate 是光照前最后阶段——feature 方块在光照
+            // 播种前就位，vanilla FEATURES 在 LIGHT 前）：decorated 覆盖新 fill 的 section
+            // （fill→surface→carvers→decorate 升段链），发送/光照都只依赖 decorated。
+            if (decorated.length > 0) {
                 GenQueue.notifyGenerated(chunk); // 光照触发：chunk 级去重，LIGHT_IN_FLIGHT 置位，见 GenQueue
-                for (int sy : carved) {
-                    // fill/surface/carvers 直接写 section 无 vanilla 广播 → 补入发送队列，下 tick flush 发 §5 包。
-                    // 移到 notifyGenerated 后：flush 检查 LIGHT_IN_FLIGHT 必 true → 留队列等光照
-                    // 完成 → §5 带正确光照：方块+光照同到，防客户端 0 层黑。
+                for (int sy : decorated) {
+                    // fill/surface/carvers/decorate 直接写 section 无 vanilla 广播 → 补入发送队列，
+                    // 下 tick flush 发 §5 包。移到 notifyGenerated 后：flush 检查 LIGHT_IN_FLIGHT
+                    // 必 true → 留队列等光照完成 → §5 带正确光照：方块+光照同到，防客户端 0 层黑。
                     InfFarlands.enqueueSectionSend(chunk, sy);
                 }
             }

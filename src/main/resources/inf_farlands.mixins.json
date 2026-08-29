@@ -55,6 +55,7 @@
     "noise.NoiseChunkInvoker",
     "noise.NoiseChunkMixin",
     "outsideWorld.GuiMixin",
+    "placement.PlacementContextMixin",
     "outsideWorld.LevelRendererMixin",
     "outsideWorld.LivingEntityMixin",
     "outsideWorld.WorldBorder$StaticBorderExtentMixin",

@@ -37,16 +37,17 @@ public final class FarLandsGenState {
 
     // ---- per-section 状态：顺序单值 ----
     // 值顺序即依赖顺序：biome（BIOMES）→ 地形（NOISE）→ 地表（SURFACE）→ 雕刻（CARVERS）
-    // → 光照（LIGHTED）。
-    // 迁移注意：CARVERS 插入后 LIGHTED 4→5（不兼容旧档——旧 fsa stage=4(LIGHTED) 按新
-    // 语义解释为 CARVERS，不做补雕/补光照，用户决定）；SURFACE 插入时 LIGHTED 3→4 同理。
+    // → 地物（DECORATED）→ 光照（LIGHTED）。
+    // 迁移注意：DECORATED 插入后 LIGHTED 5→6（不兼容旧档——旧 fsa stage=5(LIGHTED) 按新
+    // 语义解释为 DECORATED，不做补装饰/补光照，用户决定）；CARVERS 插入时 LIGHTED 4→5 同理。
 
     public static final int UNPROCESSED = 0;
     public static final int BIOMES = 1;
     public static final int NOISE = 2;
     public static final int SURFACE = 3;
     public static final int CARVERS = 4;
-    public static final int LIGHTED = 5;
+    public static final int DECORATED = 5;
+    public static final int LIGHTED = 6;
 
     private static final IAttachmentSerializer<CompoundTag, ConcurrentHashMap<Integer, Integer>> SECTION_STATE_SERIALIZER =
             new IAttachmentSerializer<>() {
@@ -116,11 +117,11 @@ public final class FarLandsGenState {
         return chunk.getData(SECTION_STATE).getOrDefault(sectionY, UNPROCESSED);
     }
 
-    /** 光照完成回调：该 chunk 全部 NOISE/SURFACE/CARVERS 升 LIGHTED（光照覆盖全 chunk，
-     * 含已地表/雕刻处理），CHM.replaceAll 线程安全。 */
+    /** 光照完成回调：该 chunk 全部 NOISE/SURFACE/CARVERS/DECORATED 升 LIGHTED（光照覆盖
+     * 全 chunk，含已地表/雕刻/地物处理），CHM.replaceAll 线程安全。 */
     public static void promoteAllGenToLighted(ChunkAccess chunk) {
         chunk.getData(SECTION_STATE)
-                .replaceAll((k, v) -> (v == NOISE || v == SURFACE || v == CARVERS) ? LIGHTED : v);
+                .replaceAll((k, v) -> (v == NOISE || v == SURFACE || v == CARVERS || v == DECORATED) ? LIGHTED : v);
     }
 
     /** 该 chunk 是否还有 NOISE 未 LIGHTED 的 section；光照完成后再检查，驱动下一批。 */
