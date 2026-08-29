@@ -347,8 +347,8 @@ public final class GenQueue {
         }
     }
 
-    /** 扫描单个 chunk：已加载 LevelChunk + 窗口并集内有未 NOISE section 或 surface 待处理
-     * （已 NOISE 未 SURFACE，读回迁移/失败残留）→ enqueueChunk，幂等。 */
+    /** 扫描单个 chunk：已加载 LevelChunk + 窗口并集内有未 NOISE section 或 surface/carvers
+     * 待处理（已 NOISE 未 SURFACE / 已 SURFACE 未 CARVERS，读回迁移/失败残留）→ enqueueChunk，幂等。 */
     private static boolean scanChunk(ServerLevel level, int cx, int cz) {
         ChunkAccess ca = level.getChunk(cx, cz, ChunkStatus.FULL, false);
         if (!(ca instanceof LevelChunk lc)) {
@@ -359,8 +359,10 @@ public final class GenQueue {
         if (inflight != null && inflight.get()) {
             return false; // 在途：等当前任务完成，completeTask 会再检查
         }
-        if (!hasUnprocessed(lc) && !com.inf.farlands.terrain.surfaceFiller.SurfaceFiller.hasSurfacePending(lc)) {
-            return false; // 窗口并集内全已生成且无 surface 待处理
+        if (!hasUnprocessed(lc)
+                && !com.inf.farlands.terrain.surfaceFiller.SurfaceFiller.hasSurfacePending(lc)
+                && !com.inf.farlands.terrain.carverFiller.CarverFiller.hasCarversPending(lc)) {
+            return false; // 窗口并集内全已生成且无 surface/carvers 待处理
         }
         enqueueChunk(lc); // CAS + ticket + QUEUE，幂等
         return true;

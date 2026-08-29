@@ -1,8 +1,10 @@
 package com.inf.farlands.mixin.axisY;
 
+import com.inf.farlands.CarvingMaskStorage;
 import com.inf.farlands.window.EntitySectionWindow;
 import com.inf.farlands.window.WindowedChunk;
 
+import java.util.EnumMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
@@ -31,9 +33,11 @@ import net.minecraft.world.level.biome.BiomeResolver;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.CarvingMask;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.UpgradeData;
+import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.blending.BlendingData;
 import net.minecraft.core.Registry;
 
@@ -53,7 +57,7 @@ import net.minecraft.world.level.chunk.ProtoChunk;
 import org.slf4j.Logger;
 
 @Mixin(ChunkAccess.class)
-public abstract class ChunkAccessMixin implements WindowedChunk {
+public abstract class ChunkAccessMixin implements WindowedChunk, CarvingMaskStorage {
 
     @Unique
     private final Map<Integer, LevelChunkSection> allSections = new ConcurrentHashMap<>();
@@ -90,6 +94,30 @@ public abstract class ChunkAccessMixin implements WindowedChunk {
     @Unique
     private Registry<Biome> biomeRegistry;
 
+    // carvingMask 存储（CARVERS 阶段）：目标 chunk 生成期 17×17 起点 carver 调用的同格去重。
+    // vanilla 在 ProtoChunk 上（carvingMasks map），mod 短路后 chunk 是 LevelChunk → 接口注入。
+    // 生命周期：LIGHTED 后可丢弃（mod 无 FEATURES 地物，CarvingMaskPlacement 不需要），内存有界。
+    // 生成期单线程（GenTask 串行），无需并发保护。
+    @Unique
+    private final Map<GenerationStep.Carving, CarvingMask> carvingMasks =
+            new EnumMap<>(GenerationStep.Carving.class);
+
+    @Override
+    public CarvingMask getCarvingMask(GenerationStep.Carving step) {
+        return this.carvingMasks.get(step);
+    }
+
+    @Override
+    public CarvingMask getOrCreateCarvingMask(GenerationStep.Carving step) {
+        return this.carvingMasks.computeIfAbsent(step,
+                s -> new CarvingMask(this.getHeight(), this.getMinBuildHeight()));
+    }
+
+    @Override
+    public void setCarvingMask(GenerationStep.Carving step, CarvingMask mask) {
+        this.carvingMasks.put(step, mask);
+    }
+
     private static final Field F_SECTIONS;
     static {
         try {
@@ -102,6 +130,12 @@ public abstract class ChunkAccessMixin implements WindowedChunk {
 
     @Shadow
     protected LevelHeightAccessor levelHeightAccessor;
+
+    @Shadow
+    public abstract int getHeight();
+
+    @Shadow
+    public abstract int getMinBuildHeight();
 
     @Override
     public LevelHeightAccessor levelHeightAccessor() {

@@ -36,15 +36,17 @@ import net.neoforged.neoforge.registries.NeoForgeRegistries;
 public final class FarLandsGenState {
 
     // ---- per-section 状态：顺序单值 ----
-    // 值顺序即依赖顺序：biome（BIOMES）→ 地形（NOISE）→ 地表（SURFACE）→ 光照（LIGHTED）。
-    // 迁移注意：SURFACE 插入后 LIGHTED 3→4——旧 fsa 的 stage=3(LIGHTED) 读回解释为 SURFACE →
-    // 重跑地表 + 光照播种一次（幂等，数据不丢）；更早的 BIOMES 迁移（NOISE 1→2、LIGHTED 2→3）同理。
+    // 值顺序即依赖顺序：biome（BIOMES）→ 地形（NOISE）→ 地表（SURFACE）→ 雕刻（CARVERS）
+    // → 光照（LIGHTED）。
+    // 迁移注意：CARVERS 插入后 LIGHTED 4→5（不兼容旧档——旧 fsa stage=4(LIGHTED) 按新
+    // 语义解释为 CARVERS，不做补雕/补光照，用户决定）；SURFACE 插入时 LIGHTED 3→4 同理。
 
     public static final int UNPROCESSED = 0;
     public static final int BIOMES = 1;
     public static final int NOISE = 2;
     public static final int SURFACE = 3;
-    public static final int LIGHTED = 4;
+    public static final int CARVERS = 4;
+    public static final int LIGHTED = 5;
 
     private static final IAttachmentSerializer<CompoundTag, ConcurrentHashMap<Integer, Integer>> SECTION_STATE_SERIALIZER =
             new IAttachmentSerializer<>() {
@@ -114,9 +116,11 @@ public final class FarLandsGenState {
         return chunk.getData(SECTION_STATE).getOrDefault(sectionY, UNPROCESSED);
     }
 
-    /** 光照完成回调：该 chunk 全部 NOISE/SURFACE 升 LIGHTED（光照覆盖全 chunk，含已地表处理），CHM.replaceAll 线程安全。 */
+    /** 光照完成回调：该 chunk 全部 NOISE/SURFACE/CARVERS 升 LIGHTED（光照覆盖全 chunk，
+     * 含已地表/雕刻处理），CHM.replaceAll 线程安全。 */
     public static void promoteAllGenToLighted(ChunkAccess chunk) {
-        chunk.getData(SECTION_STATE).replaceAll((k, v) -> (v == NOISE || v == SURFACE) ? LIGHTED : v);
+        chunk.getData(SECTION_STATE)
+                .replaceAll((k, v) -> (v == NOISE || v == SURFACE || v == CARVERS) ? LIGHTED : v);
     }
 
     /** 该 chunk 是否还有 NOISE 未 LIGHTED 的 section；光照完成后再检查，驱动下一批。 */

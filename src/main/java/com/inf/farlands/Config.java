@@ -1,6 +1,7 @@
 package com.inf.farlands;
 
 import com.inf.farlands.terrain.system.BiomeSystemType;
+import com.inf.farlands.terrain.system.CarverSystemType;
 import com.inf.farlands.terrain.system.SurfaceSystemType;
 import com.inf.farlands.terrain.system.TerrainSystemType;
 
@@ -83,6 +84,30 @@ public class Config {
             " 末地地表系统。",
             "")
             .defineEnum("theEndSurfaceSystem", SurfaceSystemType.VANILLA_THE_END);
+
+    private static final ModConfigSpec.EnumValue<CarverSystemType> OVERWORLD_CARVER_SYSTEM = BUILDER.comment(
+            "",
+            " Carver system for overworld terrain.",
+            "",
+            " 主世界雕刻系统。",
+            "")
+            .defineEnum("overworldCarverSystem", CarverSystemType.VANILLA_OVERWORLD);
+
+    private static final ModConfigSpec.EnumValue<CarverSystemType> NETHER_CARVER_SYSTEM = BUILDER.comment(
+            "",
+            " Carver system for the nether terrain.",
+            "",
+            " 下界雕刻系统。",
+            "")
+            .defineEnum("theNetherCarverSystem", CarverSystemType.VANILLA_THE_NETHER);
+
+    private static final ModConfigSpec.EnumValue<CarverSystemType> END_CARVER_SYSTEM = BUILDER.comment(
+            "",
+            " Carver system for the end terrain.",
+            "",
+            " 末地雕刻系统。",
+            "")
+            .defineEnum("theEndCarverSystem", CarverSystemType.VANILLA_THE_END);
 
     private static final ModConfigSpec.BooleanValue TOP_FADE_ENABLED = BUILDER.comment(
             "",
@@ -255,6 +280,9 @@ public class Config {
     public static SurfaceSystemType overworldSurfaceSystem = SurfaceSystemType.VANILLA_OVERWORLD;
     public static SurfaceSystemType netherSurfaceSystem = SurfaceSystemType.VANILLA_THE_NETHER;
     public static SurfaceSystemType endSurfaceSystem = SurfaceSystemType.VANILLA_THE_END;
+    public static CarverSystemType overworldCarverSystem = CarverSystemType.VANILLA_OVERWORLD;
+    public static CarverSystemType netherCarverSystem = CarverSystemType.VANILLA_THE_NETHER;
+    public static CarverSystemType endCarverSystem = CarverSystemType.VANILLA_THE_END;
     public static boolean topFadeEnabled = false;
     public static boolean bottomFadeEnabled = false;
     public static int worldGenMaxY = Constants.MAX_BLOCK;
@@ -284,6 +312,9 @@ public class Config {
         overworldSurfaceSystem = OVERWORLD_SURFACE_SYSTEM.get();
         netherSurfaceSystem = NETHER_SURFACE_SYSTEM.get();
         endSurfaceSystem = END_SURFACE_SYSTEM.get();
+        overworldCarverSystem = OVERWORLD_CARVER_SYSTEM.get();
+        netherCarverSystem = NETHER_CARVER_SYSTEM.get();
+        endCarverSystem = END_CARVER_SYSTEM.get();
         topFadeEnabled = TOP_FADE_ENABLED.get();
         bottomFadeEnabled = BOTTOM_FADE_ENABLED.get();
         worldGenMaxY = WORLD_GEN_MAX_Y.get();

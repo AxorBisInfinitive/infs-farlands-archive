@@ -102,19 +102,35 @@ public final class GenTask {
             // 同 chunk 串行），也覆盖读回 stage=NOISE 与 surface 失败残留。失败不抛——section
             // 停留 NOISE 由 scanAndEnqueue 补触发重试；不触发光照——promoteAllGenToLighted
             // 会把 NOISE 升 LIGHTED，抹掉 surface 待处理标志。
-            int[] surfaced = new int[0];
             try {
-                surfaced = com.inf.farlands.terrain.surfaceFiller.SurfaceFiller.applySurfaceIfNeeded(
+                // 返回值不消费：surface 升段已含在后续 carvers 升段（fill→surface→carvers 链），
+                // 光照/发送只依赖 carved
+                com.inf.farlands.terrain.surfaceFiller.SurfaceFiller.applySurfaceIfNeeded(
                         serverLevel, chunk);
             } catch (Exception e) {
                 // 诊断：surface 失败静默保留 NOISE 态，由补触发重试
                 com.inf.farlands.InfFarlands.LOGGER.error(
                         "GENTASK surface ex chunk={},{} {}", chunk.getPos().x, chunk.getPos().z, e.toString());
             }
-            if (surfaced.length > 0) {
+            // CARVERS 阶段独立于 segments/surface（补触发/失败重试入口）：surface 后紧跟
+            // （carver 只替换 fill 产物方块），17×17 起点网格不依赖邻居生成状态。失败不抛——
+            // section 停留 SURFACE 由 scanAndEnqueue 补触发重试；不触发光照——
+            // promoteAllGenToLighted 会把 SURFACE 升 LIGHTED，抹掉 carvers 待处理标志。
+            int[] carved = new int[0];
+            try {
+                carved = com.inf.farlands.terrain.carverFiller.CarverFiller.applyCarversIfNeeded(
+                        serverLevel, chunk);
+            } catch (Exception e) {
+                // 诊断：carvers 失败静默保留 SURFACE 态，由补触发重试
+                com.inf.farlands.InfFarlands.LOGGER.error(
+                        "GENTASK carvers ex chunk={},{} {}", chunk.getPos().x, chunk.getPos().z, e.toString());
+            }
+            // 光照触发条件 = carvers 完成（carvers 是光照前最后阶段）：carved 覆盖新 fill 的
+            // section（fill→surface→carvers 升段链），发送/光照都只依赖 carved。
+            if (carved.length > 0) {
                 GenQueue.notifyGenerated(chunk); // 光照触发：chunk 级去重，LIGHT_IN_FLIGHT 置位，见 GenQueue
-                for (int sy : surfaced) {
-                    // fill/surface 直接写 section 无 vanilla 广播 → 补入发送队列，下 tick flush 发 §5 包。
+                for (int sy : carved) {
+                    // fill/surface/carvers 直接写 section 无 vanilla 广播 → 补入发送队列，下 tick flush 发 §5 包。
                     // 移到 notifyGenerated 后：flush 检查 LIGHT_IN_FLIGHT 必 true → 留队列等光照
                     // 完成 → §5 带正确光照：方块+光照同到，防客户端 0 层黑。
                     InfFarlands.enqueueSectionSend(chunk, sy);

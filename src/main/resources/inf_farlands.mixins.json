@@ -51,6 +51,7 @@
     "compat.sodium.LevelSliceMixin",
     "compat.sodium.OcclusionCullerMixin",
     "compat.sodium.RenderSectionManagerMixin",
+    "noise.HeightmapInvoker",
     "noise.NoiseChunkInvoker",
     "noise.NoiseChunkMixin",
     "outsideWorld.GuiMixin",
