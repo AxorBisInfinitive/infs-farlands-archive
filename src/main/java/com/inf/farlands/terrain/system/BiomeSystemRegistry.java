@@ -10,7 +10,7 @@ import com.inf.farlands.terrain.system.misc.biomeVoid.VoidBiomeSystem;
  * 三维度各自独立系统：主世界 Config.overworldBiomeSystem、下界 Config.theNetherBiomeSystem、
  * 末地 Config.theEndBiomeSystem。每个维度可选任意 BiomeSystemType（create 完整 switch）；
  * VOID 可配到任意维度（配 VOID 全空气地形语义正确）。
- * 线程安全：volatile + 双重检查锁——各维度 SectionFiller.fill 在 genPool 线程读，
+ * 线程安全：volatile + 双重检查锁——各维度 NoiseFiller.fill 在 genPool 线程读，
  * 首次创建在首个 fill 时；vanilla/void 实现无状态，单例共享安全。
  */
 public final class BiomeSystemRegistry {

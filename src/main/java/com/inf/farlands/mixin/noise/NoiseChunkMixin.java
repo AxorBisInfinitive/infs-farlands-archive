@@ -34,12 +34,12 @@ public abstract class NoiseChunkMixin {
         }
     }
 
-    /** finalDensity 由当前地形系统提供，按维度分派（SectionFillerContext）。
+    /** finalDensity 由当前地形系统提供，按维度分派（NoiseFillerContext）。
      * 主世界由 Config.overworldTerrainSystem 选择（NoiseSystem 密度链 / BlockSystem 逐块几何
      * 占位 zero）；下界/末地走各自维度系统（vanilla 链）。 */
     @Redirect(method = "<init>", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/levelgen/NoiseRouter;finalDensity()Lnet/minecraft/world/level/levelgen/DensityFunction;"))
     private DensityFunction replaceFinalDensity(NoiseRouter router) {
-        TerrainSystem sys = switch (com.inf.farlands.terrain.sectionFiller.SectionFillerContext.get()) {
+        TerrainSystem sys = switch (com.inf.farlands.terrain.noisefiller.NoiseFillerContext.get()) {
             case NETHER -> com.inf.farlands.terrain.system.NoiseSystemRegistry.getTheNether();
             case END -> com.inf.farlands.terrain.system.NoiseSystemRegistry.getTheEnd();
             case OVERWORLD -> com.inf.farlands.terrain.system.NoiseSystemRegistry.getOverworld();
@@ -55,7 +55,7 @@ public abstract class NoiseChunkMixin {
     @Redirect(method = "<init>", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/levelgen/Aquifer;create(Lnet/minecraft/world/level/levelgen/NoiseChunk;Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/world/level/levelgen/NoiseRouter;Lnet/minecraft/world/level/levelgen/PositionalRandomFactory;IILnet/minecraft/world/level/levelgen/Aquifer$FluidPicker;)Lnet/minecraft/world/level/levelgen/Aquifer;"))
     private Aquifer redirectAquiferCreate(NoiseChunk chunk, ChunkPos pos, NoiseRouter router,
             PositionalRandomFactory random, int minY, int height, Aquifer.FluidPicker picker) {
-        TerrainSystem sys = switch (com.inf.farlands.terrain.sectionFiller.SectionFillerContext.get()) {
+        TerrainSystem sys = switch (com.inf.farlands.terrain.noisefiller.NoiseFillerContext.get()) {
             case NETHER -> com.inf.farlands.terrain.system.NoiseSystemRegistry.getTheNether();
             case END -> com.inf.farlands.terrain.system.NoiseSystemRegistry.getTheEnd();
             case OVERWORLD -> com.inf.farlands.terrain.system.NoiseSystemRegistry.getOverworld();

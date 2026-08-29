@@ -36,10 +36,14 @@ import net.neoforged.neoforge.registries.NeoForgeRegistries;
 public final class FarLandsGenState {
 
     // ---- per-section 状态：顺序单值 ----
+    // 值顺序即依赖顺序：biome（BIOMES）先于地形（GEN）。未来扩展 SURFACE/DECORATED 为更大的 int 值。
+    // 迁移注意：本版本插入 BIOMES=1（GEN 1→2、LIGHTED 2→3）——旧 fsa 的 stage=1(GEN) 读回解释为
+    // BIOMES → 地形重生成一次；旧 stage=2(LIGHTED) 解释为 GEN → 光照重播种一次；均幂等，数据不丢。
 
     public static final int UNPROCESSED = 0;
-    public static final int GEN = 1;
-    public static final int LIGHTED = 2;
+    public static final int BIOMES = 1;
+    public static final int GEN = 2;
+    public static final int LIGHTED = 3;
 
     private static final IAttachmentSerializer<CompoundTag, ConcurrentHashMap<Integer, Integer>> SECTION_STATE_SERIALIZER =
             new IAttachmentSerializer<>() {

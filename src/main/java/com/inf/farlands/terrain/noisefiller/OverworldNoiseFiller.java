@@ -1,42 +1,40 @@
-package com.inf.farlands.terrain.sectionFiller;
+package com.inf.farlands.terrain.noisefiller;
 
 import com.inf.farlands.terrain.TerrainSystem;
-import com.inf.farlands.terrain.system.BiomeSystemRegistry;
 import com.inf.farlands.terrain.system.NoiseSystemRegistry;
 import com.inf.farlands.terrain.system.overworld.noiseBeta1_7_3.BetaContext;
 import com.inf.farlands.terrain.system.overworld.noiseVanilla1_6_4.Noise164Context;
 import com.inf.farlands.terrain.system.overworld.noiseVanilla1_16_5.Noise1165Context;
 
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.RandomState;
 
 /**
- * 主世界 section 填充器：维度系统 = Config.overworldTerrainSystem。
+ * 主世界地形填充器：维度系统 = Config.overworldTerrainSystem。
  *
  * 主世界特有：beta/1.6.4/1.16.5 地形系统的 biome 高度场/湿润查询侧信道
- * （BetaContext/Noise164Context/Noise1165Context），fill 入口 set、出口 clear；
- * 群系填充（fillBiomes）接 BiomeSystemRegistry。
- * 其余逻辑全部继承 {@link AbstractSectionFiller}。
+ * （BetaContext/Noise164Context/Noise1165Context），fill 入口 set、出口 clear。
+ * biome 阶段由 BiomeFiller 独立负责（短路/窗口触发），fill 不再管 biome。
+ * 其余逻辑全部继承 {@link AbstractNoiseFiller}。
  */
 @SuppressWarnings("null")
-public final class OverworldSectionFiller extends AbstractSectionFiller {
+public final class OverworldNoiseFiller extends AbstractNoiseFiller {
 
-    private OverworldSectionFiller(NoiseGeneratorSettings settings) {
+    private OverworldNoiseFiller(NoiseGeneratorSettings settings) {
         super(settings);
     }
 
     /** 从 generator 构造，由 GenQueue 惰性缓存持有。 */
-    public static OverworldSectionFiller of(ServerLevel level) {
+    public static OverworldNoiseFiller of(ServerLevel level) {
         NoiseBasedChunkGenerator gen = (NoiseBasedChunkGenerator) level.getChunkSource().getGenerator();
-        return new OverworldSectionFiller(gen.generatorSettings().value());
+        return new OverworldNoiseFiller(gen.generatorSettings().value());
     }
 
     @Override
-    protected SectionFillerContext.TerrainDimension dimension() {
-        return SectionFillerContext.TerrainDimension.OVERWORLD;
+    protected NoiseFillerContext.TerrainDimension dimension() {
+        return NoiseFillerContext.TerrainDimension.OVERWORLD;
     }
 
     @Override
@@ -52,11 +50,6 @@ public final class OverworldSectionFiller extends AbstractSectionFiller {
         BetaContext.set(randomState.sampler(), level.getChunkSource().getGenerator().getBiomeSource());
         Noise164Context.set(randomState.sampler(), level.getChunkSource().getGenerator().getBiomeSource());
         Noise1165Context.set(randomState.sampler(), level.getChunkSource().getGenerator().getBiomeSource());
-    }
-
-    @Override
-    protected void fillBiomes(ServerLevel level, ChunkAccess chunk, int minSectionY, int maxSectionY) {
-        BiomeSystemRegistry.getOverworld().fillBiomes(level, chunk, minSectionY, maxSectionY);
     }
 
     @Override

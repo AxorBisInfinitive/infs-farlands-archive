@@ -1,4 +1,4 @@
-package com.inf.farlands.terrain.sectionFiller;
+package com.inf.farlands.terrain.noisefiller;
 
 import com.inf.farlands.mixin.noise.NoiseChunkInvoker;
 import com.inf.farlands.terrain.BlockSystem;
@@ -28,7 +28,7 @@ import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.blending.Blender;
 
 /**
- * 维度 section 填充器抽象基类：按维度（主世界/下界/末地）填充一段 section。
+ * 维度地形填充器抽象基类：按维度（主世界/下界/末地）填充一段 section。
  *
  * 三个实现共享同一 NoiseChunk 管线（1 section = 1 NoiseChunk），差异仅在：
  * 维度 Context 侧信道（setContext/clearContext）、维度系统分派（terrainSystem）、
@@ -46,18 +46,18 @@ import net.minecraft.world.level.levelgen.blending.Blender;
  * 同 chunk 的 fill 必须串行，由调用方保证；不同 chunk 并行。
  */
 @SuppressWarnings("null")
-public abstract class AbstractSectionFiller implements SectionFiller {
+public abstract class AbstractNoiseFiller implements NoiseFiller {
 
     protected final NoiseGeneratorSettings settings;
     protected final Aquifer.FluidPicker fluidPicker;
 
-    protected AbstractSectionFiller(NoiseGeneratorSettings settings) {
+    protected AbstractNoiseFiller(NoiseGeneratorSettings settings) {
         this.settings = settings;
         this.fluidPicker = createFluidPicker(settings);
     }
 
     /** 当前填充维度：NoiseChunkMixin 的 finalDensity/aquifer 注入按此分派。 */
-    protected abstract SectionFillerContext.TerrainDimension dimension();
+    protected abstract NoiseFillerContext.TerrainDimension dimension();
 
     /** 当前维度地形系统：finalDensity/aquifer/fluidPicker/BlockSystem 分派来源。 */
     protected abstract TerrainSystem terrainSystem();
@@ -69,11 +69,6 @@ public abstract class AbstractSectionFiller implements SectionFiller {
 
     /** 与 {@link #setContext} 对称的清理，fill 出口 finally 调用。 */
     protected void clearContext() {
-    }
-
-    /** 群系填充钩子：默认不填；主世界 override 接 BiomeSystemRegistry（下界/末地暂不填）。
-     * 在 fill 地形前调用——biome 是独立阶段（vanilla BIOMES 先于 NOISE），不依赖地形内容。 */
-    protected void fillBiomes(ServerLevel level, ChunkAccess chunk, int minSectionY, int maxSectionY) {
     }
 
     private static Aquifer.FluidPicker createFluidPicker(NoiseGeneratorSettings settings) {
@@ -106,13 +101,10 @@ public abstract class AbstractSectionFiller implements SectionFiller {
     public void fill(ServerLevel level, ChunkAccess chunk, int minSectionY, int maxSectionY) {
         RandomState randomState = level.getChunkSource().randomState();
         // 维度侧信道：NoiseChunkMixin 按此分派 finalDensity/aquifer 到对应维度系统
-        SectionFillerContext.set(dimension());
+        NoiseFillerContext.set(dimension());
         // 维度 biome 侧信道：DensityFunction.compute 无 level 引用，fill 入口设、出口清
         setContext(randomState, level);
         try {
-            // biome 阶段：fill 地形前填该段 section 的 biome（对齐 vanilla BIOMES 先于 NOISE，
-            // biome 独立于地形内容；默认空钩子，主世界 override 接 BiomeSystemRegistry）
-            fillBiomes(level, chunk, minSectionY, maxSectionY);
             NoiseSettings orig = settings.noiseSettings();
             // 网格分派：NoiseSystem 可自定义 noiseSize（天域 8×4 cell），null = 维度 settings 默认
             int[] ns = null;
@@ -151,7 +143,7 @@ public abstract class AbstractSectionFiller implements SectionFiller {
             throw new RuntimeException(e);
         } finally {
             clearContext();
-            SectionFillerContext.clear();
+            NoiseFillerContext.clear();
         }
     }
 

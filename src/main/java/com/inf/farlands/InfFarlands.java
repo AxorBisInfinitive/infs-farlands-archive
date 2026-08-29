@@ -397,8 +397,12 @@ int s = sy;
             if (ca instanceof LevelChunk lc) {
                 // fsa 读回优先：磁盘有数据 → 读回恢复数据+光照+stage+§5 补发，不重生成；
                 // 无 → 入生成队列，onDone 后 enqueue 的 isOrAfter 检查自动跳过已读回的。
-                com.inf.farlands.serialize.SectionLifecycle.loadSection(lc, sectionY,
-                        () -> GenQueue.enqueue(lc, sectionY));
+                com.inf.farlands.serialize.SectionLifecycle.loadSection(lc, sectionY, () -> {
+                    // biome 独立阶段补触发：窗口滑入新 section（无磁盘数据，stage=UNPROCESSED）
+                    // → 填 biome + BIOMES 态；读回 section 磁盘 stage 恢复（>=BIOMES）→ 内部跳过。
+                    com.inf.farlands.terrain.biomeFiller.BiomeFiller.fillSectionBiomes(level, lc, sectionY);
+                    GenQueue.enqueue(lc, sectionY);
+                });
             }
         });
     }

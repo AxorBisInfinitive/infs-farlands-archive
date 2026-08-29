@@ -9,7 +9,7 @@ import net.minecraft.world.level.biome.Climate;
 /**
  * 1.16.5 地形系统 biome 查询侧信道。
  *
- * DensityFunction.compute 无 level/sampler 引用，biome 查询经 OverworldSectionFiller.fill
+ * DensityFunction.compute 无 level/sampler 引用，biome 查询经 OverworldNoiseFiller.fill
  * 入口 set、出口 clear（ThreadLocal，genPool 多线程安全）。仿 Noise164Context。
  *
  * 关键语义：1.16.5 fillNoiseColumn 在 seaLevel(63) 处查 biome 高度场
@@ -32,13 +32,13 @@ public final class Noise1165Context {
     private Noise1165Context() {
     }
 
-    /** OverworldSectionFiller.fill 入口调用（genPool 线程）。 */
+    /** OverworldNoiseFiller.fill 入口调用（genPool 线程）。 */
     public static void set(Climate.Sampler sampler, BiomeSource source) {
         SAMPLER.set(sampler);
         SOURCE.set(source);
     }
 
-    /** OverworldSectionFiller.fill 出口（finally）调用。 */
+    /** OverworldNoiseFiller.fill 出口（finally）调用。 */
     public static void clear() {
         SAMPLER.remove();
         SOURCE.remove();

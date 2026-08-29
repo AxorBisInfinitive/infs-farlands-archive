@@ -1,13 +1,13 @@
-package com.inf.farlands.terrain.sectionFiller;
+package com.inf.farlands.terrain.noisefiller;
 
 /**
  * 当前 fill 维度的侧信道（ThreadLocal，genPool 线程隔离）。
  *
  * NoiseChunkMixin 的 finalDensity/aquifer 注入需要知道当前填充的是哪个维度——
- * DensityFunction 构造无 level 引用，由各 SectionFiller.fill 入口 set、出口 clear。
+ * DensityFunction 构造无 level 引用，由各 NoiseFiller.fill 入口 set、出口 clear。
  * 仿 BetaContext/Noise164Context 模式。
  */
-public final class SectionFillerContext {
+public final class NoiseFillerContext {
 
     public enum TerrainDimension {
         OVERWORLD,
@@ -17,7 +17,7 @@ public final class SectionFillerContext {
 
     private static final ThreadLocal<TerrainDimension> DIMENSION = new ThreadLocal<>();
 
-    private SectionFillerContext() {
+    private NoiseFillerContext() {
     }
 
     public static void set(TerrainDimension dim) {

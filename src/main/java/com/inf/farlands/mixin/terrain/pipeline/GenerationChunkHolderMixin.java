@@ -10,6 +10,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
+import net.minecraft.Util;
 import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ChunkResult;
 import net.minecraft.server.level.FullChunkStatus;
@@ -146,11 +147,19 @@ public abstract class GenerationChunkHolderMixin {
                 farlandsCompleteFuture(status, levelchunk);
             }
 
-            // fsa 读回：先查磁盘窗口内 section，异步 → 有则读回恢复，数据+光照+stage+补发；
-            // 完成后再 enqueueChunk——collectSegments 的 isOrAfter(GEN) 自动跳过已读回的；
-            // 磁盘无的 section 正常入生成队列。
-            com.inf.farlands.serialize.SectionLifecycle.loadChunkSections(levelchunk,
-                    () -> GenQueue.enqueueChunk(levelchunk));
+            // biome 阶段独立（BiomeFiller）：后台填窗口 section + BIOMES 态（vanilla BIOMES
+            // 先于 NOISE、独立于地形）→ 完成后回主线程 fsa 读回 → enqueueChunk。thenAccept
+            // 在 background 线程执行，读回/入队须回主线程（SectionIO.runOnMainThread）。
+            CompletableFuture.runAsync(
+                    () -> com.inf.farlands.terrain.biomeFiller.BiomeFiller.fillChunkBiomes(level, levelchunk),
+                    Util.backgroundExecutor())
+                    .thenAccept(v -> com.inf.farlands.serialize.SectionIO.runOnMainThread(() -> {
+                        // fsa 读回：先查磁盘窗口内 section，异步 → 有则读回恢复，数据+光照+stage+补发；
+                        // 完成后再 enqueueChunk——collectSegments 的 isOrAfter(GEN) 自动跳过已读回的；
+                        // 磁盘无的 section 正常入生成队列。
+                        com.inf.farlands.serialize.SectionLifecycle.loadChunkSections(levelchunk,
+                                () -> GenQueue.enqueueChunk(levelchunk));
+                    }, level));
         } catch (Exception e) {
             InfFarlands.LOGGER.error("farlands: existence flow failed chunk={}", proto.getPos(), e);
             throw new RuntimeException(e);
