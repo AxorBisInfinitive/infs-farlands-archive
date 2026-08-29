@@ -5,7 +5,6 @@ import com.inf.farlands.serialize.SectionIO;
 import com.inf.farlands.terrain.SurfaceSystem;
 import com.inf.farlands.terrain.pipeline.FarLandsGenState;
 import com.inf.farlands.terrain.system.SurfaceSystemRegistry;
-import com.inf.farlands.window.EntitySectionWindow;
 import com.inf.farlands.window.WindowedChunk;
 
 import java.util.ArrayList;
@@ -39,21 +38,23 @@ public final class SurfaceFiller {
     private SurfaceFiller() {
     }
 
-    /** 该 chunk 窗口并集内是否已有 NOISE 未 SURFACE 且非读回的 section（surface 待处理）。
-     * 供 GenQueue.scanAndEnqueue 补触发检查。 */
+    /** 该 chunk 是否已有 NOISE 未 SURFACE 且非读回的 section（surface 待处理）。
+     * 全 chunk 检测（非窗口并集）——预加载模式（玩家未加入、窗口 ranges 空）下 fill 的
+     * section 也必须能触发 surface，否则 surfaced 空 → 光照不触发 → 预加载卡 LIGHTED 前
+     * （进度卡 0%）。读回在途 section 不在 allSections keySet（applyDecoded 才 put），
+     * isReading 为双保险。供 GenQueue.scanAndEnqueue 补触发检查。 */
     public static boolean hasSurfacePending(LevelChunk chunk) {
-        boolean[] found = {false};
-        EntitySectionWindow.forEachSectionInAnyWindow(sy -> {
+        for (Integer sy : ((WindowedChunk) chunk).windowedAllSections().keySet()) {
             if (sy > Constants.MAX_CHUNK - 1 || sy < -Constants.MAX_CHUNK) {
-                return;
+                continue;
             }
             if (FarLandsGenState.isOrAfter(chunk, sy, FarLandsGenState.NOISE)
                     && !FarLandsGenState.isOrAfter(chunk, sy, FarLandsGenState.SURFACE)
                     && !SectionIO.isReading(chunk.getPos().toLong(), sy)) {
-                found[0] = true;
+                return true;
             }
-        });
-        return found[0];
+        }
+        return false;
     }
 
     /** 编排：有 surface 待处理才跑（维度系统应用 + 升 SURFACE + 标脏）。返回本次升 SURFACE 的 sectionY 数组。 */
