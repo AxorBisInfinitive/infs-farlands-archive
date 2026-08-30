@@ -2,7 +2,6 @@ package com.inf.farlands;
 
 import com.inf.farlands.terrain.system.BiomeSystemType;
 import com.inf.farlands.terrain.system.CarverSystemType;
-import com.inf.farlands.terrain.system.DecorationSystemType;
 import com.inf.farlands.terrain.system.SurfaceSystemType;
 import com.inf.farlands.terrain.system.TerrainSystemType;
 
@@ -109,30 +108,6 @@ public class Config {
             " 末地雕刻系统。",
             "")
             .defineEnum("theEndCarverSystem", CarverSystemType.VANILLA_THE_END);
-
-    private static final ModConfigSpec.EnumValue<DecorationSystemType> OVERWORLD_DECORATION_SYSTEM = BUILDER.comment(
-            "",
-            " Decoration system for overworld terrain.",
-            "",
-            " 主世界地物装饰系统。",
-            "")
-            .defineEnum("overworldDecorationSystem", DecorationSystemType.VANILLA_OVERWORLD);
-
-    private static final ModConfigSpec.EnumValue<DecorationSystemType> NETHER_DECORATION_SYSTEM = BUILDER.comment(
-            "",
-            " Decoration system for the nether terrain.",
-            "",
-            " 下界地物装饰系统。",
-            "")
-            .defineEnum("theNetherDecorationSystem", DecorationSystemType.VANILLA_THE_NETHER);
-
-    private static final ModConfigSpec.EnumValue<DecorationSystemType> END_DECORATION_SYSTEM = BUILDER.comment(
-            "",
-            " Decoration system for the end terrain.",
-            "",
-            " 末地地物装饰系统。",
-            "")
-            .defineEnum("theEndDecorationSystem", DecorationSystemType.VANILLA_THE_END);
 
     private static final ModConfigSpec.BooleanValue TOP_FADE_ENABLED = BUILDER.comment(
             "",
@@ -308,9 +283,6 @@ public class Config {
     public static CarverSystemType overworldCarverSystem = CarverSystemType.VANILLA_OVERWORLD;
     public static CarverSystemType netherCarverSystem = CarverSystemType.VANILLA_THE_NETHER;
     public static CarverSystemType endCarverSystem = CarverSystemType.VANILLA_THE_END;
-    public static DecorationSystemType overworldDecorationSystem = DecorationSystemType.VANILLA_OVERWORLD;
-    public static DecorationSystemType netherDecorationSystem = DecorationSystemType.VANILLA_THE_NETHER;
-    public static DecorationSystemType endDecorationSystem = DecorationSystemType.VANILLA_THE_END;
     public static boolean topFadeEnabled = false;
     public static boolean bottomFadeEnabled = false;
     public static int worldGenMaxY = Constants.MAX_BLOCK;
@@ -343,9 +315,6 @@ public class Config {
         overworldCarverSystem = OVERWORLD_CARVER_SYSTEM.get();
         netherCarverSystem = NETHER_CARVER_SYSTEM.get();
         endCarverSystem = END_CARVER_SYSTEM.get();
-        overworldDecorationSystem = OVERWORLD_DECORATION_SYSTEM.get();
-        netherDecorationSystem = NETHER_DECORATION_SYSTEM.get();
-        endDecorationSystem = END_DECORATION_SYSTEM.get();
         topFadeEnabled = TOP_FADE_ENABLED.get();
         bottomFadeEnabled = BOTTOM_FADE_ENABLED.get();
         worldGenMaxY = WORLD_GEN_MAX_Y.get();

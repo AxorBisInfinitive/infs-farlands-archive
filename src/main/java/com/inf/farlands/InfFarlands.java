@@ -537,13 +537,6 @@ int s = sy;
                     it.remove(); // 空 section 无需发送
                     continue;
                 }
-                // GenTask 在途（fill/surface/carvers/decorate）：全留——decorate 的 OreFeature 用
-                // BulkSectionAccess.acquire（PalettedContainer acquire）写 section，与 §5 的
-                // section.write（同样 acquire）并发 → 跨线程异常。留队列等 GenTask 完成，
-                // 下 tick 再发（decorate 后补发）。
-                if (GenQueue.isGenInFlight(lc)) {
-                    continue;
-                }
                 if (GenQueue.isLightInFlight(lc) && ((WindowedChunk) lc).isSectionDirty(sy)) {
                     continue; // 生成 fill 的 section 光照播种未完成：留队列等光照；
                               // 读回的 section 光照已从磁盘恢复且未脏，放行发送，不受同 chunk 生成牵连

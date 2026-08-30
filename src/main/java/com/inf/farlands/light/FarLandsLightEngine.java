@@ -529,11 +529,6 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
     }
 
     private void executeTask(FarLandsLightQueue.ChunkWork tasks, int cx, int cz) {
-        boolean noPlayer = chunkSource.getLevel() instanceof ServerLevel sl && sl.players().isEmpty();
-        if (noPlayer) {
-            InfFarlands.LOGGER.info("LQ-EXEC chunk={},{} seed={}",
-                    cx, cz, tasks.seedTasks != null ? tasks.seedTasks.size() : 0);
-        }
         try {
             if (tasks.isUnload) {
                 blockEngine.removeChunk(new ChunkPos(cx, cz));
@@ -563,9 +558,6 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
         } finally {
             taskLock.unlock(cx, cz);
             tasks.onComplete.complete(null);
-            if (noPlayer) {
-                InfFarlands.LOGGER.info("LQ-DONE chunk={},{}", cx, cz);
-            }
             // 任务完成补唤醒：防 drainLight 单例漏调度——残留任务由在跑任务的
             // 完成链式续接，light future 落地 → 生成继续 → getChunk 解除阻塞。
             wakeConsumer();
@@ -583,9 +575,6 @@ public class FarLandsLightEngine extends ThreadedLevelLightEngine {
 
     /** 入队后加 light ticket，必须主线程；非主线程调用点如生成线程先回主线程。 */
     private void onEnqueued(FarLandsLightQueue.ChunkWork tasks) {
-        if (chunkSource.getLevel() instanceof ServerLevel sl && sl.players().isEmpty()) {
-            InfFarlands.LOGGER.info("LQ-ENQ chunk={},{}", tasks.chunkX(), tasks.chunkZ());
-        }
         wakeConsumer(); // 入队即唤醒后台调度，不依赖主线程下一 tick
         if (tasks.isTicketAdded) {
             return;

@@ -36,15 +36,6 @@ public final class GenTask {
     /** 该 chunk 到最近玩家的 XZ Chebyshev 距离，来自入队快照，P2 玩家移动时 refreshPriority 重算。
      * GenQueue PriorityQueue 按此排序，近先生成。 */
     private int priority;
-    /** 写段锁失败标记：surface/carvers/decorate 因相邻 chunk decorate 在途（DecorateTaskLock）
-     * 而跳过——completeTask 需重新入队重试（fill 已 NOISE 不重跑）。 */
-    private boolean lockFailed;
-
-    /** GENTASK-EXEC 日志限频：chunkKey → 上次打印时间戳，≥5s 才再打。锁失败重试风暴下
-     * 258 万次/42s 实证——每次 execute 都打会刷屏拖死主线程。 */
-    private static final java.util.concurrent.ConcurrentHashMap<Long, Long> EXEC_LOG_TIMES =
-            new java.util.concurrent.ConcurrentHashMap<>();
-    private static final long EXEC_LOG_INTERVAL_MS = 5000;
 
     public GenTask(LevelChunk chunk) {
         this(chunk, null);
@@ -89,26 +80,7 @@ public final class GenTask {
             if (!(level instanceof ServerLevel serverLevel)) {
                 return;
             }
-            // 诊断：任务执行入口——区分"任务未被 worker 消费"（无本日志）vs"执行但 decorate 前
-            // 异常退出"（有本日志无 DECORATE）。仅无玩家时打（预加载场景，防玩家生成期刷屏），
-            // 且每 chunk 限频 5s——锁失败重试风暴下每次执行都打会刷屏（258 万次/42s 实证）。
-            if (serverLevel.players().isEmpty()) {
-                long now = System.currentTimeMillis();
-                long key0 = chunk.getPos().toLong();
-                Long last = EXEC_LOG_TIMES.get(key0);
-                if (last == null || now - last >= EXEC_LOG_INTERVAL_MS) {
-                    EXEC_LOG_TIMES.put(key0, now);
-                    com.inf.farlands.InfFarlands.LOGGER.info(
-                            "GENTASK-EXEC chunk={},{} mode={}",
-                            chunk.getPos().x, chunk.getPos().z,
-                            preloadSections != null ? "preload" : "window");
-                }
-            }
             List<int[]> segments = collectSegments();
-            if (preloadSections != null) {
-                com.inf.farlands.InfFarlands.LOGGER.info("GENTASK-RUN preload chunk={},{} segments={}",
-                        chunk.getPos().x, chunk.getPos().z, segments.size());
-            }
             if (!segments.isEmpty()) {
                 for (int[] seg : segments) {
                     try {
@@ -126,91 +98,48 @@ public final class GenTask {
                     }
                 }
             }
-            // ---- 写段锁（DecorateTaskLock）：decorate 的 OreFeature 经 BulkSectionAccess
-            // 跨界 acquire 邻居 chunk section（FarLandsGenRegion WRITE_RADIUS=1），相邻 chunk
-            // 的 decorate 任务并行 → 双 acquire 同一 PalettedContainer → ThreadingDetector
-            // "Accessing PalettedContainer from multiple threads"（持有者 release 侧崩）。
-            // surface/carvers 也 acquire（LevelChunkSection.setBlockState 4 参 useLocks=true
-            // → getAndSet）且不跨界，但会被邻居 decorate 的跨界写波及——三段共持一把半径 1
-            // 锁（9 chunk），写范围相交 ⟺ 锁范围相交，精确互斥。锁失败：跳过写段，
-            // completeTask(retry=true) 重新入队重试（fill 已 NOISE 不重跑；补发双通道也覆盖）。
-            if (!com.inf.farlands.terrain.decorated.DecorateTaskLock.tryLock(
-                    chunk.getPos().x, chunk.getPos().z)) {
-                this.lockFailed = true;
-                return; // finally 里 completeTask(chunk, lockFailed) 重新入队
-            }
+            // SURFACE 阶段独立于 segments（补触发/失败重试入口）：fill 后紧跟（heightmap 依赖，
+            // 同 chunk 串行），也覆盖读回 stage=NOISE 与 surface 失败残留。失败不抛——section
+            // 停留 NOISE 由 scanAndEnqueue 补触发重试；不触发光照——promoteAllGenToLighted
+            // 会把 NOISE 升 LIGHTED，抹掉 surface 待处理标志。
             try {
-                // SURFACE 阶段独立于 segments（补触发/失败重试入口）：fill 后紧跟（heightmap 依赖，
-                // 同 chunk 串行），也覆盖读回 stage=NOISE 与 surface 失败残留。失败不抛——section
-                // 停留 NOISE 由 scanAndEnqueue 补触发重试；不触发光照——promoteAllGenToLighted
-                // 会把 NOISE 升 LIGHTED，抹掉 surface 待处理标志。
-                try {
-                    // 返回值不消费：surface 升段已含在后续 carvers 升段（fill→surface→carvers 链），
-                    // 光照/发送只依赖 carved
-                    com.inf.farlands.terrain.surfaceFiller.SurfaceFiller.applySurfaceIfNeeded(
-                            serverLevel, chunk);
-                } catch (Exception e) {
-                    // 诊断：surface 失败静默保留 NOISE 态，由补触发重试
-                    com.inf.farlands.InfFarlands.LOGGER.error(
-                            "GENTASK surface ex chunk={},{} {}", chunk.getPos().x, chunk.getPos().z, e.toString());
+                // 返回值不消费：surface 升段已含在后续 carvers 升段（fill→surface→carvers 链），
+                // 光照/发送只依赖 carved
+                com.inf.farlands.terrain.surfaceFiller.SurfaceFiller.applySurfaceIfNeeded(
+                        serverLevel, chunk);
+            } catch (Exception e) {
+                // 诊断：surface 失败静默保留 NOISE 态，由补触发重试
+                com.inf.farlands.InfFarlands.LOGGER.error(
+                        "GENTASK surface ex chunk={},{} {}", chunk.getPos().x, chunk.getPos().z, e.toString());
+            }
+            // CARVERS 阶段独立于 segments/surface（补触发/失败重试入口）：surface 后紧跟
+            // （carver 只替换 fill 产物方块），17×17 起点网格不依赖邻居生成状态。失败不抛——
+            // section 停留 SURFACE 由 scanAndEnqueue 补触发重试；不触发光照——
+            // promoteAllGenToLighted 会把 SURFACE 升 LIGHTED，抹掉 carvers 待处理标志。
+            int[] carved = new int[0];
+            try {
+                carved = com.inf.farlands.terrain.carverFiller.CarverFiller.applyCarversIfNeeded(
+                        serverLevel, chunk);
+            } catch (Exception e) {
+                // 诊断：carvers 失败静默保留 SURFACE 态，由补触发重试
+                com.inf.farlands.InfFarlands.LOGGER.error(
+                        "GENTASK carvers ex chunk={},{} {}", chunk.getPos().x, chunk.getPos().z, e.toString());
+            }
+            // 光照触发条件 = carvers 完成（carvers 是光照前最后阶段）：carved 覆盖新 fill 的
+            // section（fill→surface→carvers 升段链），发送/光照都只依赖 carved。
+            if (carved.length > 0) {
+                GenQueue.notifyGenerated(chunk); // 光照触发：chunk 级去重，LIGHT_IN_FLIGHT 置位，见 GenQueue
+                for (int sy : carved) {
+                    // fill/surface/carvers 直接写 section 无 vanilla 广播 → 补入发送队列，下 tick flush 发 §5 包。
+                    // 移到 notifyGenerated 后：flush 检查 LIGHT_IN_FLIGHT 必 true → 留队列等光照
+                    // 完成 → §5 带正确光照：方块+光照同到，防客户端 0 层黑。
+                    InfFarlands.enqueueSectionSend(chunk, sy);
                 }
-                // CARVERS 阶段独立于 segments/surface（补触发/失败重试入口）：surface 后紧跟
-                // （carver 只替换 fill 产物方块），17×17 起点网格不依赖邻居生成状态。失败不抛——
-                // section 停留 SURFACE 由 scanAndEnqueue 补触发重试；不触发光照——
-                // promoteAllGenToLighted 会把 SURFACE 升 LIGHTED，抹掉 carvers 待处理标志。
-                int[] carved = new int[0];
-                try {
-                    carved = com.inf.farlands.terrain.carverFiller.CarverFiller.applyCarversIfNeeded(
-                            serverLevel, chunk);
-                } catch (Exception e) {
-                    // 诊断：carvers 失败静默保留 SURFACE 态，由补触发重试
-                    com.inf.farlands.InfFarlands.LOGGER.error(
-                            "GENTASK carvers ex chunk={},{} {}", chunk.getPos().x, chunk.getPos().z, e.toString());
-                }
-                // CARVERS 完成 → 补发通道 1：以本 chunk 为邻域的目标（±1）有 decorate 待处理的
-                // 重新入队——本 chunk 的 decorate 由其邻域 CARVERS 完成时补发，自身由下方阶段处理
-                if (carved.length > 0) {
-                    com.inf.farlands.terrain.decorated.DecorationFiller.onCarversDone(serverLevel, chunk);
-                }
-                // DECORATED 阶段：严格等邻域（±1 全 CARVERS，对齐 vanilla FEATURES 依赖）——
-                // 未就绪跳过（补发双通道重试：onCarversDone + scanAndEnqueue）。失败不抛——
-                // section 停留 CARVERS 由补发重试；不触发光照——promoteAllGenToLighted 会把
-                // CARVERS 升 LIGHTED，抹掉 DECORATED 待处理标志。
-                int[] decorated = new int[0];
-                try {
-                    decorated = com.inf.farlands.terrain.decorated.DecorationFiller.applyDecorationsIfNeeded(
-                            serverLevel, chunk);
-                } catch (Exception e) {
-                    // 诊断：decorate 失败静默保留 CARVERS 态，由补发重试；打完整栈定位
-                    // PalettedContainer acquire 来源（2A 直写后仍跨线程）
-                    com.inf.farlands.InfFarlands.LOGGER.error(
-                            "GENTASK decorate ex chunk={},{}", chunk.getPos().x, chunk.getPos().z, e);
-                }
-                // 光照触发条件 = decorate 完成（decorate 是光照前最后阶段——feature 方块在光照
-                // 播种前就位，vanilla FEATURES 在 LIGHT 前）：decorated 覆盖新 fill 的 section
-                // （fill→surface→carvers→decorate 升段链），发送/光照都只依赖 decorated。
-                if (preloadSections != null) {
-                    com.inf.farlands.InfFarlands.LOGGER.info(
-                            "GENTASK-RUN preload chunk={},{} surfaced={} carved={} decorated={}",
-                            chunk.getPos().x, chunk.getPos().z, 0, carved.length, decorated.length);
-                }
-                if (decorated.length > 0) {
-                    GenQueue.notifyGenerated(chunk); // 光照触发：chunk 级去重，LIGHT_IN_FLIGHT 置位，见 GenQueue
-                    for (int sy : decorated) {
-                        // fill/surface/carvers/decorate 直接写 section 无 vanilla 广播 → 补入发送队列，
-                        // 下 tick flush 发 §5 包。移到 notifyGenerated 后：flush 检查 LIGHT_IN_FLIGHT
-                        // 必 true → 留队列等光照完成 → §5 带正确光照：方块+光照同到，防客户端 0 层黑。
-                        InfFarlands.enqueueSectionSend(chunk, sy);
-                    }
-                }
-            } finally {
-                com.inf.farlands.terrain.decorated.DecorateTaskLock.unlock(
-                        chunk.getPos().x, chunk.getPos().z);
             }
         } finally {
             // fill 异常也清理：try-finally 中清在途 + 释放 fill ticket。
             // 既有 CHUNK_IN_FLIGHT 泄漏修复：异常路径此前 completeTask 不执行 → 标志残留 → 加 ticket 后放大为 chunk 永不卸载
-            GenQueue.completeTask(chunk, lockFailed);
+            GenQueue.completeTask(chunk);
         }
     }
 
