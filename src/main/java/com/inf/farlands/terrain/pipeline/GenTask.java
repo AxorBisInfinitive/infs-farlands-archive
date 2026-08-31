@@ -86,7 +86,6 @@ public final class GenTask {
                     try {
                         GenQueue.filler(serverLevel).fill(serverLevel, chunk, seg[0], seg[1]);
                     } catch (Exception e) {
-                        // 诊断：fill 异常会被 FutureTask 静默吞掉 → completeTask 反复入队 → 生成持续
                         com.inf.farlands.InfFarlands.LOGGER.error(
                                 "GENTASK fill ex chunk={},{} {}", chunk.getPos().x, chunk.getPos().z, e.toString());
                         throw e;
@@ -108,7 +107,6 @@ public final class GenTask {
                 com.inf.farlands.terrain.surfaceFiller.SurfaceFiller.applySurfaceIfNeeded(
                         serverLevel, chunk);
             } catch (Exception e) {
-                // 诊断：surface 失败静默保留 NOISE 态，由补触发重试
                 com.inf.farlands.InfFarlands.LOGGER.error(
                         "GENTASK surface ex chunk={},{} {}", chunk.getPos().x, chunk.getPos().z, e.toString());
             }
@@ -121,7 +119,6 @@ public final class GenTask {
                 carved = com.inf.farlands.terrain.carverFiller.CarverFiller.applyCarversIfNeeded(
                         serverLevel, chunk);
             } catch (Exception e) {
-                // 诊断：carvers 失败静默保留 SURFACE 态，由补触发重试
                 com.inf.farlands.InfFarlands.LOGGER.error(
                         "GENTASK carvers ex chunk={},{} {}", chunk.getPos().x, chunk.getPos().z, e.toString());
             }

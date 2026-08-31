@@ -405,7 +405,6 @@ public final class GenQueue {
             try {
                 chunk.initializeLightSources();
             } catch (Exception e) {
-                // 诊断：fillFrom 异常，极端 Y 慢/抛 → LIGHT_IN_FLIGHT 残留 → stage 卡 GEN
                 InfFarlands.LOGGER.error("TRIGGER fillFrom ex chunk={},{} {}",
                         chunk.getPos().x, chunk.getPos().z, e.toString());
                 throw e;

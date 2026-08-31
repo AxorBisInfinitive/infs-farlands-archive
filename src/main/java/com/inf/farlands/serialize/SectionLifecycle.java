@@ -400,7 +400,6 @@ public final class SectionLifecycle {
         }
     }
 
-    /** 诊断：encodeNow 失败计数，写盘静默失败盲区，重进消失 H1a 证据。 */
     private static final AtomicInteger ENCODE_FAIL_LOGGED = new AtomicInteger();
 
     /** 现取现编码单个 section，等待期间的变化被捕捉。主线程 tick 编码与 genPool 卸载编码

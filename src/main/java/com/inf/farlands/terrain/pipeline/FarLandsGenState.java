@@ -133,7 +133,7 @@ public final class FarLandsGenState {
         return false;
     }
 
-    /** 诊断命令用：遍历该 chunk 的 section 状态。 */
+    /** 遍历该 chunk 的 section 状态。 */
     public static void forEachStage(ChunkAccess chunk, java.util.function.BiConsumer<Integer, Integer> consumer) {
         chunk.getData(SECTION_STATE).forEach(consumer);
     }
