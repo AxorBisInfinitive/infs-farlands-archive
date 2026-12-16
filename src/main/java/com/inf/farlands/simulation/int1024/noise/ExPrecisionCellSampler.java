@@ -253,6 +253,38 @@ public final class ExPrecisionCellSampler {
         }
     }
 
+    /** 常用尺寸每条边只分派一次。保留零偏移的乘加，避免改变负零和非有限值。 */
+    private static void farlands$edge(Binary1280 start, Binary1280 delta, Binary1280[] f,
+            Binary1280[] out, int base, int stride) {
+        if (f.length == 4 && delta.isFinite()) {
+            out[base] = start.add(delta.multiply(f[0]));
+            out[base + stride] = start.add(Binary1280.scalb(delta, -2L));
+            out[base + 2 * stride] = start.add(Binary1280.scalb(delta, -1L));
+            out[base + 3 * stride] = start.add(delta.multiply(f[3]));
+        } else if (f.length == 8 && delta.isFinite()) {
+            out[base] = start.add(delta.multiply(f[0]));
+            out[base + stride] = start.add(Binary1280.scalb(delta, -3L));
+            out[base + 2 * stride] = start.add(Binary1280.scalb(delta, -2L));
+            out[base + 3 * stride] = start.add(delta.multiply(f[3]));
+            out[base + 4 * stride] = start.add(Binary1280.scalb(delta, -1L));
+            out[base + 5 * stride] = start.add(delta.multiply(f[5]));
+            out[base + 6 * stride] = start.add(delta.multiply(f[6]));
+            out[base + 7 * stride] = start.add(delta.multiply(f[7]));
+        } else {
+            for (int i = 0; i < f.length; i++) {
+                out[base + i * stride] = start.add(farlands$scale(delta, f, i));
+            }
+        }
+    }
+
+    private static Binary1280 farlands$scale(Binary1280 delta, Binary1280[] fractions, int i) {
+        int n = fractions.length;
+        if (i > 0 && (i & (i - 1)) == 0 && (n & (n - 1)) == 0 && delta.isFinite()) {
+            return Binary1280.scalb(delta, Integer.numberOfTrailingZeros(i) - Integer.numberOfTrailingZeros(n));
+        }
+        return delta.multiply(fractions[i]);
+    }
+
     /** 同一层相邻格共用 Y 边与 X 面，只缓存原式已经舍入的结果。 */
     private static void farlands$interpolateSlab(Binary1280[] corners, int cornersX, int cornersY, int cellY,
             int cellWidth, int cellHeight, Binary1280[] widthFractions, Binary1280[] heightFractions,
@@ -263,9 +295,7 @@ public final class ExPrecisionCellSampler {
                 Binary1280 start = at(corners, i, cellY, k, cornersY, cornersX);
                 Binary1280 delta = at(corners, i, cellY + 1, k, cornersY, cornersX).subtract(start);
                 int slot = i * cornersX + k;
-                for (int ly = 0; ly < cellHeight; ly++) {
-                    yValues[ly * yStride + slot] = start.add(delta.multiply(heightFractions[ly]));
-                }
+                farlands$edge(start, delta, heightFractions, yValues, slot, yStride);
             }
         }
         for (int ly = 0; ly < cellHeight; ly++) {
@@ -275,9 +305,7 @@ public final class ExPrecisionCellSampler {
                     Binary1280 start = yValues[edge];
                     Binary1280 delta = yValues[edge + cornersX].subtract(start);
                     int face = (ly * SECTION_SIZE + i * cellWidth) * cornersX + k;
-                    for (int lx = 0; lx < cellWidth; lx++) {
-                        xValues[face + lx * cornersX] = start.add(delta.multiply(widthFractions[lx]));
-                    }
+                    farlands$edge(start, delta, widthFractions, xValues, face, cornersX);
                 }
             }
         }
@@ -745,18 +773,16 @@ public final class ExPrecisionCellSampler {
         int baseY = jc * cellHeight;
         int baseZ = kc * cellWidth;
         for (int ly = 0; ly < cellHeight; ly++) {
-            Binary1280 fy = heightFractions[ly];
-            Binary1280 valueXZ00 = n000.add(deltaXZ00.multiply(fy));
-            Binary1280 valueXZ10 = n100.add(deltaXZ10.multiply(fy));
-            Binary1280 valueXZ01 = n001.add(deltaXZ01.multiply(fy));
-            Binary1280 valueXZ11 = n101.add(deltaXZ11.multiply(fy));
+            Binary1280 valueXZ00 = n000.add(farlands$scale(deltaXZ00, heightFractions, ly));
+            Binary1280 valueXZ10 = n100.add(farlands$scale(deltaXZ10, heightFractions, ly));
+            Binary1280 valueXZ01 = n001.add(farlands$scale(deltaXZ01, heightFractions, ly));
+            Binary1280 valueXZ11 = n101.add(farlands$scale(deltaXZ11, heightFractions, ly));
             // X 级的两个差值只依赖本格与本 ly。
             Binary1280 deltaZ0 = valueXZ10.subtract(valueXZ00);
             Binary1280 deltaZ1 = valueXZ11.subtract(valueXZ01);
             for (int lx = 0; lx < cellWidth; lx++) {
-                Binary1280 fx = widthFractions[lx];
-                Binary1280 valueZ0 = valueXZ00.add(deltaZ0.multiply(fx));
-                Binary1280 valueZ1 = valueXZ01.add(deltaZ1.multiply(fx));
+                Binary1280 valueZ0 = valueXZ00.add(farlands$scale(deltaZ0, widthFractions, lx));
+                Binary1280 valueZ1 = valueXZ01.add(farlands$scale(deltaZ1, widthFractions, lx));
                 farlands$writeRow(valueZ0, valueZ1, inverseWidth, cellWidth, box, sink,
                         baseX + lx, baseY + ly, baseZ, decided);
             }
@@ -778,7 +804,10 @@ public final class ExPrecisionCellSampler {
         }
         Int1024 x = box.x(localX);
         Int1024 y = box.y(localY);
-        Binary1280 step = valueZ1.subtract(valueZ0).multiply(inverseWidth);
+        Binary1280 delta = valueZ1.subtract(valueZ0);
+        Binary1280 step = (cellWidth & (cellWidth - 1)) == 0 && delta.isFinite()
+                ? Binary1280.scalb(delta, -Integer.numberOfTrailingZeros(cellWidth))
+                : delta.multiply(inverseWidth);
         Binary1280 value = valueZ0;
         for (int lz = 0; lz <= last; lz++) {
             // 已决位置也要递推，否则同一行后面的精确值会变。
