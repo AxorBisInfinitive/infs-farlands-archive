@@ -56,7 +56,7 @@ dependencies {
 	compileOnly "io.github.llamalad7:mixinextras-fabric:0.5.4"
 	annotationProcessor "io.github.llamalad7:mixinextras-fabric:0.5.4"
 
-	// Long2: 0.2.2，Maven Central
+	// Long2: 0.2.3，Maven Central
 	compileOnly "love.crysh.long2:Long2:${project.long2_version}"
 	localRuntime "love.crysh.long2:Long2:${project.long2_version}"
 	include "love.crysh.long2:Long2:${project.long2_version}"
